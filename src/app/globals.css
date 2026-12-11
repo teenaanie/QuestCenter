@@ -161,3 +161,15 @@ pre.code code { background: none; padding: 0; color: inherit; }
 
 /* A button that reads as a link, for small actions inside text. */
 .linkish { background: none; border: 0; padding: 0; color: var(--teal-700); text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* Attendance register: one row per student, four large tap targets. */
+.register { list-style: none; margin: 0; padding: 0; }
+.register li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.register-buttons { display: flex; gap: 6px; flex-shrink: 0; }
+.mark { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-weight: 700; color: var(--muted); cursor: pointer; }
+.mark[aria-pressed="true"].present { background: var(--teal-500); border-color: var(--teal-500); color: #fff; }
+.mark[aria-pressed="true"].late { background: #fff4e5; border-color: #f0b46a; color: #7a3d00; }
+.mark[aria-pressed="true"].absent { background: var(--red-700); border-color: var(--red-700); color: #fff; }
+.mark[aria-pressed="true"].excused { background: var(--mint-100); border-color: var(--teal-700); color: var(--teal-700); }
+.mark:focus-visible { outline: 3px solid var(--orange-500); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

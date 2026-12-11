@@ -115,3 +115,13 @@ function one<T>(v: T | T[] | null | undefined): T | undefined {
 export function formatDate(iso: string) {
   return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
+
+/** The current time, read inside an async server step so render stays pure. */
+export async function nowMs() {
+  return Date.now();
+}
+
+/** Today's date in India as YYYY-MM-DD. */
+export async function todayIST() {
+  return new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+}

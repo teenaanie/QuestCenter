@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { visibleBatches, getSetting, formatDate } from "@/lib/data";
+import { visibleBatches, getSetting, formatDate, nowMs } from "@/lib/data";
+import { attendanceByStudent, attendanceThreshold, myAssignments, submissionLabel } from "@/lib/tracking";
 import { getBatch, planForStudent } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "My journey" };
@@ -26,6 +27,13 @@ export default async function StudentHome() {
   const firstName = me.name.split(" ")[0];
   const full = batch ? await getBatch(batch.id) : null;
   const plan = full ? await planForStudent(full, me.profileId) : null;
+  const [attendance, threshold, assignments, now] = full
+    ? await Promise.all([attendanceByStudent(full.id), attendanceThreshold(), myAssignments(full.id, me.profileId), nowMs()])
+    : [new Map(), 75, [], 0] as const;
+  const att = attendance.get(me.profileId);
+  const upcoming = assignments.filter((a) => a.dueAt && Date.parse(a.dueAt) >= now && a.sub?.state !== "turned_in" && a.sub?.state !== "returned").slice(0, 3);
+  const missing = assignments.filter((a) => submissionLabel(a.sub, a.dueAt, now).tone === "risk");
+  const scored = assignments.filter((a) => a.sub?.grade != null).slice(-3).reverse();
   const current = plan?.units.find((u) => u.state === "current" || u.state === "in_progress" || u.state === "overdue")
     ?? plan?.units.find((u) => u.state === "upcoming");
 
@@ -88,8 +96,38 @@ export default async function StudentHome() {
           <p style={{ margin: 0 }}><Link className="btn secondary" href="/student/talk">Talk to Us</Link></p>
         </div>
         <div className="card stack">
+          <h2>Attendance</h2>
+          {att?.percent != null ? (
+            <>
+              <p style={{ margin: 0 }}>
+                <span className={`chip ${att.percent < threshold ? "risk" : "ok"}`} style={{ fontSize: "1.1rem" }}>{att.percent}%</span>
+                <span className="small muted"> · {att.attended} of {att.sessions} classes in the last 4 weeks</span>
+              </p>
+              {att.percent < threshold && <p className="small" style={{ margin: 0 }}>Try to come to every class this week. If something is stopping you, use Talk to Us.</p>}
+            </>
+          ) : <p className="muted small" style={{ margin: 0 }}>No classes recorded yet.</p>}
+        </div>
+        <div className="card stack">
           <h2>Assignments</h2>
-          <p className="muted small">Due dates and scores from Google Classroom will appear here.</p>
+          {assignments.length === 0 ? <p className="muted small" style={{ margin: 0 }}>No assignments yet.</p> : (
+            <>
+              {missing.length > 0 && <p className="notice error small" style={{ margin: 0 }}>{missing.length} missing: {missing.map((m) => m.title.split(":")[0]).join(", ")}. Hand {missing.length > 1 ? "them" : "it"} in as soon as you can.</p>}
+              <p className="small" style={{ margin: 0 }}><strong>Coming up</strong></p>
+              {upcoming.length ? (
+                <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                  {upcoming.map((a) => <li key={a.id}>{a.title} · due {new Date(a.dueAt!).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}</li>)}
+                </ul>
+              ) : <p className="small muted" style={{ margin: 0 }}>Nothing due right now.</p>}
+              {scored.length > 0 && (
+                <>
+                  <p className="small" style={{ margin: 0 }}><strong>Latest scores</strong></p>
+                  <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                    {scored.map((a) => <li key={a.id}>{a.title.split(":")[0]}: {a.sub!.grade}/{a.maxPoints}</li>)}
+                  </ul>
+                </>
+              )}
+            </>
+          )}
         </div>
       </section>
 

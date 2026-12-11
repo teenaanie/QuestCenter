@@ -6,6 +6,8 @@ import { formatDate, getSetting } from "@/lib/data";
 import { TOPICS } from "@/lib/interview/content";
 import { ActionForm } from "../../action-form";
 import { startInterview } from "../../interview/actions";
+import { InterviewLog } from "../../placement/interview-log";
+import { placementInterviews } from "@/lib/tracking";
 
 export const metadata: Metadata = { title: "Mock interviews" };
 export const instant = false;
@@ -28,6 +30,7 @@ export default async function StudentInterviewPage() {
     supabase.rpc("interview_allowance", { p_student: me.profileId, p_kind: "english" }),
     getSetting<string>("interview.technical_url", ""),
   ]);
+  const jobInterviews = await placementInterviews({ studentId: me.profileId });
   const rows = (sessions ?? []) as Session[];
   const allowance = (english as { used: number; allowed: number }[] | null)?.[0] ?? { used: 0, allowed: 2 };
   const left = Math.max(0, allowance.allowed - allowance.used);
@@ -104,6 +107,11 @@ export default async function StudentInterviewPage() {
         ) : (
           <p className="small muted" style={{ margin: 0 }}>No technical result yet.</p>
         )}
+      </section>
+      <section className="card stack">
+        <h2>My job interviews</h2>
+        <p className="small muted" style={{ margin: 0 }}>Record every real interview you attend. Your teacher and the placement team see this and can help you prepare for the next one.</p>
+        <InterviewLog rows={jobInterviews} />
       </section>
     </>
   );

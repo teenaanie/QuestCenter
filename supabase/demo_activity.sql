@@ -59,3 +59,74 @@ select f.id, s.id, jsonb_build_object('q1', 3 + (s.n % 3), 'q2', 2 + (s.n % 4), 
 from s, public.feedback_form f
 where f.title = 'Week 4 check-in [demo]' and s.n <= 8
 on conflict (form_id, student_id) do nothing;
+
+-- ---------------------------------------------------------------- attendance, assignments, placement (0007)
+-- Registers for the last few weeks of the two running batches. Most students
+-- attend; every seventh student attends rarely, so the low-attendance list has
+-- people on it.
+with b as (
+  select id, name from public.batch where name in ('College Data Analytics 2026-28', 'Panaah Data Analytics 2026-27')
+), days as (
+  select b.id as batch_id, d::date as held_on
+    from b, generate_series(greatest((select starts_on from public.batch where id = b.id), current_date - 34), current_date - 1, interval '1 day') d
+   where extract(isodow from d) in (case when b.name like 'College%' then 1 else 2 end, case when b.name like 'College%' then 4 else 5 end)
+)
+insert into public.attendance_session (batch_id, held_on, topic)
+select batch_id, held_on, 'Class on ' || to_char(held_on, 'DD Mon') from days
+on conflict (batch_id, held_on) do nothing;
+
+insert into public.attendance_mark (session_id, student_id, status)
+select s.id, e.student_id,
+  case
+    when substring(p.email from 'student(\d+)')::int % 7 = 3 then (array['absent','absent','present','absent','late'])[1 + abs(hashtext(e.student_id::text || s.held_on)) % 5]
+    else (array['present','present','present','present','present','present','late','absent','present','excused'])[1 + abs(hashtext(e.student_id::text || s.held_on)) % 10]
+  end
+from public.attendance_session s
+join public.enrolment e on e.batch_id = s.batch_id and e.status = 'active'
+join public.profile p on p.id = e.student_id and p.email like 'student%@example.org'
+on conflict (session_id, student_id) do nothing;
+
+-- Sample assignments shaped like the TQDA courses (titles only, no course text).
+with items(batch_name, ext, title, kind, due_offset, pts) as (values
+  ('Panaah Data Analytics 2026-27', 'S1', 'Assignment 1: Mean, median and mode', 'assignment', -6, 20),
+  ('Panaah Data Analytics 2026-27', 'S2', 'Assignment 2: Descriptive statistics', 'assignment', 1, 20),
+  ('Panaah Data Analytics 2026-27', 'S3', 'Assignment 3: Understanding a dataset', 'assignment', 9, 20),
+  ('College Data Analytics 2026-28', 'S1', 'Assignment 1: Mean, median and mode', 'assignment', -40, 20),
+  ('College Data Analytics 2026-28', 'S2', 'Assignment 2: Descriptive statistics', 'assignment', -25, 20),
+  ('College Data Analytics 2026-28', 'S3', 'Assignment 3: Understanding a dataset', 'assignment', -10, 20),
+  ('College Data Analytics 2026-28', 'S4', 'Tableau project: Superstore dashboard', 'project', 2, 50)
+)
+insert into public.coursework (batch_id, source, external_id, title, kind, due_at, max_points)
+select b.id, 'sample', i.ext, i.title, i.kind, (current_date + i.due_offset)::timestamptz + interval '18 hours', i.pts
+from items i join public.batch b on b.name = i.batch_name
+on conflict (batch_id, source, external_id) do nothing;
+
+insert into public.submission (coursework_id, student_id, state, grade, late)
+select c.id, e.student_id,
+  case
+    when c.due_at > now() then (case when h % 3 = 0 then 'turned_in' else 'assigned' end)
+    when h % 9 = 0 or substring(p.email from 'student(\d+)')::int % 7 = 3 then 'missing'
+    else 'returned'
+  end,
+  case when c.due_at <= now() and not (h % 9 = 0 or substring(p.email from 'student(\d+)')::int % 7 = 3)
+       then round(c.max_points * (0.45 + (h % 55) / 100.0)) end,
+  c.due_at <= now() and h % 5 = 0
+from public.coursework c
+join public.enrolment e on e.batch_id = c.batch_id and e.status = 'active'
+join public.profile p on p.id = e.student_id and p.email like 'student%@example.org'
+cross join lateral (select abs(hashtext(e.student_id::text || c.external_id)) as h) x
+where c.source = 'sample'
+on conflict (coursework_id, student_id) do nothing;
+
+-- A few real-company interviews logged for placement-ready college students.
+insert into public.placement_interview (student_id, company, role_title, held_on, stage, notes)
+select e.student_id, v.company, v.role_title, current_date - v.ago, v.stage, null
+from (values (1, 'Example Analytics Pvt Ltd', 'Junior data analyst', 12, 'offer'),
+             (2, 'Sample Retail Ltd', 'MIS executive', 6, 'next_round'),
+             (3, 'Demo Fintech', 'Data associate', 3, 'interviewed'),
+             (4, 'Example Analytics Pvt Ltd', 'Junior data analyst', 12, 'not_selected')) v(k, company, role_title, ago, stage)
+join (select e.student_id, row_number() over (order by p.email) as k
+        from public.enrolment e join public.batch b on b.id = e.batch_id and b.name = 'College Data Analytics 2026-28'
+        join public.profile p on p.id = e.student_id
+       where e.placement_ready) e on e.k = v.k
+where not exists (select 1 from public.placement_interview pi where pi.student_id = e.student_id and pi.company = v.company);

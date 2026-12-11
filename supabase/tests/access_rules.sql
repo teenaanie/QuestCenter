@@ -341,3 +341,48 @@ select pg_temp.expect_refused('placement cannot invite people',
 reset role;
 select pg_temp.expect('admin actions audited',
   (select count(*) from public.audit_event where action in ('invite_person','update_person','set_batch_teacher','add_student_to_batch')), 4);
+
+-- ---------------------------------------------------------------- 0007 tracking
+select pg_temp.login('teacher.two@example.org');
+select public.save_attendance(b.id, current_date - (7 * k), 'Week ' || k,
+  (select jsonb_agg(jsonb_build_object('student', e.student_id,
+     'status', case when p.email = 'student01@example.org' and k > 0 then 'absent' else 'present' end))
+     from public.enrolment e join public.profile p on p.id = e.student_id where e.batch_id = b.id and e.status = 'active'))
+  from (select e.batch_id as id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student01@example.org') b, generate_series(0, 4) k;
+select pg_temp.expect('teacher records five registers', (select count(*) from public.attendance_session), 5);
+select pg_temp.expect('re-saving a day updates rather than duplicates',
+  (public.save_attendance((select batch_id from public.attendance_session limit 1), current_date, 'Again', '[]'::jsonb) = 0)::int, 1);
+select pg_temp.expect('session count unchanged', (select count(*) from public.attendance_session), 5);
+select pg_temp.expect_refused('teacher cannot take a register for another batch',
+  $q$select public.save_attendance((select b.id from public.batch b where not app.teaches(b.id) limit 1), current_date, null, '[]')$q$);
+select pg_temp.expect('teacher cannot write marks directly',
+  pg_temp.rows_changed($q$update public.attendance_mark set status = 'present'$q$), 0);
+reset role;
+
+select pg_temp.expect('low attendance student told once',
+  (select count(*) from public.notification n join public.profile p on p.id = n.profile_id
+    where p.email = 'student01@example.org' and n.kind = 'low_attendance'), 1);
+
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('student sees own marks only',
+  (select count(distinct student_id) from public.attendance_mark), 1);
+select pg_temp.expect('student attendance is 25% (1 of the 4 classes in the last 4 weeks)',
+  (select percent from public.attendance_summary((select batch_id from public.attendance_session limit 1))), 25);
+insert into public.placement_interview (student_id, company, held_on, stage, entered_by)
+  values (app.me(), 'Example Pvt Ltd', current_date, 'interviewed', app.me());
+select pg_temp.expect_refused('student cannot log for someone else',
+  $q$insert into public.placement_interview (student_id, company, held_on, stage, entered_by)
+     values ((select id from public.profile where email = 'student02@example.org'), 'X', current_date, 'applied', app.me())$q$);
+reset role;
+
+select pg_temp.login('partner.panaah@example.org');
+select pg_temp.expect_refused('partner cannot log interviews',
+  $q$insert into public.placement_interview (student_id, company, held_on, stage, entered_by)
+     values ((select student_id from public.enrolment limit 1), 'X', current_date, 'applied', app.me())$q$);
+reset role;
+
+select pg_temp.login('placement.demo@example.org');
+select pg_temp.expect('placement sees the student''s logged interview', (select count(*) from public.placement_interview), 1);
+update public.placement_interview set stage = 'offer';
+select pg_temp.expect('placement updates the stage', (select count(*) from public.placement_interview where stage = 'offer'), 1);
+reset role;

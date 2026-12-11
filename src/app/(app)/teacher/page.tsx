@@ -29,7 +29,9 @@ export default async function TeacherHome() {
               </p>
             </div>
             <p style={{ margin: 0, display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Link className="btn primary" href={`/batch/${b.id}/attendance`}>Take attendance</Link>
               <Link className="btn secondary" href={`/batch/${b.id}/plan`}>Learning plan and breaks</Link>
+              <Link className="btn secondary" href={`/batch/${b.id}/assignments`}>Assignments</Link>
               <Link className="btn secondary" href={`/batch/${b.id}/feedback`}>Feedback</Link>
               <Link className="btn secondary" href={`/batch/${b.id}/interviews`}>Interviews</Link>
               <Link className="btn secondary" href={`/batch/${b.id}/people`}>Students</Link>

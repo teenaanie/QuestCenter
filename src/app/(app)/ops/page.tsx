@@ -45,7 +45,7 @@ export default async function OpsHome() {
                     <td>
                       <Link href={`/batch/${b.id}/plan`}>{b.name}</Link>
                       <div className="small">
-                        <Link href={`/batch/${b.id}/people`}>Students</Link> · <Link href={`/batch/${b.id}/interviews`}>Interviews</Link> · <Link href={`/batch/${b.id}/feedback`}>Feedback</Link>
+                        <Link href={`/batch/${b.id}/people`}>Students</Link> · <Link href={`/batch/${b.id}/attendance`}>Attendance</Link> · <Link href={`/batch/${b.id}/assignments`}>Assignments</Link> · <Link href={`/batch/${b.id}/interviews`}>Interviews</Link> · <Link href={`/batch/${b.id}/feedback`}>Feedback</Link>
                       </div>
                     </td>
                     <td>{b.partnerName}</td>

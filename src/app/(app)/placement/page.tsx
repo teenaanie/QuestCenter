@@ -3,6 +3,8 @@ import { requireRole } from "@/lib/session";
 import { visibleStudents } from "@/lib/data";
 import { StudentsTable } from "../students-table";
 import { ReadyToggle } from "./ready-toggle";
+import { InterviewLog } from "./interview-log";
+import { placementInterviews, STAGES } from "@/lib/tracking";
 
 export const metadata: Metadata = { title: "Placement" };
 
@@ -15,7 +17,8 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
   const { show } = await searchParams;
   const onlyReady = show === "ready";
 
-  const all = await visibleStudents();
+  const [all, interviews] = await Promise.all([visibleStudents(), placementInterviews()]);
+  const byStage = Object.entries(STAGES).map(([k, v]) => ({ k, v, n: interviews.filter((i) => i.stage === k).length }));
   const rows = onlyReady ? all.filter((s) => s.placementReady) : all;
 
   return (
@@ -24,6 +27,12 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
       <p className="muted">
         {all.filter((s) => s.placementReady).length} of {all.length} students are marked ready for placement.
       </p>
+      <section className="card stack">
+        <h2>Job interviews</h2>
+        <p className="small" style={{ margin: 0 }}>{byStage.map((s) => `${s.v}: ${s.n}`).join(" · ")}</p>
+        <InterviewLog rows={interviews} showStudent students={all.map((s) => ({ id: s.studentId, name: s.name }))} />
+      </section>
+      <h2>Students</h2>
       <nav className="nav" aria-label="Filter">
         <a href="/placement" aria-current={!onlyReady ? "page" : undefined}>All students</a>
         <a href="/placement?show=ready" aria-current={onlyReady ? "page" : undefined}>Ready only</a>
