@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { todayIST as scheduleToday } from "@/lib/schedule";
 
 /**
  * Reads used by more than one page. Every query runs as the signed-in person,
@@ -121,7 +122,7 @@ export async function nowMs() {
   return Date.now();
 }
 
-/** Today's date in India as YYYY-MM-DD. */
+/** Today's date in India as YYYY-MM-DD, read inside an async server step so render stays pure. */
 export async function todayIST() {
-  return new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  return scheduleToday();
 }

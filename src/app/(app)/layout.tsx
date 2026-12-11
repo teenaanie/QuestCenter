@@ -11,14 +11,17 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/student/tutor", label: "Tutor" },
     { href: "/student/interview", label: "Interviews" },
     { href: "/student/talk", label: "Talk to Us" },
+    { href: "/report", label: "Weekly report" },
   ],
   teacher: [
     { href: "/teacher", label: "My batches" },
+    { href: "/report", label: "Weekly report" },
     { href: "/talk", label: "Talk to Us" },
     { href: "/ops/tutor", label: "Try the tutor" },
   ],
   ops: [
     { href: "/ops", label: "Overview" },
+    { href: "/report", label: "Reports" },
     { href: "/admin", label: "Admin" },
     { href: "/placement", label: "Placement" },
     { href: "/talk", label: "Talk to Us" },
@@ -26,6 +29,7 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
   ],
   super_admin: [
     { href: "/ops", label: "Overview" },
+    { href: "/report", label: "Reports" },
     { href: "/admin", label: "Admin" },
     { href: "/placement", label: "Placement" },
     { href: "/talk", label: "Talk to Us" },
@@ -33,9 +37,10 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
   ],
   placement: [
     { href: "/placement", label: "Students" },
+    { href: "/report", label: "Weekly report" },
     { href: "/talk", label: "Talk to Us" },
   ],
-  partner: [{ href: "/partner", label: "Our students" }],
+  partner: [{ href: "/partner", label: "Our students" }, { href: "/report", label: "Weekly report" }],
 };
 
 const ROLE_LABEL: Record<Role, string> = {

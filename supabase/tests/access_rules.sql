@@ -386,3 +386,47 @@ select pg_temp.expect('placement sees the student''s logged interview', (select 
 update public.placement_interview set stage = 'offer';
 select pg_temp.expect('placement updates the stage', (select count(*) from public.placement_interview where stage = 'offer'), 1);
 reset role;
+
+-- ---------------------------------------------------------------- 0008 reports
+select pg_temp.login('ops.demo@example.org');
+select public.update_setting('attendance.threshold_percent', '80');
+select pg_temp.expect('ops changes the attendance line',
+  (select (value::text)::int from public.app_setting where key = 'attendance.threshold_percent'), 80);
+select pg_temp.expect_refused('ops cannot change AI settings',
+  $q$select public.update_setting('ai.monthly_cap_usd', '500')$q$);
+select pg_temp.expect_refused('out-of-range value refused',
+  $q$select public.update_setting('attendance.threshold_percent', '150')$q$);
+select pg_temp.expect_refused('unknown setting refused',
+  $q$select public.update_setting('anything.else', '1')$q$);
+select pg_temp.expect_refused('technical link must be https',
+  $q$select public.update_setting('interview.technical_url', '"javascript:alert(1)"')$q$);
+select public.update_setting('attendance.threshold_percent', '75');
+select pg_temp.expect_refused('signed-in users cannot run the reminder job',
+  $q$select app.send_due_reminders()$q$);
+reset role;
+
+-- Reminders: one assignment due in 30 hours, one overdue; each reminder sent once.
+insert into public.coursework (batch_id, source, external_id, title, due_at, max_points)
+select e.batch_id, 'sample', 'T1', 'Test due soon', now() + interval '30 hours', 10
+  from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student02@example.org';
+insert into public.coursework (batch_id, source, external_id, title, due_at, max_points)
+select e.batch_id, 'sample', 'T2', 'Test overdue', now() - interval '3 hours', 10
+  from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student02@example.org';
+insert into public.submission (coursework_id, student_id, state)
+select c.id, p.id, 'assigned' from public.coursework c, public.profile p
+ where c.external_id in ('T1','T2') and p.email = 'student02@example.org';
+select pg_temp.expect('two reminders sent', app.send_due_reminders(), 2);
+select pg_temp.expect('running again sends nothing new', app.send_due_reminders(), 0);
+select pg_temp.expect('weekly notice reaches every active person once',
+  (app.announce_weekly_reports() = (select count(*) from public.profile where active))::int, 1);
+select pg_temp.expect('weekly notice not repeated', app.announce_weekly_reports(), 0);
+
+-- ---------------------------------------------------------------- 0009 setting check
+select pg_temp.login('ops.demo@example.org');
+select public.update_setting('interview.technical_url', '"https://example.org/technical-interview"');
+select pg_temp.expect('a valid https link saves',
+  (select (value #>> '{}') = 'https://example.org/technical-interview' from public.app_setting where key = 'interview.technical_url')::int, 1);
+select pg_temp.expect('check_setting accepts a good model id', (app.check_setting('ai.model.tutor', '"claude-haiku-5-5"') is null)::int, 1);
+select pg_temp.expect('check_setting refuses a bad link with a message',
+  (app.check_setting('interview.technical_url', '"javascript:alert(1)"') = 'Enter a full https:// web address.')::int, 1);
+reset role;

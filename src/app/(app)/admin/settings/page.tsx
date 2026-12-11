@@ -1,0 +1,98 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { ActionForm } from "../../action-form";
+import { saveSetting } from "../actions";
+
+export const metadata: Metadata = { title: "Settings" };
+export const instant = false;
+
+type Field = { key: string; label: string; help: string; kind: "number" | "url" | "model"; unit?: string; superOnly?: boolean };
+
+const GROUPS: { title: string; fields: Field[] }[] = [
+  { title: "Attendance", fields: [
+    { key: "attendance.threshold_percent", label: "Low-attendance line", help: "Students below this get a weekly reminder and are flagged to their teacher.", kind: "number", unit: "%" },
+    { key: "attendance.window_days", label: "Counted over", help: "How far back attendance is counted.", kind: "number", unit: "days" },
+  ]},
+  { title: "Learning plan and support", fields: [
+    { key: "plan.behind_threshold_weeks", label: "Behind-plan warning", help: "A student this far behind their plan is marked at risk.", kind: "number", unit: "weeks" },
+    { key: "support.response_days", label: "Talk to Us response target", help: "Requests waiting longer than this show as overdue.", kind: "number", unit: "working days" },
+  ]},
+  { title: "Interviews", fields: [
+    { key: "interview.max_attempts", label: "English interview attempts", help: "Per student. Teachers and ops can grant extra attempts to one student.", kind: "number" },
+    { key: "interview.technical_url", label: "Technical interview link", help: "Where the technical interview button sends students (NG).", kind: "url" },
+  ]},
+  { title: "AI tutor", fields: [
+    { key: "tutor.daily_question_cap", label: "Questions per student per day", help: "Keeps AI cost under control. 0 turns the tutor off.", kind: "number" },
+  ]},
+  { title: "AI models and budget (super admin)", fields: [
+    { key: "ai.monthly_cap_usd", label: "Monthly AI budget", help: "AI features pause for the rest of the month once this is spent.", kind: "number", unit: "US$", superOnly: true },
+    { key: "ai.model.tutor", label: "Tutor model", help: "Answers students' questions. Cheapest model that answers well.", kind: "model", superOnly: true },
+    { key: "ai.model.plan", label: "Learning plan model", help: "Drafts the weekly or monthly plans.", kind: "model", superOnly: true },
+    { key: "ai.model.interview_partner", label: "Interviewer model", help: "Speaks as the interviewer during practice.", kind: "model", superOnly: true },
+    { key: "ai.model.interview_evaluate", label: "Interview scoring model", help: "Writes the interview report.", kind: "model", superOnly: true },
+  ]},
+];
+
+export default async function SettingsPage() {
+  const me = await requireRole("ops", "super_admin");
+  const isSuper = me.role === "super_admin";
+  const supabase = await createClient();
+  const { data } = await supabase.from("app_setting").select("key, value, updated_at, updater:updated_by(full_name)");
+  const byKey = new Map((data ?? []).map((r) => [r.key, r]));
+  const { data: audit } = await supabase.from("audit_event").select("at, entity_id, before, after, actor:actor_id(full_name)")
+    .eq("action", "update_setting").order("at", { ascending: false }).limit(10);
+
+  return (
+    <>
+      <div>
+        <p className="small muted"><Link href="/admin">← Admin</Link></p>
+        <h1>Settings</h1>
+        <p className="muted">Changes take effect straight away and are recorded in the audit log.</p>
+      </div>
+      {GROUPS.map((g) => (
+        <section key={g.title} className="card stack">
+          <h2>{g.title}</h2>
+          {g.fields.map((f) => {
+            const row = byKey.get(f.key);
+            const value = row ? (typeof row.value === "string" ? row.value : JSON.stringify(row.value)) : "";
+            const editable = isSuper || !f.superOnly;
+            const updater = row?.updater as { full_name: string } | { full_name: string }[] | null | undefined;
+            const who = Array.isArray(updater) ? updater[0]?.full_name : updater?.full_name;
+            return (
+              <div key={f.key} className="stack" style={{ gap: 4, maxWidth: 520 }}>
+                {editable ? (
+                  <ActionForm action={saveSetting} hidden={{ key: f.key, kind: f.kind }} label="Save">
+                    <label>{f.label}{f.unit && <span className="muted"> ({f.unit})</span>}
+                      <input name="value" defaultValue={value} required
+                        type={f.kind === "number" ? "number" : f.kind === "url" ? "url" : "text"}
+                        inputMode={f.kind === "number" ? "numeric" : undefined} step="any" />
+                    </label>
+                  </ActionForm>
+                ) : (
+                  <p style={{ margin: 0 }}>{f.label}: <strong>{value}</strong>{f.unit && ` ${f.unit}`}</p>
+                )}
+                <p className="small muted" style={{ margin: 0 }}>
+                  {f.help}{row?.updated_at && who ? ` Last changed by ${who}.` : ""}
+                </p>
+              </div>
+            );
+          })}
+        </section>
+      ))}
+      <section className="card stack">
+        <h2>Recent changes</h2>
+        {(audit ?? []).length === 0 ? <p className="muted small" style={{ margin: 0 }}>No changes yet.</p> : (
+          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+            {(audit ?? []).map((a, i) => {
+              const actor = a.actor as { full_name: string } | { full_name: string }[] | null;
+              const name = Array.isArray(actor) ? actor[0]?.full_name : actor?.full_name;
+              return <li key={i}>{new Date(a.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {name ?? "system"} changed <code>{a.entity_id}</code> from {JSON.stringify(a.before)} to {JSON.stringify(a.after)}</li>;
+            })}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

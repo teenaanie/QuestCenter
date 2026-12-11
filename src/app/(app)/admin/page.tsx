@@ -38,6 +38,7 @@ export default async function AdminPage() {
     <>
       <div>
         <h1>Admin</h1>
+        <p><Link className="btn secondary" href="/admin/settings">Settings</Link></p>
         <p className="muted">Add partners, batches and staff. Students are added from each batch&apos;s Students page.
           Everything here is recorded in the audit log.</p>
       </div>
