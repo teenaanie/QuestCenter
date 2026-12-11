@@ -296,3 +296,48 @@ select pg_temp.expect('student sees technical result', (select count(*) from pub
 reset role;
 select pg_temp.expect('grant and result audited',
   (select count(*) from public.audit_event where action in ('grant_interview_attempt','record_technical_result')), 2);
+
+-- ---------------------------------------------------------------- 0006 admin
+select pg_temp.login('ops.demo@example.org');
+select pg_temp.expect('ops cannot edit profiles directly',
+  pg_temp.rows_changed($q$update public.profile set role = 'super_admin' where email = 'ops.demo@example.org'$q$), 0);
+select pg_temp.expect_refused('ops cannot invite a super admin',
+  $q$select public.invite_person('boss@example.org', 'Boss', 'super_admin', null)$q$);
+select pg_temp.expect_refused('ops cannot invite ops',
+  $q$select public.invite_person('ops2@example.org', 'Ops Two', 'ops', null)$q$);
+select public.invite_person('New.Teacher@example.org', 'New Teacher', 'teacher', null);
+select pg_temp.expect('invited email stored lower case', (select count(*) from public.profile where email = 'new.teacher@example.org'), 1);
+select pg_temp.expect_refused('duplicate email refused',
+  $q$select public.invite_person('new.teacher@EXAMPLE.org', 'Again', 'teacher', null)$q$);
+select pg_temp.expect_refused('ops cannot change a role',
+  $q$select public.update_person((select id from public.profile where email = 'new.teacher@example.org'), 'New Teacher', 'placement', null, true)$q$);
+select public.update_person((select id from public.profile where email = 'new.teacher@example.org'), 'Asha Teacher', 'teacher', null, true);
+select public.set_batch_teacher((select batch_id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student01@example.org'),
+  (select id from public.profile where email = 'new.teacher@example.org'), true);
+reset role;
+
+select pg_temp.login('new.teacher@example.org');
+reset role;
+insert into auth.users(email) values ('new.teacher@example.org');
+select pg_temp.login('new.teacher@example.org');
+select pg_temp.expect('new teacher linked on first sign-in and sees their batch', (select count(*) from public.batch), 1);
+select pg_temp.expect('teacher adds a new student to their batch',
+  (public.add_student_to_batch((select batch_id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student01@example.org'),
+    'fresh.student@example.org', 'Fresh Student', '{"degree":"BCom"}') = 'added')::int, 1);
+select pg_temp.expect('adding again is harmless',
+  (public.add_student_to_batch((select batch_id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student01@example.org'),
+    'fresh.student@example.org', 'Fresh Student', '{}') = 'already')::int, 1);
+select pg_temp.expect_refused('teacher cannot add a staff email as a student',
+  $q$select public.add_student_to_batch((select id from public.batch limit 1), 'ops.demo@example.org', 'X', '{}')$q$);
+select pg_temp.expect_refused('teacher cannot add to a batch they do not teach',
+  $q$select public.add_student_to_batch((select b.id from public.batch b where not app.teaches(b.id) limit 1), 'x@example.org', 'X', '{}')$q$);
+select pg_temp.expect_refused('teacher cannot assign teachers',
+  $q$select public.set_batch_teacher((select id from public.batch limit 1), app.me(), true)$q$);
+reset role;
+
+select pg_temp.login('placement.demo@example.org');
+select pg_temp.expect_refused('placement cannot invite people',
+  $q$select public.invite_person('p@example.org', 'P', 'student', null)$q$);
+reset role;
+select pg_temp.expect('admin actions audited',
+  (select count(*) from public.audit_event where action in ('invite_person','update_person','set_batch_teacher','add_student_to_batch')), 4);

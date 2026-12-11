@@ -19,12 +19,14 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
   ],
   ops: [
     { href: "/ops", label: "Overview" },
+    { href: "/admin", label: "Admin" },
     { href: "/placement", label: "Placement" },
     { href: "/talk", label: "Talk to Us" },
     { href: "/ops/tutor", label: "Try the tutor" },
   ],
   super_admin: [
     { href: "/ops", label: "Overview" },
+    { href: "/admin", label: "Admin" },
     { href: "/placement", label: "Placement" },
     { href: "/talk", label: "Talk to Us" },
     { href: "/ops/tutor", label: "Try the tutor" },

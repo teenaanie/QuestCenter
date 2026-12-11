@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { visibleBatches, visibleStudents, formatDate } from "@/lib/data";
@@ -41,7 +42,12 @@ export default async function OpsHome() {
                 const rows = students.filter((s) => s.batchId === b.id);
                 return (
                   <tr key={b.id}>
-                    <td><a href={`/batch/${b.id}/plan`}>{b.name}</a></td>
+                    <td>
+                      <Link href={`/batch/${b.id}/plan`}>{b.name}</Link>
+                      <div className="small">
+                        <Link href={`/batch/${b.id}/people`}>Students</Link> · <Link href={`/batch/${b.id}/interviews`}>Interviews</Link> · <Link href={`/batch/${b.id}/feedback`}>Feedback</Link>
+                      </div>
+                    </td>
                     <td>{b.partnerName}</td>
                     <td className="small">{b.programmeCode}</td>
                     <td className="small">{formatDate(b.startsOn)} to {formatDate(b.endsOn)}</td>

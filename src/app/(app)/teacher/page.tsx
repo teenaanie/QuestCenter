@@ -32,6 +32,7 @@ export default async function TeacherHome() {
               <Link className="btn secondary" href={`/batch/${b.id}/plan`}>Learning plan and breaks</Link>
               <Link className="btn secondary" href={`/batch/${b.id}/feedback`}>Feedback</Link>
               <Link className="btn secondary" href={`/batch/${b.id}/interviews`}>Interviews</Link>
+              <Link className="btn secondary" href={`/batch/${b.id}/people`}>Students</Link>
             </p>
             <StudentsTable rows={rows} />
           </section>
