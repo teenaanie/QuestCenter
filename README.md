@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mera Safar
 
-## Getting Started
+The Quest Center's student-journey portal: learning plans, AI tutor, practice
+interviews, Classroom assignments, attendance and reports for students,
+teachers, operations, placement and partner organisations.
 
-First, run the development server:
+The full requirements are in the PRD (v1.0, signed off 11 Dec 2026), kept outside this repository.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Stack
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Part | Choice |
+|---|---|
+| App | Next.js 16 (App Router), React 19, TypeScript |
+| Database and sign-in | Supabase, project `izqvabjqegaiekdeipqq`, Mumbai (ap-south-1) |
+| Sign-in | Google, with an emailed sign-in link as the fallback |
+| AI | Claude (Anthropic API) only |
+| Hosting | Vercel, Mumbai region (`bom1`, see `vercel.json`) |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run it locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Install Node.js 20 or newer, then run `npm install`.
+2. Copy `.env.example` to `.env.local` and fill in the values. `.env.local` is ignored by git, so never put secrets anywhere else.
+3. Run `npm run dev` and open http://localhost:3000.
 
-## Learn More
+## Who sees what
 
-To learn more about Next.js, take a look at the following resources:
+Access is enforced in the database with row-level security (`supabase/migrations/0001_core.sql`), not only in the pages.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Role | Sees |
+|---|---|
+| Student | Their own record, their batch, their batch's teachers |
+| Teacher | The batches they teach and the students in them |
+| Placement | Every student; can mark a student ready for placement |
+| Partner | Their own organisation's batches and students |
+| Ops, super admin | Everything; can change settings |
+| Signed in but not invited | Nothing |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+People are invited by creating a `profile` row with their email. Their first sign-in with that email links the login to the profile.
 
-## Deploy on Vercel
+## Database
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Migrations are numbered SQL files in `supabase/migrations/`. Each one is applied once, in order.
+- `supabase/seed.sql` loads made-up sample data (example.org people only). It refuses to run if the database already has data.
+- `npm run test:db` builds a throwaway local Postgres, applies the migrations and seed, and runs the access-rule tests in `supabase/tests/`. It never touches the live project. It needs Homebrew `postgresql@17`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Data rules
+
+- No real student data in this repository, ever. The seed uses made-up people.
+- Google Classroom is read-only: the portal never posts, changes or deletes anything there.
+- Secrets live only in `.env.local` and in Vercel's environment variables.

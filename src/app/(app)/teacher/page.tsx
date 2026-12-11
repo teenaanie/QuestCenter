@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import { requireRole } from "@/lib/session";
+import { visibleBatches, visibleStudents, formatDate } from "@/lib/data";
+import { StudentsTable } from "../students-table";
+
+export const metadata: Metadata = { title: "My batches" };
+
+// Everything here depends on who is signed in, so there is no shared shell to
+// prefetch; the page renders per request (loading.tsx covers the wait).
+export const instant = false;
+
+export default async function TeacherHome() {
+  const me = await requireRole("teacher");
+  const [batches, students] = await Promise.all([visibleBatches(), visibleStudents()]);
+
+  return (
+    <>
+      <h1>Hello, {me.name.split(" ")[0]}</h1>
+      {batches.length === 0 && <p className="card">You haven&apos;t been given a batch yet.</p>}
+      {batches.map((b) => {
+        const rows = students.filter((s) => s.batchId === b.id);
+        return (
+          <section key={b.id} className="card stack">
+            <div>
+              <h2>{b.name}</h2>
+              <p className="small muted">
+                {b.partnerName} · {b.programmeTitle} · {formatDate(b.startsOn)} to {formatDate(b.endsOn)} · {rows.length} students
+              </p>
+            </div>
+            <StudentsTable rows={rows} />
+          </section>
+        );
+      })}
+    </>
+  );
+}

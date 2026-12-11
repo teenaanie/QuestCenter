@@ -1,0 +1,88 @@
+import type { Metadata } from "next";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { visibleBatches, getSetting, formatDate } from "@/lib/data";
+
+export const metadata: Metadata = { title: "My journey" };
+
+// Everything here depends on who is signed in, so there is no shared shell to
+// prefetch; the page renders per request (loading.tsx covers the wait).
+export const instant = false;
+
+export default async function StudentHome() {
+  const me = await requireRole("student");
+  const supabase = await createClient();
+
+  const [batches, teachers, technicalUrl, maxAttempts] = await Promise.all([
+    visibleBatches(),
+    supabase.from("profile").select("full_name").eq("role", "teacher").limit(10),
+    getSetting<string>("interview.technical_url", ""),
+    getSetting<number>("interview.max_attempts", 2),
+  ]);
+  const batch = batches[0];
+  const firstName = me.name.split(" ")[0];
+
+  if (!batch) {
+    return (
+      <div className="card stack">
+        <h1>Welcome, {firstName}</h1>
+        <p>You aren&apos;t in a batch yet. Your TQC coordinator will add you to one soon.</p>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <section className="stack">
+        <h1>Welcome, {firstName}</h1>
+        <p className="muted">
+          {batch.programmeTitle} · {batch.name} · {formatDate(batch.startsOn)} to {formatDate(batch.endsOn)}
+        </p>
+        {teachers.data && teachers.data.length > 0 && (
+          <p className="small muted">Your teacher{teachers.data.length > 1 ? "s" : ""}: {teachers.data.map((t) => t.full_name).join(", ")}</p>
+        )}
+      </section>
+
+      <section className="grid cols-2">
+        <div className="card accent stack">
+          <h2>My plan</h2>
+          <p className="muted small">A {batch.cadence} plan, made for your background and approved by your teacher.</p>
+          <p className="chip warn">Coming in the next build step</p>
+        </div>
+        <div className="card stack">
+          <h2>Ask the tutor</h2>
+          <p className="muted small">Questions about your course, answered from TQC&apos;s own classes and slides.</p>
+          <p className="chip warn">Coming in the next build step</p>
+        </div>
+        <div className="card stack">
+          <h2>Practice interviews</h2>
+          <p className="small">English conversation: 0 of {maxAttempts} attempts used.</p>
+          <p className="small">
+            Technical interview:{" "}
+            {technicalUrl ? (
+              <a href={technicalUrl} target="_blank" rel="noopener noreferrer">open the technical interview</a>
+            ) : (
+              "link not set yet"
+            )}
+          </p>
+        </div>
+        <div className="card stack">
+          <h2>Assignments</h2>
+          <p className="muted small">Due dates and scores from Google Classroom will appear here.</p>
+        </div>
+      </section>
+
+      <section className="card stack">
+        <h2>What you&apos;ll learn</h2>
+        <ol className="stack" style={{ paddingLeft: 20, margin: 0 }}>
+          {batch.modules.map((m) => (
+            <li key={m.title}>
+              <strong>{m.title}</strong> <span className="muted small">· about {m.hours} hours</span>
+              <div className="small muted">{m.topics.join(" · ")}</div>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
+  );
+}

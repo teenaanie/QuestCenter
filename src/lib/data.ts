@@ -1,0 +1,115 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * Reads used by more than one page. Every query runs as the signed-in person,
+ * so the database's access rules decide what comes back.
+ */
+
+export type Module = { title: string; hours: number; topics: string[] };
+
+export type Background = {
+  degree?: string;
+  year?: string;
+  assessment_score?: number;
+  english_level?: string;
+};
+
+export type StudentRow = {
+  enrolmentId: string;
+  studentId: string;
+  name: string;
+  email: string;
+  batchId: string;
+  batchName: string;
+  placementReady: boolean;
+  background: Background;
+};
+
+// Lists are capped so nothing ever loads "all rows" (checklist F4). A batch is
+// at most a few dozen students; paging arrives with the larger views.
+export const LIST_LIMIT = 200;
+
+export async function visibleStudents(opts: { batchId?: string } = {}): Promise<StudentRow[]> {
+  const supabase = await createClient();
+  let query = supabase
+    .from("enrolment")
+    .select("id, placement_ready, background, batch:batch_id(id, name), student:student_id(id, full_name, email)")
+    .eq("status", "active")
+    .limit(LIST_LIMIT);
+  if (opts.batchId) query = query.eq("batch_id", opts.batchId);
+
+  const { data, error } = await query;
+  if (error) throw new Error(`Couldn't load students (${error.code})`);
+
+  return (data ?? [])
+    .flatMap((r) => {
+      const batch = one(r.batch);
+      const student = one(r.student);
+      if (!batch || !student) return [];
+      return [{
+        enrolmentId: r.id,
+        studentId: student.id,
+        name: student.full_name,
+        email: student.email,
+        batchId: batch.id,
+        batchName: batch.name,
+        placementReady: r.placement_ready,
+        background: (r.background ?? {}) as Background,
+      }];
+    })
+    .sort((a, b) => a.batchName.localeCompare(b.batchName) || a.name.localeCompare(b.name));
+}
+
+export type BatchRow = {
+  id: string;
+  name: string;
+  startsOn: string;
+  endsOn: string;
+  cadence: "weekly" | "monthly";
+  partnerName: string;
+  programmeCode: string;
+  programmeTitle: string;
+  modules: Module[];
+};
+
+export async function visibleBatches(): Promise<BatchRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("batch")
+    .select("id, name, starts_on, ends_on, plan_cadence, partner:partner_id(name), programme:programme_id(code, title, modules)")
+    .order("name")
+    .limit(LIST_LIMIT);
+  if (error) throw new Error(`Couldn't load batches (${error.code})`);
+
+  return (data ?? []).map((b) => {
+    const partner = one(b.partner);
+    const programme = one(b.programme);
+    return {
+      id: b.id,
+      name: b.name,
+      startsOn: b.starts_on,
+      endsOn: b.ends_on,
+      cadence: b.plan_cadence as "weekly" | "monthly",
+      partnerName: partner?.name ?? "",
+      programmeCode: programme?.code ?? "",
+      programmeTitle: programme?.title ?? "",
+      modules: (programme?.modules ?? []) as Module[],
+    };
+  });
+}
+
+export async function getSetting<T>(key: string, fallback: T): Promise<T> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("app_setting").select("value").eq("key", key).maybeSingle();
+  return (data?.value as T) ?? fallback;
+}
+
+/** Supabase returns a joined row as an object or a one-item array depending on the relation. */
+function one<T>(v: T | T[] | null | undefined): T | undefined {
+  return Array.isArray(v) ? v[0] : (v ?? undefined);
+}
+
+export function formatDate(iso: string) {
+  return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
