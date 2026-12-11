@@ -71,6 +71,7 @@ test.describe("Student", () => {
 
   test("Talk to Us: teacher feedback goes only to the founder", async ({ page }) => {
     await go(page, "Talk to Us");
+    await page.getByRole("button", { name: "+ Start a conversation" }).click();
     await page.getByLabel("Feedback about a teacher or class").check();
     await expect(page.getByText("This goes only to the TQC founder. Your teacher will not see it.")).toBeVisible();
   });
@@ -117,7 +118,7 @@ test.describe("Alumni (completed the course)", () => {
 
   test("job interviews show the confirmed placement", async ({ page }) => {
     await go(page, "Interviews");
-    await expect(page.getByText("Sample Retail Co")).toBeVisible();
+    await expect(page.getByRole("cell", { name: /Sample Retail Co/ })).toBeVisible();
     await expect(page.getByText("Confirmed").first()).toBeVisible();
   });
 });

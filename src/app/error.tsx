@@ -10,6 +10,7 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
         <p style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: 0 }}>
           <button className="btn primary" type="button" onClick={() => reset()}>Try again</button>
           <Link className="btn secondary" href="/">Go to my page</Link>
+          <Link className="btn secondary" href="/help">Talk to Us</Link>
         </p>
       </div>
     </main>

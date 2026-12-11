@@ -1,3 +1,4 @@
+import { FormDialog } from "../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/session";
@@ -104,8 +105,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
                       <td className="small">{STATUS[r.status] ?? r.status}</td>
                       <td>
                         {r.status === "active" && (
-                          <details>
-                            <summary className="small">Move to another batch</summary>
+                          <FormDialog label="Move" title={`Move ${s?.full_name ?? "student"} to another batch`} variant="secondary" small>
                             <ActionForm action={transferStudent} hidden={{ enrolment: r.id }} label="Move">
                               <label className="small">New batch <select name="to" required defaultValue="">
                                 <option value="" disabled>Choose…</option>
@@ -113,7 +113,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
                               </select></label>
                               <label className="small">Reason <input name="reason" required minLength={3} maxLength={300} placeholder="e.g. Moved to Pune" /></label>
                             </ActionForm>
-                          </details>
+                          </FormDialog>
                         )}
                       </td>
                     </tr>

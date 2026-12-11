@@ -48,13 +48,14 @@ export type BatchReport = {
 
 const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
 
-export async function batchReport(row: { id: string; partnerName: string }, nowMs: number): Promise<BatchReport | null> {
+export async function batchReport(row: { id: string; partnerName: string }, nowMs: number,
+  opts: { includeCompleted?: boolean } = {}): Promise<BatchReport | null> {
   const batchId = row.id;
   const batch = await getBatch(batchId);
   if (!batch) return null;
   const supabase = await createClient();
   const [students, attendance, threshold, { items, subs }, plan, behindWeeks, sAtt, sHanded, sEnglish] = await Promise.all([
-    visibleStudents({ batchId }),
+    visibleStudents({ batchId, includeCompleted: opts.includeCompleted }),
     attendanceByStudent(batchId),
     attendanceThreshold(),
     courseworkForBatch(batchId),

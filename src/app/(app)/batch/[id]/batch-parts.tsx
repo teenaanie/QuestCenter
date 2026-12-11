@@ -1,3 +1,4 @@
+import { FormDialog, ListHead } from "../../form-dialog";
 import { formatDate } from "@/lib/data";
 import { daysBetween, describeSlots } from "@/lib/schedule";
 import { RESOURCE_ICON, RESOURCE_LABEL, type BatchDetail } from "@/lib/batch";
@@ -49,7 +50,9 @@ export function ScheduleFacts({ b, nextDates }: { b: BatchDetail; nextDates: str
 export function ContentList({ b, editable }: { b: BatchDetail; editable: boolean }) {
   return (
     <section className="card stack">
-      <h2>Batch content</h2>
+      <ListHead title="Batch content">
+        {editable && <FormDialog label="+ Add link" title="Add a link to the batch content"><ResourceFields batchId={b.id} /></FormDialog>}
+      </ListHead>
       {b.resources.length === 0 ? (
         <p className="muted small" style={{ margin: 0 }}>
           {editable ? "No links yet. Add the slides folder, videos or anything else the batch needs." : "Your teacher hasn't added any links yet."}
@@ -62,24 +65,15 @@ export function ContentList({ b, editable }: { b: BatchDetail; editable: boolean
               <a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a>
               <span className="small muted"> · {r.kind === "classroom" ? "Classroom" : RESOURCE_LABEL[r.kind]}</span>
               {editable && (
-                <details style={{ marginTop: 4 }}>
-                  <summary className="small">Edit or remove</summary>
-                  <div className="stack" style={{ gap: 8, paddingTop: 6, maxWidth: 460 }}>
+                <> {" "}<FormDialog label="Edit" title={`Edit "${r.title}"`} variant="secondary" small>
                     <ResourceFields batchId={b.id} resource={r} />
                     <ActionForm action={removeResource} hidden={{ batch: b.id, resource: r.id }} label="Remove link"
                       confirm={`Remove "${r.title}" from the batch content?`} />
-                  </div>
-                </details>
+                </FormDialog></>
               )}
             </li>
           ))}
         </ul>
-      )}
-      {editable && (
-        <details>
-          <summary>Add a link</summary>
-          <div style={{ maxWidth: 460, paddingTop: 8 }}><ResourceFields batchId={b.id} /></div>
-        </details>
       )}
     </section>
   );
@@ -101,19 +95,17 @@ function ResourceFields({ batchId, resource }: { batchId: string; resource?: { i
 export function Announcements({ b, canPost }: { b: BatchDetail; canPost: boolean }) {
   return (
     <section className="card stack">
-      <h2>Announcements</h2>
-      {canPost && (
-        <details>
-          <summary>Post an announcement</summary>
-          <div style={{ maxWidth: 520, paddingTop: 8 }}>
+      <ListHead title="Announcements">
+        {canPost && (
+          <FormDialog label="+ Post announcement" title="Post an announcement">
             <ActionForm action={postAnnouncement} hidden={{ batch: b.id }} label="Post to the batch" variant="primary">
               <label>Title <input name="title" required minLength={3} maxLength={120} placeholder="e.g. No class on Friday" /></label>
               <label>Message (optional) <textarea name="body" rows={3} maxLength={600} /></label>
               <span className="small muted">Every student in the batch gets an alert.</span>
             </ActionForm>
-          </div>
-        </details>
-      )}
+          </FormDialog>
+        )}
+      </ListHead>
       {b.announcements.length === 0 ? (
         <p className="muted small" style={{ margin: 0 }}>No announcements yet.</p>
       ) : (

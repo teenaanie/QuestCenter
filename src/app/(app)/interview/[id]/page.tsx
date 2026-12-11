@@ -85,7 +85,15 @@ export default async function InterviewPage({ params }: PageProps<"/interview/[i
         </section>
       )}
 
-      {report && <ReportView report={report} />}
+      {report && (report.metrics ? <ReportView report={report} /> : (
+        // A short report (staff-entered, or sample data): score, summary and next goal only.
+        <section className="card accent stack">
+          {s.percent != null && <p className="stat">{s.percent}%</p>}
+          {s.band && <p style={{ margin: 0 }}><strong>Level {s.band}</strong></p>}
+          {(report as { summary?: string }).summary && <p style={{ margin: 0 }}>{(report as { summary?: string }).summary}</p>}
+          {(report as { next_goal?: string }).next_goal && <p style={{ margin: 0 }}><strong>Next time, try this:</strong> {(report as { next_goal?: string }).next_goal}</p>}
+        </section>
+      ))}
 
       {s.kind === "english" && turns.length > 0 && (
         <section className="card stack">

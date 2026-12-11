@@ -40,7 +40,7 @@ test("tutor labels an answer that isn't in TQC material", async ({ page }) => {
   await page.locator("form").filter({ has: page.getByLabel("Ask about your course") }).getByRole("button").last().click();
   const answer = page.locator(".bubble.tutor").last();
   await expect(answer).toContainText(/join/i, { timeout: 60_000 });
-  await expect(answer).toContainText("Not from TQC material");
+  await expect(answer).toContainText(/not from TQC material/i);
   console.log("Tutor answer:", (await answer.innerText()).slice(0, 400));
 });
 

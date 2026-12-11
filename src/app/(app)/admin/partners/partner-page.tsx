@@ -6,6 +6,8 @@ import { formatDate } from "@/lib/data";
 import { showPhone } from "@/lib/phone";
 import { isStaff, managesPartner } from "@/lib/access";
 import { ActionForm } from "../../action-form";
+import { FormDialog, ListHead } from "../../form-dialog";
+import { UploadDialog } from "../../upload-dialog";
 import { PlanTemplate } from "./plan-template";
 import {
   makePrimary, removeContact, saveBatch, saveContact, savePartner, saveStaff, setBatchArchived, setPartnerActive, setPartnerTeacher,
@@ -99,12 +101,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
 
       {/* 1. Details */}
       <section className="card stack">
-        <h2>1. Details</h2>
-        {partner.address_line && <p className="small" style={{ margin: 0 }}>{partner.address_line}{partner.pin && ` · ${partner.pin}`}</p>}
-        {canEdit && (
-          <details>
-            <summary>Edit details</summary>
-            <div style={{ paddingTop: 10, maxWidth: 520 }}>
+        <ListHead title={<>1. Details</>}>{canEdit && (<FormDialog label="Edit details" title="Edit details" variant="secondary">
               <ActionForm action={savePartner} hidden={{ partner: partner.id, seen_at: partner.updated_at }} label="Save details" variant="primary">
                 <label>Name <input name="name" required minLength={2} maxLength={120} defaultValue={partner.name} /></label>
                 {staff && partner.kind !== "tqc" ? (
@@ -114,13 +111,13 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                 ) : <input type="hidden" name="kind" value={partner.kind} />}
                 <AddressFields v={partner} />
               </ActionForm>
-            </div>
-          </details>
-        )}
+            
+</FormDialog>)}</ListHead>
+        {partner.address_line && <p className="small" style={{ margin: 0 }}>{partner.address_line}{partner.pin && ` · ${partner.pin}`}</p>}
         {staff && partner.kind !== "tqc" && (
           partner.active ? (
             <ActionForm action={setPartnerActive} hidden={{ partner: partner.id, active: "0" }} label="Archive partner"
-              confirm={running ? `${partner.name} has ${running} batch(es) that aren't archived. Running batches must end or be archived first. Try anyway?` : `Archive ${partner.name}? Its records are kept and you can restore it later.`} />
+              confirm={running ? `${partner.name} has ${running} batch(es) that aren't archived. Running batches must end or be archived first. Try anyway?` : `Archive ${partner.name}? Its ${(batches.data ?? []).length} batch(es), contacts and people are kept, and you can restore it later.`} />
           ) : (
             <ActionForm action={setPartnerActive} hidden={{ partner: partner.id, active: "1" }} label="Restore partner" />
           )
@@ -129,7 +126,12 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
 
       {/* 2. Contacts */}
       <section className="card stack">
-        <h2>2. Contacts</h2>
+        <ListHead title={<>2. Contacts</>}>{canEdit && <UploadDialog kind="contact" context={partner.id} />}{canEdit && (<FormDialog label="+ Add contact" title={"Add a contact"}>
+              <ActionForm action={saveContact} hidden={{ partner: partner.id }} label="Add contact" variant="primary">
+                <ContactFields />
+              </ActionForm>
+            
+</FormDialog>)}</ListHead>
         {contactRows.length ? (
           <div className="table-wrap">
             <table className="table">
@@ -145,16 +147,13 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                     <td className="small">{c.city ?? ""}</td>
                     <td>
                       {canEdit && (
-                        <details>
-                          <summary className="small">Edit</summary>
-                          <div className="stack" style={{ paddingTop: 8, minWidth: 260 }}>
+                        <FormDialog label="Edit" title="Edit contact" variant="secondary" small>
                             <ActionForm action={saveContact} hidden={{ partner: partner.id, contact: c.id, seen_at: c.updated_at }} label="Save contact">
                               <ContactFields v={c} />
                             </ActionForm>
                             {!c.is_primary && <ActionForm action={makePrimary} hidden={{ partner: partner.id, contact: c.id }} label="Make primary" />}
                             <ActionForm action={removeContact} hidden={{ partner: partner.id, contact: c.id }} label="Remove" confirm={`Remove ${c.name} from the contacts?`} />
-                          </div>
-                        </details>
+                          </FormDialog>
                       )}
                     </td>
                   </tr>
@@ -163,21 +162,24 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
             </table>
           </div>
         ) : <p className="notice info" style={{ margin: 0 }}>No contacts yet.{canEdit && " Add the main person TQC should call."}</p>}
-        {canEdit && (
-          <details>
-            <summary>Add a contact</summary>
-            <div style={{ paddingTop: 10, maxWidth: 520 }}>
-              <ActionForm action={saveContact} hidden={{ partner: partner.id }} label="Add contact" variant="primary">
-                <ContactFields />
-              </ActionForm>
-            </div>
-          </details>
-        )}
       </section>
 
       {/* 3. Teachers */}
       <section className="card stack">
-        <h2>3. Teachers</h2>
+        <ListHead title={<>3. Teachers</>}>{staff && partner.kind !== "tqc" && linkable.length > 0 && (<FormDialog label="Link TQC teacher" title={"Link a TQC teacher"}>
+              <ActionForm action={setPartnerTeacher} hidden={{ partner: partner.id, on: "1" }} label="Link teacher">
+                <label className="small">TQC teacher <select name="teacher" required defaultValue="">
+                  <option value="" disabled>Choose…</option>
+                  {linkable.filter((t) => !t.partner_id || t.partner_id !== partnerId).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+                </select></label>
+              </ActionForm>
+            
+</FormDialog>)}{canEdit && <UploadDialog kind="teacher" context={partner.id} />}{canEdit && (<FormDialog label="+ Add teacher" title={`Add a ${partner.kind === "tqc" ? "TQC" : "partner"} teacher`}>
+              <ActionForm action={saveStaff} hidden={{ role: "teacher", home: partner.id }} label="Add teacher" variant="primary">
+                <PersonFields showNotes={staff || partner.kind !== "tqc"} notesLabel={staff ? undefined : "Notes, seen by your organisation and TQC (optional)"} />
+              </ActionForm>
+            
+</FormDialog>)}</ListHead>
         <p className="small muted" style={{ margin: 0 }}>
           Partner teachers belong to {partner.name}. TQC teachers are linked by TQC and can teach several partners.
         </p>
@@ -192,21 +194,18 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                     <tr key={t.id}>
                       <td>{t.full_name} {!t.active && <span className="chip risk">switched off</span>}
                         <div className="small muted">{t.email}</div>
-                        {staff && d?.notes && <div className="small muted">Note: {d.notes}</div>}</td>
+                        {d?.notes && <div className="small muted">Note: {d.notes}</div>}</td>
                       <td>{kind === "tqc" ? <span className="chip ok">TQC</span> : <span className="chip warn">Partner</span>}</td>
                       <td className="small">{d?.phone ? <a href={`tel:${d.phone}`}>{showPhone(d.phone)}</a> : "—"}</td>
                       <td className="small">{d?.qualification ?? "—"}</td>
                       <td>
                         {kind === "partner" && canEdit && (
-                          <details>
-                            <summary className="small">Edit</summary>
-                            <div style={{ paddingTop: 8, minWidth: 260 }}>
+                          <FormDialog label="Edit" title="Edit teacher" variant="secondary" small>
                               <ActionForm action={saveStaff} hidden={{ profile: t.id, role: "teacher", home: partner.id, seen_at: t.updated_at }} label="Save teacher">
-                                <PersonFields v={{ ...t, ...d }} showNotes={staff} />
+                                <PersonFields v={{ ...t, ...d }} showNotes={staff || (kind === "partner" && partner.kind !== "tqc")} notesLabel={staff ? undefined : "Notes, seen by your organisation and TQC (optional)"} />
                                 <label className="small"><input type="checkbox" name="active" defaultChecked={t.active} /> Can sign in</label>
                               </ActionForm>
-                            </div>
-                          </details>
+                            </FormDialog>
                         )}
                         {kind === "tqc" && staff && (
                           <ActionForm action={setPartnerTeacher} hidden={{ partner: partner.id, teacher: t.id, on: "0" }} label="Unlink" confirm={`Unlink ${t.full_name} from ${partner.name}?`} />
@@ -219,35 +218,18 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
             </table>
           </div>
         ) : <p className="notice info" style={{ margin: 0 }}>No teachers yet.</p>}
-        {canEdit && (
-          <details>
-            <summary>Add a {partner.kind === "tqc" ? "TQC" : "partner"} teacher</summary>
-            <div style={{ paddingTop: 10, maxWidth: 520 }}>
-              <ActionForm action={saveStaff} hidden={{ role: "teacher", home: partner.id }} label="Add teacher" variant="primary">
-                <PersonFields showNotes={staff} />
-              </ActionForm>
-            </div>
-          </details>
-        )}
-        {staff && partner.kind !== "tqc" && linkable.length > 0 && (
-          <details>
-            <summary>Link a TQC teacher</summary>
-            <div style={{ paddingTop: 10, maxWidth: 420 }}>
-              <ActionForm action={setPartnerTeacher} hidden={{ partner: partner.id, on: "1" }} label="Link teacher">
-                <label className="small">TQC teacher <select name="teacher" required defaultValue="">
-                  <option value="" disabled>Choose…</option>
-                  {linkable.filter((t) => !t.partner_id || t.partner_id !== partnerId).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
-                </select></label>
-              </ActionForm>
-            </div>
-          </details>
-        )}
       </section>
 
       {/* 4. Partner users */}
       {partner.kind !== "tqc" && (
         <section className="card stack">
-          <h2>4. People who sign in for {partner.name}</h2>
+          <ListHead title={<>4. People who sign in for {partner.name}</>}>{canEdit && <UploadDialog kind="partner_person" context={partner.id} />}{canEdit && (<FormDialog label="+ Add person" title={"Add a person who signs in"}>
+                <ActionForm action={saveStaff} hidden={{ role: "partner", home: partner.id }} label="Add person" variant="primary">
+                  <PersonFields showNotes={staff} noQualification />
+                  <LevelSelect />
+                </ActionForm>
+              
+</FormDialog>)}</ListHead>
           <p className="small muted" style={{ margin: 0 }}>An admin can change everything on this page. A viewer can only look.</p>
           {(users.data ?? []).length ? (
             <div className="table-wrap">
@@ -264,16 +246,13 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                         <td className="small">{!u.active ? <span className="chip risk">switched off</span> : u.auth_user_id ? "Signed in" : <span className="muted">Not signed in yet</span>}</td>
                         <td>
                           {canEdit && u.id !== me.profileId && (
-                            <details>
-                              <summary className="small">Edit</summary>
-                              <div style={{ paddingTop: 8, minWidth: 260 }}>
+                            <FormDialog label="Edit" title="Edit person" variant="secondary" small>
                                 <ActionForm action={saveStaff} hidden={{ profile: u.id, role: "partner", home: partner.id, seen_at: u.updated_at }} label="Save">
                                   <PersonFields v={{ ...u, ...d }} showNotes={staff} noQualification />
                                   <LevelSelect v={u.partner_level} />
                                   <label className="small"><input type="checkbox" name="active" defaultChecked={u.active} /> Can sign in</label>
                                 </ActionForm>
-                              </div>
-                            </details>
+                              </FormDialog>
                           )}
                         </td>
                       </tr>
@@ -283,23 +262,17 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
               </table>
             </div>
           ) : <p className="notice info" style={{ margin: 0 }}>No one from {partner.name} can sign in yet.</p>}
-          {canEdit && (
-            <details>
-              <summary>Add a person</summary>
-              <div style={{ paddingTop: 10, maxWidth: 520 }}>
-                <ActionForm action={saveStaff} hidden={{ role: "partner", home: partner.id }} label="Add person" variant="primary">
-                  <PersonFields showNotes={staff} noQualification />
-                  <LevelSelect />
-                </ActionForm>
-              </div>
-            </details>
-          )}
         </section>
       )}
 
       {/* 5. Batches */}
       <section className="card stack">
-        <h2>{partner.kind === "tqc" ? "4" : "5"}. Batches</h2>
+        <ListHead title={<>{partner.kind === "tqc" ? "4" : "5"}. Batches</>}>{canEdit && partner.active && <UploadDialog kind="batch" context={partner.id} title={`Upload a list of batches for ${partner.name}`} />}{canEdit && partner.active && (<FormDialog label="+ Add batch" title={"Add a batch"}>
+              <ActionForm action={saveBatch} hidden={{ partner: partner.id }} label="Add batch" variant="primary">
+                <BatchFields programmes={programmes.data ?? []} />
+              </ActionForm>
+            
+</FormDialog>)}</ListHead>
         {(batches.data ?? []).length ? (batches.data ?? []).map((b) => {
           const prog = one(b.programme as unknown as { code: string; title: string } | null);
           const slots = ((b.batch_class_slot ?? []) as { weekday: number; start_time: string; end_time: string }[]).sort((x, y) => x.weekday - y.weekday);
@@ -325,33 +298,20 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                 <div><Link className="btn secondary" href={`/batch/${b.id}/people`}>Students and teachers</Link></div>
               </div>
               {canEdit && (
-                <details>
-                  <summary className="small">Edit batch</summary>
-                  <div style={{ paddingTop: 8, maxWidth: 560 }}>
+                <FormDialog label="Edit" title="Edit batch" variant="secondary" small>
                     <ActionForm action={saveBatch} hidden={{ batch: b.id, partner: partner.id, seen_at: b.updated_at }} label="Save batch">
                       <BatchFields programmes={programmes.data ?? []} v={{ ...b, planned_ends_on: b.planned_ends_on, classroom, slots }} />
                     </ActionForm>
                     <div style={{ paddingTop: 8 }}>
                       <ActionForm action={setBatchArchived} hidden={{ batch: b.id, partner: partner.id, archived: b.archived ? "0" : "1" }}
                         label={b.archived ? "Restore batch" : "Archive batch"}
-                        confirm={b.archived ? undefined : `Archive ${b.name}? Students must be marked completed or dropped first. Records are kept.`} />
+                        confirm={b.archived ? undefined : `Archive ${b.name}? It has ${(b.enrolment as { count: number }[] | null)?.[0]?.count ?? 0} active student(s) and ${teachersOf.get(b.id)?.length ?? 0} teacher(s). Students must be marked completed or dropped first. Records are kept and you can restore it.`} />
                     </div>
-                  </div>
-                </details>
+                  </FormDialog>
               )}
             </div>
           );
         }) : <p className="notice info" style={{ margin: 0 }}>No batches yet.</p>}
-        {canEdit && partner.active && (
-          <details>
-            <summary>Add a batch</summary>
-            <div style={{ paddingTop: 10, maxWidth: 560 }}>
-              <ActionForm action={saveBatch} hidden={{ partner: partner.id }} label="Add batch" variant="primary">
-                <BatchFields programmes={programmes.data ?? []} />
-              </ActionForm>
-            </div>
-          </details>
-        )}
       </section>
     </>
   );
@@ -372,9 +332,9 @@ function ContactFields({ v }: { v?: { name: string; role_title: string | null; p
   );
 }
 
-function PersonFields({ v, showNotes, noQualification }: {
+function PersonFields({ v, showNotes, noQualification, notesLabel }: {
   v?: { full_name: string; email: string; phone?: string | null; qualification?: string | null; notes?: string | null } & Partial<Address>;
-  showNotes: boolean; noQualification?: boolean;
+  showNotes: boolean; noQualification?: boolean; notesLabel?: string;
 }) {
   return (
     <>
@@ -382,7 +342,7 @@ function PersonFields({ v, showNotes, noQualification }: {
       <label className="small">Email (the one they&apos;ll sign in with) <input name="email" type="email" required maxLength={254} defaultValue={v?.email ?? ""} /></label>
       <label className="small">Mobile (optional) <input name="phone" type="tel" inputMode="tel" placeholder="98765 43210" defaultValue={showPhone(v?.phone)} /></label>
       {!noQualification && <label className="small">Qualification (optional) <input name="qualification" maxLength={200} placeholder="e.g. MCA, 3 years teaching Excel" defaultValue={v?.qualification ?? ""} /></label>}
-      {showNotes && <label className="small">Notes, seen only by TQC (optional) <textarea name="notes" rows={2} maxLength={1000} defaultValue={v?.notes ?? ""} /></label>}
+      {showNotes && <label className="small">{notesLabel ?? "Notes, seen by TQC and the teacher's own organisation (optional)"} <textarea name="notes" rows={2} maxLength={1000} defaultValue={v?.notes ?? ""} /></label>}
       <AddressFields v={v} />
     </>
   );

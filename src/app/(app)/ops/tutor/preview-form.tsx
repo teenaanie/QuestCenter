@@ -35,7 +35,7 @@ export function PreviewForm({ programmes }: { programmes: { id: string; title: s
                 From TQC material: {r.citations.map((c) => `${c.title}${c.heading ? ` (${c.heading})` : ""}`).join(" · ")}
               </p>
             )}
-            {r.general && <p className="small muted" style={{ margin: 0 }}>Not from TQC material: general explanation.</p>}
+            {r.general && <p className="small muted" style={{ margin: 0 }}>{r.citations.length ? "Some of this is not from TQC material: general explanation." : "Not from TQC material: general explanation."}</p>}
           </div>
           <p className="small muted" style={{ margin: 0 }}>
             Flags: {[r.suggestTalkToUs && "suggests Talk to Us", r.distress && "distress: helpline shown"].filter(Boolean).join(", ") || "none"}

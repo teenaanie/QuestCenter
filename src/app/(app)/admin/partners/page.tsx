@@ -4,6 +4,8 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { showPhone } from "@/lib/phone";
 import { ActionForm } from "../../action-form";
+import { FormDialog } from "../../form-dialog";
+import { UploadDialog } from "../../upload-dialog";
 import { savePartner } from "./actions";
 
 export const metadata: Metadata = { title: "Partners" };
@@ -32,9 +34,28 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
       <section className="card stack">
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <h2 style={{ margin: 0 }}>{showArchived ? "All partners" : "Active partners"}</h2>
-          <Link className="small" href={showArchived ? "/admin/partners" : "/admin/partners?archived=1"}>
-            {showArchived ? "Hide archived" : "Show archived"}
-          </Link>
+          <div className="list-head-actions">
+            <Link className="small" href={showArchived ? "/admin/partners" : "/admin/partners?archived=1"}>
+              {showArchived ? "Hide archived" : "Show archived"}
+            </Link>
+            <UploadDialog kind="partner" />
+            <FormDialog label="+ Add partner" title="Add a partner">
+          <ActionForm action={savePartner} label="Add partner" variant="primary">
+            <label>Name <input name="name" required minLength={2} maxLength={120} /></label>
+            <label>Type <select name="kind" defaultValue="nonprofit">
+              <option value="nonprofit">Non-profit</option>
+              <option value="college">College</option>
+            </select></label>
+            <label className="small">City (optional) <input name="city" maxLength={80} /></label>
+            <fieldset className="stack" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
+              <legend className="small muted">First contact (optional; you can add more on the partner&apos;s page)</legend>
+              <label className="small">Name <input name="contact_name" maxLength={120} /></label>
+              <label className="small">Mobile <input name="contact_phone" type="tel" inputMode="tel" placeholder="98765 43210" /></label>
+              <label className="small">Email <input name="contact_email" type="email" maxLength={254} /></label>
+            </fieldset>
+          </ActionForm>
+            </FormDialog>
+          </div>
         </div>
         {(partners ?? []).length ? (
           <div className="table-wrap">
@@ -63,28 +84,9 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
               </tbody>
             </table>
           </div>
-        ) : <p className="notice info" style={{ margin: 0 }}>No partners yet. Add the first one below.</p>}
+        ) : <p className="notice info" style={{ margin: 0 }}>No partners yet. Use Add partner to add the first one.</p>}
       </section>
 
-      <section className="card stack">
-        <h2>Add a partner</h2>
-        <div style={{ maxWidth: 520 }}>
-          <ActionForm action={savePartner} label="Add partner" variant="primary">
-            <label>Name <input name="name" required minLength={2} maxLength={120} /></label>
-            <label>Type <select name="kind" defaultValue="nonprofit">
-              <option value="nonprofit">Non-profit</option>
-              <option value="college">College</option>
-            </select></label>
-            <label className="small">City (optional) <input name="city" maxLength={80} /></label>
-            <fieldset className="stack" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
-              <legend className="small muted">First contact (optional; you can add more on the partner&apos;s page)</legend>
-              <label className="small">Name <input name="contact_name" maxLength={120} /></label>
-              <label className="small">Mobile <input name="contact_phone" type="tel" inputMode="tel" placeholder="98765 43210" /></label>
-              <label className="small">Email <input name="contact_email" type="email" maxLength={254} /></label>
-            </fieldset>
-          </ActionForm>
-        </div>
-      </section>
     </>
   );
 }

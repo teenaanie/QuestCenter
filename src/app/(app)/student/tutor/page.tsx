@@ -70,7 +70,11 @@ export default async function TutorPage() {
                   ))}
                 </p>
               )}
-              {r.general && <p className="small muted" style={{ margin: 0 }}>Not from TQC material: general explanation.</p>}
+              {r.general && (
+                <p className="small muted" style={{ margin: 0 }}>
+                  {r.citations.items?.length ? "Some of this is not from TQC material: general explanation, so check with your teacher." : "Not from TQC material: general explanation."}
+                </p>
+              )}
               {r.citations.talkToUs && (
                 <p className="small" style={{ margin: 0 }}><Link href="/student/talk">Talk to Us</Link>: TQC&apos;s team can help with this.</p>
               )}

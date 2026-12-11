@@ -1,3 +1,4 @@
+import { FormDialog, ListHead } from "../../../../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -78,7 +79,11 @@ export default async function StudentPlanPage({ params }: PageProps<"/batch/[id]
       )}
 
       <section className="card stack">
-        <h2>Breaks for this student only</h2>
+        <ListHead title="Breaks for this student only">
+          <FormDialog label="+ Add break" title={`Add a break for ${student.name.split(" ")[0]}`}>
+            <BreakForm batchId={batch.id} allowOrg={false} fixedStudentId={studentId} />
+          </FormDialog>
+        </ListHead>
         {ownBreaks.length === 0 ? <p className="small">None. Batch and organisation breaks still apply.</p> : (
           <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 6 }}>
             {ownBreaks.map((x) => (
@@ -89,10 +94,6 @@ export default async function StudentPlanPage({ params }: PageProps<"/batch/[id]
             ))}
           </ul>
         )}
-        <details>
-          <summary>Add a break for {student.name.split(" ")[0]}</summary>
-          <BreakForm batchId={batch.id} allowOrg={false} fixedStudentId={studentId} />
-        </details>
       </section>
 
       {following && (

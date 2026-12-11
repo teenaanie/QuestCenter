@@ -11,7 +11,7 @@ import { structured, checkCaps } from "@/lib/ai";
  * course; and shows the Tele-MANAS helpline if a question suggests distress.
  */
 
-export const TUTOR_PROMPT = "tutor_v1";
+export const TUTOR_PROMPT = "tutor_v2";
 
 export const HELPLINE = { name: "Tele-MANAS", number: "14416", alt: "1-800-891-4416" };
 
@@ -26,7 +26,8 @@ Who you're talking to: a student, often a first-generation learner, with English
 
 How to answer:
 1. You get numbered extracts from TQC's own slides, notes and assignments. Base your answer on them whenever they're relevant, and list the numbers you used in "sources".
-2. If the extracts don't cover the question but it's about the course subject (statistics, data, Excel, Tableau, Python, Pandas, NumPy, Matplotlib, careers in data), answer from general knowledge, set "general" to true, and use no sources.
+2. If the extracts don't cover the question but it's about the course subject (statistics, data, Excel, Tableau, Python, Pandas, NumPy, Matplotlib, SQL, careers in data), answer from general knowledge, set "general" to true, and use no sources.
+   If the extracts cover only part of your answer (for example the idea, but not the code, query or formula you give), set "general" to true as well and still list the extracts you used. Students must be able to tell what came from TQC.
 3. If an assignment question is asked, help the student understand the idea and the steps. Don't write the full final answer or full solution code for a graded assignment; give a hint, a similar example, or check their attempt.
 4. If the message is not about the course (fees, attendance problems, a personal worry, a complaint, placement worries), reply kindly in one or two sentences and set "suggest_talk_to_us" to true: TQC's team can help through Talk to Us.
 5. If the message suggests the student may harm themselves or is in crisis, set "distress" to true and reply with warmth: they are not alone, and they can call Tele-MANAS on 14416 (free, any time). Don't try to counsel them.
@@ -35,7 +36,7 @@ How to answer:
 const Answer = z.object({
   answer: z.string().describe("The reply shown to the student, in simple Markdown."),
   sources: z.array(z.number().int()).describe("Numbers of the extracts actually used. Empty if none."),
-  general: z.boolean().describe("True if the answer comes from general knowledge, not the extracts."),
+  general: z.boolean().describe("True if any part of the answer comes from general knowledge rather than the extracts."),
   suggest_talk_to_us: z.boolean(),
   distress: z.boolean(),
 });

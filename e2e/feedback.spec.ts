@@ -17,6 +17,7 @@ test.describe.serial("Feedback form from a template", () => {
     await page.getByRole("link", { name: "Open batch" }).first().click();
     await page.waitForURL(/\/batch\/[0-9a-f-]{36}$/);
     await page.goto(`${page.url()}/feedback`);
+    await page.getByRole("button", { name: "+ Ask for feedback" }).click();
     await page.getByLabel("Start from a template (optional)").selectOption({ label: "Course check-in" });
     await expect(page.getByLabel("Questions, one per line")).toHaveValue(/^\? How is the pace\? \| Too slow \| Just right \| Too fast$/m);
     await page.getByLabel("Title").fill(title);
@@ -71,7 +72,7 @@ test.describe("Placement salary check", () => {
   test("a very high salary asks first, and cancelling saves nothing", async ({ page }) => {
     await signIn(page, "placement");
     await page.getByRole("link", { name: "Demo Student" }).first().click();
-    await page.getByText("Add a job interview").click();
+    await page.getByRole("button", { name: "+ Add job interview" }).click();
     await page.getByLabel("Company").fill("E2E Salary Check Ltd");
     await page.getByLabel("Date", { exact: true }).fill("2026-12-01");
     await page.getByLabel(/Monthly salary/).last().fill("200000");

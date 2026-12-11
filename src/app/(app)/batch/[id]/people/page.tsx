@@ -1,3 +1,5 @@
+import { FormDialog, ListHead } from "../../../form-dialog";
+import { UploadDialog } from "../../../upload-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,7 +10,7 @@ import { getBatch } from "@/lib/plans";
 import { availableTeachers, canEditBatch, canManageBatch } from "@/lib/batch";
 import { ActionForm } from "../../../action-form";
 import { setBatchTeacher } from "../actions";
-import { addStudentToBatch, decideJoin, endStudentPlace, importStudentsToBatch, setJoinLink } from "./actions";
+import { addStudentToBatch, decideJoin, endStudentPlace, setJoinLink } from "./actions";
 import { ReadyToggle } from "../../../placement/ready-toggle";
 import { JoinQr } from "./join-qr";
 
@@ -51,7 +53,27 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
       </div>
 
       <section className="card stack">
-        <h2>Teachers</h2>
+        <ListHead title="Teachers">
+          {canManage && (
+            <FormDialog label="+ Assign teacher" title="Assign a teacher to this batch">
+          choices.length ? (
+            <ActionForm action={setBatchTeacher} hidden={{ batch: batch.id, on: "1" }} label="Assign teacher">
+              <label className="small">Teacher <select name="teacher" required defaultValue="">
+                <option value="" disabled>Choose…</option>
+                {choices.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.kind === "tqc" ? "TQC teacher" : "partner teacher"})</option>)}
+              </select></label>
+              <label className="small"><input type="checkbox" name="lead" value="1" /> Make them the lead teacher</label>
+              <span className="small muted">Only the partner&apos;s own teachers and TQC teachers linked to this partner are listed.</span>
+            </ActionForm>
+          ) : (
+            <p className="small muted" style={{ margin: 0 }}>
+              No other teachers are available to this partner. Add a partner teacher, or link a TQC teacher to the partner, first.
+            </p>
+          )
+
+            </FormDialog>
+          )}
+        </ListHead>
         {teachers.length ? (
           <ul className="stack" style={{ margin: 0, paddingLeft: 18, gap: 6 }}>
             {teachers.map((t) => (
@@ -71,22 +93,6 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
             ))}
           </ul>
         ) : <p className="notice info" style={{ margin: 0 }}>No teacher yet.</p>}
-        {canManage && (
-          choices.length ? (
-            <ActionForm action={setBatchTeacher} hidden={{ batch: batch.id, on: "1" }} label="Assign teacher">
-              <label className="small">Teacher <select name="teacher" required defaultValue="">
-                <option value="" disabled>Choose…</option>
-                {choices.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.kind === "tqc" ? "TQC teacher" : "partner teacher"})</option>)}
-              </select></label>
-              <label className="small"><input type="checkbox" name="lead" value="1" /> Make them the lead teacher</label>
-              <span className="small muted">Only the partner&apos;s own teachers and TQC teachers linked to this partner are listed.</span>
-            </ActionForm>
-          ) : (
-            <p className="small muted" style={{ margin: 0 }}>
-              No other teachers are available to this partner. Add a partner teacher, or link a TQC teacher to the partner, first.
-            </p>
-          )
-        )}
       </section>
 
       {canEdit && (
@@ -130,7 +136,23 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
       )}
 
       <section className="card stack">
-        <h2>Students ({students.length})</h2>
+        <ListHead title={`Students (${students.length})`}>
+          {canEdit && <UploadDialog kind="student" context={batch.id} title={`Upload a list of students for ${batch.name}`} />}
+          {canEdit && (
+            <FormDialog label="+ Add student" title="Add a student">
+<ActionForm action={addStudentToBatch} hidden={{ batch: batch.id }} label="Add student" variant="primary">
+            <label>Name <input name="name" required maxLength={120} /></label>
+            <label>Email (the one they&apos;ll sign in with) <input type="email" name="email" required maxLength={254} /></label>
+            <label>Degree (optional) <input name="degree" maxLength={60} placeholder="e.g. BCom" /></label>
+            <label>Year (optional) <input name="year" maxLength={20} placeholder="e.g. Final year" /></label>
+            <label>English level (optional) <select name="english_level" defaultValue="">
+              <option value="">Not assessed yet</option>
+              {["A1", "A2", "B1", "B2", "C1"].map((l) => <option key={l} value={l}>{l}</option>)}
+            </select></label>
+          </ActionForm>
+            </FormDialog>
+          )}
+        </ListHead>
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Name</th><th>Email</th><th>Background</th><th>Signed in</th><th>Placement</th><th></th></tr></thead>
@@ -146,9 +168,8 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
                     {canMarkReady && <ReadyToggle enrolmentId={s.enrolmentId} ready={s.placementReady} name={s.name} batchId={batch.id} />}
                   </td>
                   <td>
-                    {canEdit && <details>
-                      <summary className="small">More</summary>
-                      <div className="stack" style={{ gap: 6, paddingTop: 6 }}>
+                    {canEdit && <FormDialog label="More" title={`${s.name}: finish or remove`} variant="secondary" small>
+                      <div className="stack" style={{ gap: 12 }}>
                         <ActionForm action={endStudentPlace} hidden={{ enrolment: s.enrolmentId, batch: batch.id, status: "completed" }} label="Mark course completed">
                           <label className="small">Note <input name="reason" required minLength={3} maxLength={300} defaultValue="Finished the course" /></label>
                         </ActionForm>
@@ -157,7 +178,7 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
                           <label className="small">Reason <input name="reason" required minLength={3} maxLength={300} placeholder="e.g. Moved away, stopped attending" /></label>
                         </ActionForm>
                       </div>
-                    </details>}
+                    </FormDialog>}
                   </td>
                 </tr>
               ))}
@@ -167,36 +188,6 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
         {students.length === 0 && <p className="muted" style={{ margin: 0 }}>No students yet.</p>}
       </section>
 
-      {canEdit && (
-        <>
-      <section className="card stack">
-        <h2>Add one student</h2>
-        <div style={{ maxWidth: 460 }}>
-          <ActionForm action={addStudentToBatch} hidden={{ batch: batch.id }} label="Add student" variant="primary">
-            <label>Name <input name="name" required maxLength={120} /></label>
-            <label>Email (the one they&apos;ll sign in with) <input type="email" name="email" required maxLength={254} /></label>
-            <label>Degree (optional) <input name="degree" maxLength={60} placeholder="e.g. BCom" /></label>
-            <label>Year (optional) <input name="year" maxLength={20} placeholder="e.g. Final year" /></label>
-            <label>English level (optional) <select name="english_level" defaultValue="">
-              <option value="">Not assessed yet</option>
-              {["A1", "A2", "B1", "B2", "C1"].map((l) => <option key={l} value={l}>{l}</option>)}
-            </select></label>
-          </ActionForm>
-        </div>
-      </section>
-
-      <section className="card stack">
-        <h2>Add many students</h2>
-        <p className="small muted" style={{ margin: 0 }}>
-          Paste one student per line: <code>name, email, degree, year, English level</code>. Only name and email are needed.
-          You can copy the columns straight from a Google Sheet. Up to 200 at a time; anyone already in the batch is skipped.
-        </p>
-        <ActionForm action={importStudentsToBatch} hidden={{ batch: batch.id }} label="Add these students" pendingLabel="Adding…">
-          <textarea name="rows" rows={6} required placeholder={"Asha Patil, asha.patil@example.org, BCom, Final year, A2\nRahul Jadhav, rahul.j@example.org"} />
-        </ActionForm>
-      </section>
-        </>
-      )}
     </>
   );
 }

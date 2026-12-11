@@ -1,3 +1,4 @@
+import { FormDialog } from "../../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -66,9 +67,8 @@ export default async function BatchInterviewsPage({ params }: PageProps<"/batch/
                       : tech.state === "started" ? <span className="chip warn">Started, result needed</span>
                       : <Link href={`/interview/${tech.id}`}>{tech.percent}%{tech.band ? ` · ${tech.band}` : ""}</Link>}</td>
                     <td>
-                      <details>
-                        <summary className="small">Manage</summary>
-                        <div className="stack" style={{ gap: 12, paddingTop: 8, minWidth: 260 }}>
+                      <FormDialog label="Manage" title={`${s.name}: interviews`} variant="secondary" small>
+                        <div className="stack" style={{ gap: 16 }}>
                           <ActionForm action={grantAttempt} hidden={{ student: s.studentId, kind: "english" }} label="Grant one more English attempt">
                             <label className="small">Reason (the student sees this)
                               <input name="reason" required minLength={3} maxLength={300} placeholder="e.g. Was unwell during attempt 2" />
@@ -81,7 +81,7 @@ export default async function BatchInterviewsPage({ params }: PageProps<"/batch/
                             <label className="small">Notes (optional) <textarea name="notes" rows={2} maxLength={2000} /></label>
                           </ActionForm>
                         </div>
-                      </details>
+                      </FormDialog>
                     </td>
                   </tr>
                 );

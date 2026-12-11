@@ -61,3 +61,33 @@ export async function recordParentConsent(_prev: Result | null, form: FormData):
   revalidatePath(`/students/${p.data.student}/details`);
   return { ok: true, message: p.data.recorded ? "Parent consent recorded." : "Parent consent cleared." };
 }
+
+const Identity = z.object({ student: z.uuid(), name: z.string().trim().min(1, "Enter the student's name.").max(120),
+  email: z.email("Enter a valid email address.").max(254).transform((v) => v.trim().toLowerCase()) });
+
+/**
+ * Fix a student's name or email. Teachers and partner admins can change the
+ * email only until the student first signs in; after that only TQC can
+ * (enforced in update_student_identity, migration 0019).
+ */
+export async function updateStudentIdentity(_prev: Result | null, form: FormData): Promise<Result> {
+  const p = Identity.safeParse(Object.fromEntries(form));
+  if (!p.success) return first(p.error);
+  const supabase = await createClient();
+  const seen = String(form.get("seen_at") ?? "");
+  if (seen) {
+    const { data: now } = await supabase.from("profile").select("updated_at").eq("id", p.data.student).maybeSingle();
+    if (now && new Date(now.updated_at).getTime() > new Date(seen).getTime())
+      return { ok: false, message: "Someone else changed this student since you opened the page. Reload to see their change." };
+  }
+  const { data, error } = await supabase.rpc("update_student_identity", { p_student: p.data.student, p_name: p.data.name, p_email: p.data.email });
+  if (error) return say(error, "The name and email could not be saved. Try again.");
+  revalidatePath(`/students/${p.data.student}/details`);
+  revalidatePath("/students");
+  return {
+    ok: true,
+    message: data === "email_changed_signed_in"
+      ? `Saved. ${p.data.name} now signs in with ${p.data.email}.`
+      : data === "email_changed" ? `Saved. ${p.data.name} will sign in with ${p.data.email}.` : "Saved.",
+  };
+}

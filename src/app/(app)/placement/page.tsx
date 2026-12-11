@@ -5,6 +5,7 @@ import { batchReport, type BatchReport } from "@/lib/report";
 import { ReadyToggle } from "./ready-toggle";
 import { InterviewLog } from "./interview-log";
 import { placementInterviews, STAGES } from "@/lib/tracking";
+import { furthestStage } from "@/lib/stages";
 
 export const metadata: Metadata = { title: "Placement" };
 
@@ -19,19 +20,28 @@ export const instant = false;
  */
 export default async function PlacementHome({ searchParams }: PageProps<"/placement">) {
   const me = await requireRole("placement", "ops", "super_admin");
-  const { show, batch: onlyBatch } = await searchParams;
-  const onlyReady = show === "ready";
+  const sp = await searchParams;
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const onlyReady = sp.show === "ready";
+  const onlyBatch = str(sp.batch), onlyPartner = str(sp.partner), onlyProgramme = str(sp.programme);
   const now = await nowMs();
 
-  const [batches, interviews] = await Promise.all([visibleBatches(), placementInterviews()]);
-  const reports = (await Promise.all(batches.filter((b) => !onlyBatch || b.id === onlyBatch).map((b) => batchReport(b, now))))
+  const [allBatches, interviews] = await Promise.all([visibleBatches(), placementInterviews()]);
+  const partners = [...new Set(allBatches.map((b) => b.partnerName))].sort();
+  const programmes = [...new Map(allBatches.map((b) => [b.programmeId, `${b.programmeCode} · ${b.programmeTitle}`])).entries()];
+  const batches = allBatches.filter((b) => (!onlyBatch || b.id === onlyBatch)
+    && (!onlyPartner || b.partnerName === onlyPartner) && (!onlyProgramme || b.programmeId === onlyProgramme));
+  // Alumni stay here: placement often happens after the course ends.
+  const reports = (await Promise.all(batches.map((b) => batchReport(b, now, { includeCompleted: true }))))
     .filter((r): r is BatchReport => !!r && r.lines.length > 0)
     .sort((a, b) => a.partnerName.localeCompare(b.partnerName) || a.batchName.localeCompare(b.batchName));
-  const furthest = new Map<string, { n: number; stage: string }>();
-  for (const i of interviews) {
-    const f = furthest.get(i.studentId);
-    furthest.set(i.studentId, { n: (f?.n ?? 0) + 1, stage: f?.stage ?? i.stage });
-  }
+  const byStudent = new Map<string, { stage: string; heldOn: string }[]>();
+  for (const i of interviews) byStudent.set(i.studentId, [...(byStudent.get(i.studentId) ?? []), { stage: i.stage, heldOn: i.heldOn }]);
+  const furthest = new Map([...byStudent].map(([id, list]) => [id, { n: list.length, stage: furthestStage(list) ?? "" }]));
+  const keep = (extra: Record<string, string>) => {
+    const q = new URLSearchParams(Object.entries({ partner: onlyPartner, programme: onlyProgramme, batch: onlyBatch, ...extra }).filter(([, v]) => v));
+    return `/placement${q.size ? `?${q}` : ""}`;
+  };
   const all = reports.flatMap((r) => r.lines);
   const ready = all.filter((l) => l.student.placementReady).length;
   const suggested = all.filter((l) => !l.student.placementReady && l.suggested).length;
@@ -45,12 +55,28 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
         {ready} of {all.length} students are marked ready for placement.
         {suggested > 0 && ` ${suggested} more meet the suggested thresholds.`} Teachers and founders mark students ready.
       </p>
+      <form className="card small" aria-label="Filter students" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
+        {onlyReady && <input type="hidden" name="show" value="ready" />}
+        <label>Partner <select name="partner" defaultValue={onlyPartner}>
+          <option value="">All</option>
+          {partners.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select></label>
+        <label>Programme <select name="programme" defaultValue={onlyProgramme}>
+          <option value="">All</option>
+          {programmes.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
+        <label>Batch <select name="batch" defaultValue={onlyBatch}>
+          <option value="">All</option>
+          {allBatches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select></label>
+        <button className="btn secondary" type="submit">Show</button>
+      </form>
       <nav className="nav" aria-label="Filter">
-        <a href="/placement" aria-current={!onlyReady ? "page" : undefined}>All students</a>
-        <a href="/placement?show=ready" aria-current={onlyReady ? "page" : undefined}>Ready only</a>
+        <a href={keep({})} aria-current={!onlyReady ? "page" : undefined}>All students</a>
+        <a href={keep({ show: "ready" })} aria-current={onlyReady ? "page" : undefined}>Ready only</a>
       </nav>
 
-      {reports.length === 0 && <p className="muted">No students in any batch yet.</p>}
+      {reports.length === 0 && <p className="muted">{batches.length < allBatches.length ? "No students match these filters." : "No students in any batch yet."}</p>}
       {reports.map((r) => {
         const lines = onlyReady ? r.lines.filter((l) => l.student.placementReady) : r.lines;
         const n = r.lines.filter((l) => l.student.placementReady).length;
@@ -61,7 +87,7 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
             {lines.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nobody marked ready in this batch yet.</p> : (
               <div className="table-wrap">
                 <table className="table">
-                  <thead><tr><th>Student</th><th>Attendance</th><th>Assignments</th><th>Plan</th><th>English</th><th>Technical</th><th>Job interviews</th>{founder && <th></th>}</tr></thead>
+                  <thead><tr><th>Student</th><th>Attendance</th><th>Assignments</th><th>Plan</th><th>English</th><th>Technical</th><th>Job interviews (furthest stage)</th>{founder && <th></th>}</tr></thead>
                   <tbody>
                     {lines.map((l) => {
                       const j = furthest.get(l.student.studentId);
@@ -70,6 +96,7 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
                           <td>
                             <a href={`/placement/student/${l.student.studentId}`}>{l.student.name}</a>
                             <div>
+                              {l.student.completed && <span className="chip">Completed</span>}{" "}
                               {l.student.placementReady
                                 ? <span className="chip ok">Ready for placement</span>
                                 : l.suggested ? <span className="chip warn" title="Meets the thresholds in Settings">Suggested</span> : null}
@@ -96,7 +123,7 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
       <section className="card stack">
         <h2>Job interviews</h2>
         {byStage.length > 0 && <p className="small" style={{ margin: 0 }}>{byStage.map((s) => `${s.v}: ${s.n}`).join(" · ")}</p>}
-        <InterviewLog rows={interviews} showStudent canConfirm students={all.map((l) => ({ id: l.student.studentId, name: l.student.name }))} />
+        <InterviewLog rows={batches.length < allBatches.length ? interviews.filter((i) => all.some((l) => l.student.studentId === i.studentId)) : interviews} showStudent canConfirm students={all.map((l) => ({ id: l.student.studentId, name: l.student.name }))} />
       </section>
     </>
   );

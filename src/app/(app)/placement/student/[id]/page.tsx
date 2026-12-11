@@ -35,7 +35,7 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
   const now = await nowMs();
 
   const [report, assignments, jobs, interviews, phone, att] = await Promise.all([
-    batch ? batchReport({ id: batch.id, partnerName }, now) : Promise.resolve(null),
+    batch ? batchReport({ id: batch.id, partnerName }, now, { includeCompleted: true }) : Promise.resolve(null),
     batch ? myAssignments(batch.id, id) : Promise.resolve([]),
     placementInterviews({ studentId: id }),
     supabase.from("interview_session").select("id, kind, attempt_no, percent, band, created_at, verified")

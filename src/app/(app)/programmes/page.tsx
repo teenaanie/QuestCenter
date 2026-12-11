@@ -1,3 +1,4 @@
+import { FormDialog } from "../form-dialog";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -44,7 +45,12 @@ export default async function Programmes() {
   return (
     <>
       <div>
-        <h1>Programmes</h1>
+        <div className="list-head"><h1 style={{ margin: 0 }}>Programmes</h1><FormDialog label="+ Add programme" title="Add a programme"><ActionForm action={saveProgramme} label="Add programme" variant="primary">
+          <label>Code <input name="code" required maxLength={20} placeholder="e.g. TQDA-02" /></label>
+          <label>Title <input name="title" required maxLength={120} /></label>
+          <label>Hours <input name="hours" type="number" min={1} max={2000} required /></label>
+          <label>Modules <textarea name="modules" rows={6} required placeholder={HELP} /></label>
+        </ActionForm></FormDialog></div>
         <p className="muted">The courses TQC runs. Batches, learning plans and the tutor all follow these module lists.</p>
       </div>
       {rows.map((p) => (
@@ -72,9 +78,7 @@ export default async function Programmes() {
               </p>
             );
           })()}
-          <details>
-            <summary className="small">Edit</summary>
-            <ActionForm action={saveProgramme} hidden={{ id: p.id, seen_at: p.updated_at }} label="Save" resetOnSuccess={false}>
+          <div><FormDialog label="Edit" title={`Edit ${p.code}`} variant="secondary" small><ActionForm action={saveProgramme} hidden={{ id: p.id, seen_at: p.updated_at }} label="Save" resetOnSuccess={false}>
               <label>Code <input name="code" defaultValue={p.code} required maxLength={20} /></label>
               <label>Title <input name="title" defaultValue={p.title} required maxLength={120} /></label>
               <label>Hours <input name="hours" type="number" min={1} max={2000} defaultValue={p.hours ?? ""} required /></label>
@@ -84,19 +88,9 @@ export default async function Programmes() {
                 <option value="1">In use</option>
                 <option value="0">Retired (no new batches)</option>
               </select></label>
-            </ActionForm>
-          </details>
+            </ActionForm></FormDialog></div>
         </section>
       ))}
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>Add a programme</h2>
-        <ActionForm action={saveProgramme} label="Add programme" variant="primary">
-          <label>Code <input name="code" required maxLength={20} placeholder="e.g. TQDA-02" /></label>
-          <label>Title <input name="title" required maxLength={120} /></label>
-          <label>Hours <input name="hours" type="number" min={1} max={2000} required /></label>
-          <label>Modules <textarea name="modules" rows={6} required placeholder={HELP} /></label>
-        </ActionForm>
-      </section>
     </>
   );
 }

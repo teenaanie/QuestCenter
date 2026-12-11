@@ -29,7 +29,9 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
   const programmes = [...new Map(allBatches.map((b) => [b.programmeId, b.programmeCode])).entries()];
   const batches = allBatches.filter((b) => (!batchFilter || b.id === batchFilter)
     && (!partnerFilter || b.partnerName === partnerFilter) && (!programmeFilter || b.programmeId === programmeFilter));
-  const reports = (await Promise.all(batches.map((b) => batchReport(b, now)))).filter((r): r is BatchReport => !!r);
+  // Placement follows alumni too; everyone else reports on students still learning.
+  const reports = (await Promise.all(batches.map((b) => batchReport(b, now, { includeCompleted: me.role === "placement" }))))
+    .filter((r): r is BatchReport => !!r);
 
   return (
     <>

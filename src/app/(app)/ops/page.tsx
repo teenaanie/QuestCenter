@@ -5,7 +5,7 @@ import { visibleBatches, visibleStudents, formatDate } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
 type Impact = {
-  enrolled: number; completed: number; dropped: number; active: number; ready: number; placed: number;
+  enrolled: number; completed: number; dropped: number; active: number; ready: number; placed: number; placed_any?: number;
   salary_avg: number | null; salary_median: number | null; english_students: number; english_gain_avg: number | null;
 };
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "–");
@@ -43,7 +43,7 @@ export default async function OpsHome() {
             <div><div className="stat">{impact.enrolled}</div><p className="small muted">students trained ({impact.active} still learning)</p></div>
             <div><div className="stat">{pct(impact.completed, impact.completed + impact.dropped)}</div><p className="small muted">completion ({impact.completed} completed, {impact.dropped} dropped)</p></div>
             <div><div className="stat">{pct(impact.ready, impact.enrolled)}</div><p className="small muted">marked ready for placement ({impact.ready})</p></div>
-            <div><div className="stat">{pct(impact.placed, impact.completed)}</div><p className="small muted">of completed students placed ({impact.placed})</p></div>
+            <div><div className="stat">{pct(impact.placed, impact.completed)}</div><p className="small muted">of completed students placed ({impact.placed}{impact.placed_any != null && impact.placed_any > impact.placed ? `; ${impact.placed_any} counting students still learning` : ""})</p></div>
             <div><div className="stat">{rupees(impact.salary_avg)}</div><p className="small muted">average monthly salary (median {rupees(impact.salary_median)})</p></div>
             <div><div className="stat">{impact.english_gain_avg != null ? `${impact.english_gain_avg >= 0 ? "+" : ""}${impact.english_gain_avg} pts` : "–"}</div><p className="small muted">English improvement, first to best interview ({impact.english_students} students)</p></div>
           </div>

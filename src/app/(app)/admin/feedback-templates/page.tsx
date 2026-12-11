@@ -1,3 +1,4 @@
+import { FormDialog } from "../../form-dialog";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -54,11 +55,13 @@ export default async function FeedbackTemplates() {
   return (
     <>
       <div>
-        <h1>Feedback templates</h1>
+        <div className="list-head"><h1 style={{ margin: 0 }}>Feedback templates</h1><FormDialog label="+ Add template" title="Add a feedback template"><ActionForm action={saveTemplate} label="Add template" pendingLabel="Adding…" variant="primary">
+          <Fields />
+        </ActionForm></FormDialog></div>
         <p className="muted">Teachers pick one of these when they open a feedback form, then adjust it. Editing a template changes new forms only.</p>
       </div>
 
-      {rows.length === 0 && <p className="card">No templates yet. Add the first one below.</p>}
+      {rows.length === 0 && <p className="card">No templates yet. Use Add template to add the first one.</p>}
       {rows.map((t) => (
         <section key={t.id} className="card stack" aria-label={t.title}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -75,21 +78,12 @@ export default async function FeedbackTemplates() {
               </li>
             ))}
           </ol>
-          <details>
-            <summary className="small">Edit</summary>
-            <ActionForm action={saveTemplate} hidden={{ id: t.id, seen_at: t.updated_at }} label="Save template" pendingLabel="Saving…" resetOnSuccess={false}>
+          <div><FormDialog label="Edit" title={`Edit "${t.title}"`} variant="secondary" small><ActionForm action={saveTemplate} hidden={{ id: t.id, seen_at: t.updated_at }} label="Save template" pendingLabel="Saving…" resetOnSuccess={false}>
               <Fields t={t} />
-            </ActionForm>
-          </details>
+            </ActionForm></FormDialog></div>
         </section>
       ))}
 
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>Add a template</h2>
-        <ActionForm action={saveTemplate} label="Add template" pendingLabel="Adding…" variant="primary">
-          <Fields />
-        </ActionForm>
-      </section>
     </>
   );
 }

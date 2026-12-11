@@ -1,3 +1,4 @@
+import { FormDialog, ListHead } from "../../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -63,7 +64,15 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
       {approved && <PlanSection plan={approved} title="Approved plan (what students see)" batchId={batch.id} hasDraft={!!draft} materials={materials} />}
 
       <section className="card stack">
-        <h2>Holidays and exam breaks</h2>
+        <ListHead title="Holidays and exam breaks">
+          <FormDialog label="+ Add break" title="Add a holiday or exam break">
+            <BreakForm
+              batchId={batch.id}
+              allowOrg={isOps}
+              students={students.map((s) => ({ id: s.studentId, name: s.name }))}
+            />
+          </FormDialog>
+        </ListHead>
         <p className="small muted">The plan pauses during a break, so every later unit moves back and the end date is recalculated.</p>
         {breaks.length === 0 ? (
           <p className="small">No breaks yet.</p>
@@ -83,14 +92,6 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
             ))}
           </ul>
         )}
-        <details>
-          <summary>Add a break</summary>
-          <BreakForm
-            batchId={batch.id}
-            allowOrg={isOps}
-            students={students.map((s) => ({ id: s.studentId, name: s.name }))}
-          />
-        </details>
       </section>
 
       {approved && (

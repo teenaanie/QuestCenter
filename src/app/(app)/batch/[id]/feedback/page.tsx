@@ -1,3 +1,4 @@
+import { FormDialog } from "../../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -42,6 +43,18 @@ export default async function FeedbackPage({ params }: PageProps<"/batch/[id]/fe
     return { form: f, summary: data as Summary | null };
   }));
   const isOps = me.role !== "teacher";
+  // Ops and founders can see who answered (never what each person said, here).
+  const answered = new Map<string, string[]>();
+  if (isOps && forms?.length) {
+    const { data: rows } = await supabase.from("feedback_response").select("form_id, student:student_id(full_name)")
+      .in("form_id", forms.map((f) => f.id)).limit(2000);
+    for (const row of rows ?? []) {
+      const st = Array.isArray(row.student) ? row.student[0] : row.student;
+      const list = answered.get(row.form_id as string) ?? [];
+      list.push((st as { full_name: string } | null)?.full_name ?? "A student");
+      answered.set(row.form_id as string, list);
+    }
+  }
   const { data: tpl } = await supabase.from("feedback_template").select("id, title, description, questions")
     .eq("active", true).order("sort").limit(30);
   const templates = (tpl ?? []).map((t) => ({ id: t.id as string, title: t.title as string, description: t.description as string | null,
@@ -51,10 +64,19 @@ export default async function FeedbackPage({ params }: PageProps<"/batch/[id]/fe
     <>
       <div>
         <p className="small muted"><Link href={isOps ? "/ops" : "/teacher"}>← Back</Link></p>
-        <h1>Feedback</h1>
+        <div className="list-head"><h1 style={{ margin: 0 }}>Feedback</h1><FormDialog label="+ Ask for feedback" title="Ask for feedback">
+        <p className="small muted" style={{ margin: 0 }}>Every student in the batch gets an alert when you open a form.</p>
+        <ActionForm action={createFeedbackForm} hidden={{ batchId: batch.id }} label="Open the form" pendingLabel="Opening…" variant="primary">
+          <FormEditor templates={templates}
+            defaultTitle={`Check-in: ${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}`}
+            defaultText={DEFAULT_QUESTIONS} />
+          <label htmlFor="closes_on">Closes on (optional)</label>
+          <input id="closes_on" name="closes_on" type="date" />
+        </ActionForm>
+        </FormDialog></div>
         <p className="muted">
           {batch.name}. Students answer anonymously: you see averages, and comments once at least 3 students have answered.
-          {isOps && " Ops can see individual answers in the data if a concern needs follow-up."}
+          {isOps && " TQC's team can see who answered each form, below, to follow up on concerns. Teachers never see names."}
         </p>
       </div>
 
@@ -106,20 +128,17 @@ export default async function FeedbackPage({ params }: PageProps<"/batch/[id]/fe
               )}
             </div>
           ))}
+          {isOps && (
+            <details>
+              <summary className="small">Who answered ({answered.get(form.id)?.length ?? 0})</summary>
+              {(answered.get(form.id) ?? []).length ? (
+                <p className="small" style={{ margin: "6px 0 0" }}>{[...(answered.get(form.id) ?? [])].sort().join(", ")}</p>
+              ) : <p className="small muted" style={{ margin: "6px 0 0" }}>No answers yet.</p>}
+            </details>
+          )}
         </section>
       ))}
 
-      <section className="card stack">
-        <h2>Ask for feedback</h2>
-        <p className="small muted" style={{ margin: 0 }}>Every student in the batch gets an alert when you open a form.</p>
-        <ActionForm action={createFeedbackForm} hidden={{ batchId: batch.id }} label="Open the form" pendingLabel="Opening…" variant="primary">
-          <FormEditor templates={templates}
-            defaultTitle={`Check-in: ${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}`}
-            defaultText={DEFAULT_QUESTIONS} />
-          <label htmlFor="closes_on">Closes on (optional)</label>
-          <input id="closes_on" name="closes_on" type="date" />
-        </ActionForm>
-      </section>
     </>
   );
 }

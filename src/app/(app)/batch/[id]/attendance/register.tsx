@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { saveRegister } from "./actions";
 
 type Status = "present" | "late" | "absent" | "excused";
-type Pending = { batchId: string; date: string; topic: string; marks: { student: string; status: Status }[] };
+type Pending = { batchId: string; date: string; topic: string; online?: boolean; marks: { student: string; status: Status }[] };
 
 const LABEL: Record<Status, string> = { present: "Present", late: "Late", absent: "Absent", excused: "Excused" };
 const SHORT: Record<Status, string> = { present: "P", late: "L", absent: "A", excused: "E" };
@@ -32,10 +32,12 @@ async function flushQueue(): Promise<number> {
   return Object.keys(q).length;
 }
 
-export function Register({ batchId, date, topic: initialTopic, students, initial }: {
+export function Register({ batchId, date, topic: initialTopic, online: initialOnline = false, readOnly = false, students, initial }: {
   batchId: string;
   date: string;
   topic: string;
+  online?: boolean;
+  readOnly?: boolean;
   students: { id: string; name: string }[];
   initial: Record<string, Status>;
 }) {
@@ -43,6 +45,7 @@ export function Register({ batchId, date, topic: initialTopic, students, initial
   const [marks, setMarks] = useState<Record<string, Status>>(() =>
     Object.fromEntries(students.map((s) => [s.id, initial[s.id] ?? "present"])));
   const [topic, setTopic] = useState(initialTopic);
+  const [online, setOnline] = useState(initialOnline);
   const [message, setMessage] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const [waiting, setWaiting] = useState(0);
   const [pending, start] = useTransition();
@@ -67,7 +70,7 @@ export function Register({ batchId, date, topic: initialTopic, students, initial
   const counts = Object.values(marks).reduce((a, s) => ({ ...a, [s]: (a[s] ?? 0) + 1 }), {} as Record<Status, number>);
 
   function save() {
-    const reg: Pending = { batchId, date, topic, marks: students.map((s) => ({ student: s.id, status: marks[s.id] })) };
+    const reg: Pending = { batchId, date, topic, online, marks: students.map((s) => ({ student: s.id, status: marks[s.id] })) };
     start(async () => {
       try {
         const r = await saveRegister(reg);
@@ -92,7 +95,11 @@ export function Register({ batchId, date, topic: initialTopic, students, initial
         </p>
       )}
       <label className="small">What was taught (optional)
-        <input value={topic} maxLength={160} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. Pandas: filtering rows" />
+        <input value={topic} maxLength={160} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. Pandas: filtering rows" disabled={readOnly} />
+      </label>
+      <label className="small" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} disabled={readOnly} style={{ width: "auto" }} />
+        Online class (Google Meet). Importing Meet attendance automatically comes in the pilot.
       </label>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <button type="button" className="btn secondary" onClick={() => setMarks(Object.fromEntries(students.map((s) => [s.id, "present"])))}>
@@ -117,11 +124,11 @@ export function Register({ batchId, date, topic: initialTopic, students, initial
           </li>
         ))}
       </ul>
-      <div>
+      {readOnly ? <p className="small muted" style={{ margin: 0 }}>You can view this register. Only teachers, partner admins and TQC&apos;s team can save it.</p> : <div>
         <button type="button" className="btn primary" onClick={save} disabled={pending || students.length === 0} aria-busy={pending}>
           {pending ? "Saving…" : "Save register"}
         </button>
-      </div>
+      </div>}
       {message && <p className={`notice ${message.tone}`} role={message.tone === "error" ? "alert" : "status"} style={{ margin: 0 }}>{message.text}</p>}
     </div>
   );

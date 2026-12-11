@@ -25,18 +25,21 @@ export type StudentRow = {
   batchName: string;
   placementReady: boolean;
   background: Background;
+  /** True for a student who finished the batch (alumni); only when asked for. */
+  completed?: boolean;
 };
 
 // Lists are capped so nothing ever loads "all rows" (checklist F4). A batch is
 // at most a few dozen students; paging arrives with the larger views.
 export const LIST_LIMIT = 200;
 
-export async function visibleStudents(opts: { batchId?: string } = {}): Promise<StudentRow[]> {
+/** Active students; `includeCompleted` adds alumni (for placement). */
+export async function visibleStudents(opts: { batchId?: string; includeCompleted?: boolean } = {}): Promise<StudentRow[]> {
   const supabase = await createClient();
   let query = supabase
     .from("enrolment")
-    .select("id, placement_ready, background, batch:batch_id(id, name), student:student_id(id, full_name, email)")
-    .eq("status", "active")
+    .select("id, status, placement_ready, background, batch:batch_id(id, name), student:student_id(id, full_name, email)")
+    .in("status", opts.includeCompleted ? ["active", "completed"] : ["active"])
     .limit(LIST_LIMIT);
   if (opts.batchId) query = query.eq("batch_id", opts.batchId);
 
@@ -57,6 +60,7 @@ export async function visibleStudents(opts: { batchId?: string } = {}): Promise<
         batchName: batch.name,
         placementReady: r.placement_ready,
         background: (r.background ?? {}) as Background,
+        completed: r.status === "completed",
       }];
     })
     .sort((a, b) => a.batchName.localeCompare(b.batchName) || a.name.localeCompare(b.name));

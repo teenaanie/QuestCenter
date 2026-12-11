@@ -8,6 +8,7 @@ const Register = z.object({
   batchId: z.uuid(),
   date: z.iso.date(),
   topic: z.string().trim().max(160).optional(),
+  online: z.boolean().optional(),
   marks: z.array(z.object({ student: z.uuid(), status: z.enum(["present", "late", "absent", "excused"]) })).max(300),
 });
 
@@ -23,7 +24,7 @@ export async function saveRegister(input: z.input<typeof Register>): Promise<Sav
   if (!p.success) return { ok: false, message: "That register wasn't valid. Reload the page and try again.", retry: false };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("save_attendance", {
-    p_batch: p.data.batchId, p_date: p.data.date, p_topic: p.data.topic ?? "", p_marks: p.data.marks,
+    p_batch: p.data.batchId, p_date: p.data.date, p_topic: p.data.topic ?? "", p_marks: p.data.marks, p_online: p.data.online ?? false,
   });
   if (error) {
     if (error.code === "P0001") return { ok: false, message: error.message, retry: false };

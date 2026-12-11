@@ -39,7 +39,12 @@ export async function addStudentToBatch(_: Result | null, form: FormData): Promi
   const r = say(error, "The student couldn't be added.");
   if (!r.ok) return r;
   done(p.data.batch);
-  return { ok: true, message: data === "already" ? `${p.data.name} is already in this batch.` : `${p.data.name} added. They can sign in with ${p.data.email}.` };
+  return {
+    ok: true,
+    message: data === "already" ? `${p.data.name} is already in this batch.`
+      : data === "already_pending" ? `${p.data.name} has already asked to join this batch. Approve them under join requests.`
+      : `${p.data.name} added. They can sign in with ${p.data.email}.`,
+  };
 }
 
 const MAX_IMPORT = 200;
@@ -64,7 +69,7 @@ export async function importStudentsToBatch(_: Result | null, form: FormData): P
       p_batch: batch.data, p_email: row.data.email, p_name: row.data.name, p_background: background(row.data),
     });
     if (error) problems.push(`Row ${i + 1} (${row.data.email}): ${say(error, "couldn't be added").message}`);
-    else if (data === "already") already.push(row.data.email);
+    else if (data === "already" || data === "already_pending") already.push(row.data.email);
     else added.push(row.data.email);
   }
   done(batch.data);

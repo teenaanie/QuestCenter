@@ -8,7 +8,7 @@ import { saveSetting } from "../actions";
 export const metadata: Metadata = { title: "Settings" };
 export const instant = false;
 
-type Field = { key: string; label: string; help: string; kind: "number" | "url" | "model"; unit?: string; superOnly?: boolean };
+type Field = { key: string; label: string; help: string; kind: "number" | "url" | "model" | "level"; unit?: string; superOnly?: boolean };
 
 const GROUPS: { title: string; fields: Field[] }[] = [
   { title: "Attendance", fields: [
@@ -22,6 +22,11 @@ const GROUPS: { title: string; fields: Field[] }[] = [
   { title: "Interviews", fields: [
     { key: "interview.max_attempts", label: "English interview attempts", help: "Per student. Teachers and ops can grant extra attempts to one student.", kind: "number" },
     { key: "interview.technical_url", label: "Technical interview link", help: "Where the technical interview button sends students (NG).", kind: "url" },
+  ]},
+  { title: "Placement suggestion", fields: [
+    { key: "placement.suggest_attendance", label: "Attendance at least", help: "A student meeting all three shows as \"Suggested\" for placement. A teacher or founder still decides.", kind: "number", unit: "%" },
+    { key: "placement.suggest_handed_in", label: "Assignments handed in at least", help: "Share of due assignments handed in.", kind: "number", unit: "%" },
+    { key: "placement.suggest_english", label: "Best English interview level at least", help: "From the practice English interview.", kind: "level" },
   ]},
   { title: "AI tutor", fields: [
     { key: "tutor.daily_question_cap", label: "Questions per student per day", help: "Keeps AI cost under control. 0 turns the tutor off.", kind: "number" },
@@ -63,11 +68,18 @@ export default async function SettingsPage() {
             return (
               <div key={f.key} className="stack" style={{ gap: 4, maxWidth: 520 }}>
                 {editable ? (
-                  <ActionForm action={saveSetting} hidden={{ key: f.key, kind: f.kind }} label="Save">
+                  // A level is saved as text, like a model name; the database checks the value.
+                  <ActionForm action={saveSetting} hidden={{ key: f.key, kind: f.kind === "level" ? "model" : f.kind }} label="Save">
                     <label>{f.label}{f.unit && <span className="muted"> ({f.unit})</span>}
-                      <input name="value" defaultValue={value} required
-                        type={f.kind === "number" ? "number" : f.kind === "url" ? "url" : "text"}
-                        inputMode={f.kind === "number" ? "numeric" : undefined} step="any" />
+                      {f.kind === "level" ? (
+                        <select name="value" defaultValue={value.replace(/"/g, "")} required>
+                          {["A2", "B1", "B2", "C1"].map((l) => <option key={l} value={l}>{l}</option>)}
+                        </select>
+                      ) : (
+                        <input name="value" defaultValue={value} required
+                          type={f.kind === "number" ? "number" : f.kind === "url" ? "url" : "text"}
+                          inputMode={f.kind === "number" ? "numeric" : undefined} step="any" />
+                      )}
                     </label>
                   </ActionForm>
                 ) : (

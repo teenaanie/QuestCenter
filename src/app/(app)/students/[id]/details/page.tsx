@@ -7,7 +7,7 @@ import { myPartnerLevel } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, todayIST } from "@/lib/data";
 import { ActionForm } from "../../../action-form";
-import { recordParentConsent } from "../../../student-details/actions";
+import { recordParentConsent, updateStudentIdentity } from "../../../student-details/actions";
 import { ageOn, DETAIL_COLUMNS, DetailsForm, type StudentDetail } from "../../../student-details/details-form";
 
 export const metadata: Metadata = { title: "Student details" };
@@ -27,7 +27,7 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await createClient();
 
-  const { data: profile } = await supabase.from("profile").select("id, full_name, email").eq("id", id).eq("role", "student").maybeSingle();
+  const { data: profile } = await supabase.from("profile").select("id, full_name, email, auth_user_id, updated_at").eq("id", id).eq("role", "student").maybeSingle();
   if (!profile) notFound();
   const [{ data }, { data: enrolment }, today] = await Promise.all([
     supabase.from("student_detail").select(DETAIL_COLUMNS).eq("profile_id", id).maybeSingle(),
@@ -48,6 +48,29 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
         <h1>{profile.full_name}</h1>
         <p className="muted" style={{ marginTop: 0 }}><a href={`mailto:${profile.email}`}>{profile.email}</a></p>
       </div>
+
+      {!readOnly && (
+        <section className="card stack" style={{ maxWidth: 640 }}>
+          <h2 style={{ margin: 0 }}>Name and email</h2>
+          <ActionForm action={updateStudentIdentity} hidden={{ student: id, seen_at: profile.updated_at }} label="Save name and email" pendingLabel="Saving…">
+            <div className="row" style={{ flexWrap: "wrap", gap: 12 }}>
+              <label>Full name
+                <input name="name" defaultValue={profile.full_name} required maxLength={120} autoComplete="off" />
+              </label>
+              <label>Email
+                <input name="email" type="email" defaultValue={profile.email} required maxLength={254} autoComplete="off" />
+              </label>
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>
+              {profile.auth_user_id
+                ? me.role === "ops" || me.role === "super_admin"
+                  ? `${profile.full_name} has already signed in. Changing the email changes the account they sign in with.`
+                  : `${profile.full_name} has already signed in, so only TQC can change their email. You can still fix the name.`
+                : "They haven't signed in yet, so you can fix a mistyped email. They'll sign in with the new one."}
+            </p>
+          </ActionForm>
+        </section>
+      )}
 
       {age !== null && age < 18 && (
         <section className="card stack">

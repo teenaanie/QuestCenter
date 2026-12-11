@@ -5,6 +5,8 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { TOPIC, STATUS, Thread, type RequestRow } from "../../../talk/shared";
 import { ClearDraft } from "../clear-draft";
+import { ActionForm } from "../../../action-form";
+import { reopenRequest } from "../../../talk/actions";
 
 export const metadata: Metadata = { title: "Talk to Us" };
 export const instant = false;
@@ -27,7 +29,13 @@ export default async function StudentRequest({ params, searchParams }: PageProps
       </div>
       {sent && <ClearDraft />}
       {sent && <p className="notice info" role="status">Sent. The TQC team will reply here, and you&apos;ll see a notification.</p>}
-      <Thread request={r} meId={me.profileId} closedNote="This conversation is closed. Start a new one from Talk to Us if you need more help." />
+      <Thread request={r} meId={me.profileId} closedNote="This conversation is closed." />
+      {r.status === "closed" && (
+        <section className="card stack">
+          <p style={{ margin: 0 }}>Still need help with this? Reopen it and the TQC team will be told.</p>
+          <ActionForm action={reopenRequest} hidden={{ requestId: r.id }} label="Reopen this conversation" pendingLabel="Reopening…" />
+        </section>
+      )}
     </>
   );
 }

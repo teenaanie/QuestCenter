@@ -9,8 +9,8 @@ test.describe("Partner admin (Panaah)", () => {
     expect(await menu(page)).toEqual(expect.arrayContaining(["Our organisation", "Our teachers", "Our students", "Reports"]));
     await go(page, "Our organisation");
     await expect(page.getByRole("heading", { name: "Panaah", level: 1 })).toBeVisible();
-    await expect(page.getByText("Add a contact")).toBeVisible();
-    await expect(page.getByText("Add a batch")).toBeVisible();
+    await expect(page.getByRole("button", { name: "+ Add contact" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "+ Add batch" })).toBeVisible();
     // Only TQC changes the partner type or archives it.
     await expect(page.getByRole("button", { name: "Archive partner" })).toHaveCount(0);
   });
@@ -41,8 +41,8 @@ test.describe("Partner viewer (Panaah)", () => {
   test("reads but cannot change anything", async ({ page }) => {
     await go(page, "Our organisation");
     await expect(page.getByRole("heading", { name: "Panaah", level: 1 })).toBeVisible();
-    await expect(page.getByText("Add a contact")).toHaveCount(0);
-    await expect(page.getByText("Add a batch")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "+ Add contact" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "+ Add batch" })).toHaveCount(0);
   });
 
   test("sees a student's details read-only", async ({ page }) => {

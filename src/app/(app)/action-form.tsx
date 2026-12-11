@@ -36,6 +36,8 @@ export function ActionForm<R extends Result>({
   // success, so a mistake never costs the person their typing.
   useEffect(() => {
     if (state?.ok && resetOnSuccess) formRef.current?.reset();
+    // Tells a surrounding FormDialog to close.
+    if (state?.ok) formRef.current?.dispatchEvent(new CustomEvent("action-done", { bubbles: true, detail: state.message }));
   }, [state, resetOnSuccess]);
   return (
     <form

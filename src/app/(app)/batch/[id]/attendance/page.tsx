@@ -8,12 +8,13 @@ import { getBatch, breaksFor } from "@/lib/plans";
 import { latestClassDate, describeSlots, type ClassSlot } from "@/lib/schedule";
 import { attendanceByStudent, attendanceThreshold } from "@/lib/tracking";
 import { Register } from "./register";
+import { myPartnerLevel } from "@/lib/access";
 
 export const metadata: Metadata = { title: "Attendance" };
 export const instant = false;
 
 export default async function AttendancePage({ params, searchParams }: PageProps<"/batch/[id]/attendance">) {
-  await requireRole("teacher", "ops", "super_admin", "partner");
+  const me = await requireRole("teacher", "ops", "super_admin", "partner");
   const { id } = await params;
   const sp = await searchParams;
   const batch = await getBatch(id);
@@ -34,7 +35,7 @@ export default async function AttendancePage({ params, searchParams }: PageProps
     visibleStudents({ batchId: batch.id }),
     attendanceByStudent(batch.id),
     attendanceThreshold(),
-    supabase.from("attendance_session").select("id, held_on, topic, attendance_mark(student_id, status)")
+    supabase.from("attendance_session").select("id, held_on, topic, online, attendance_mark(student_id, status)")
       .eq("batch_id", batch.id).order("held_on", { ascending: false }).limit(60),
   ]);
   const thisDay = (sessions.data ?? []).find((s) => s.held_on === date);
@@ -66,7 +67,8 @@ export default async function AttendancePage({ params, searchParams }: PageProps
         {date < batch.startsOn && (
           <p className="notice error small" role="alert" style={{ margin: 0 }}>This date is before the batch starts ({formatDate(batch.startsOn)}).</p>
         )}
-        <Register key={date} batchId={batch.id} date={date} topic={thisDay?.topic ?? ""}
+        <Register key={date} batchId={batch.id} date={date} topic={thisDay?.topic ?? ""} online={thisDay?.online ?? false}
+          readOnly={me.role === "partner" && (await myPartnerLevel(me.profileId)) !== "admin"}
           students={students.map((s) => ({ id: s.studentId, name: s.name }))} initial={initial} />
       </section>
 
@@ -112,7 +114,7 @@ export default async function AttendancePage({ params, searchParams }: PageProps
               return (
                 <li key={s.id}>
                   <Link href={`/batch/${batch.id}/attendance?date=${s.held_on}`}>{formatDate(s.held_on)}</Link>
-                  {s.topic && ` · ${s.topic}`} · {came} of {marks.length} attended
+                  {s.topic && ` · ${s.topic}`}{s.online && " · online"} · {came} of {marks.length} attended
                 </li>
               );
             })}

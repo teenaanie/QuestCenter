@@ -19,12 +19,13 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
   if (!b) notFound();
 
   const supabase = await createClient();
-  const [canEdit, canManage, today, info, students] = await Promise.all([
+  const [canEdit, canManage, today, info, students, pending] = await Promise.all([
     canEditBatch(me, b),
     canManageBatch(me, b.partnerId),
     todayIST(),
     getBatch(b.id),
     supabase.from("enrolment").select("id", { count: "exact", head: true }).eq("batch_id", b.id).eq("status", "active"),
+    supabase.from("enrolment").select("id", { count: "exact", head: true }).eq("batch_id", b.id).eq("status", "pending"),
   ]);
   const plan = info ? await loadPlan(info, { which: "approved" }) : null;
   const currentUnit = plan?.units.find((u) => u.state === "current" || u.state === "overdue" || u.state === "in_progress");
@@ -55,6 +56,13 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
           {b.archived && <span className="chip warn" style={{ marginLeft: 8 }}>Archived</span>}
         </p>
       </div>
+
+      {canEdit && (pending.count ?? 0) > 0 && (
+        <p className="notice info" role="status" style={{ margin: 0 }}>
+          {pending.count} student{pending.count === 1 ? " has" : "s have"} asked to join with the join link.{" "}
+          <Link href={`/batch/${b.id}/people`}>Review join requests</Link>
+        </p>
+      )}
 
       <section className="card stack">
         <ScheduleFacts b={b} nextDates={nextDates} />

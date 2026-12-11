@@ -102,7 +102,7 @@ export async function updateUnit(_: Result | null, form: FormData): Promise<Resu
 
 const BreakInput = z.object({
   batchId: Id,
-  scope: z.enum(["batch", "organisation", "student"]),
+  scope: z.enum(["batch", "organisation", "tqc", "student"]),
   studentId: Id.optional(),
   kind: z.enum(["holiday", "exam", "other"]),
   label: z.string().trim().min(1, "Give the break a name, e.g. Diwali.").max(80),
@@ -134,8 +134,8 @@ export async function addBreak(_: BreakPreview | null, form: FormData): Promise<
   };
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the fields.", values };
   const b = parsed.data;
-  if (b.scope === "organisation" && !["ops", "super_admin"].includes(me.role)) {
-    return { ok: false, message: "Only ops can add a break for a whole organisation.", values };
+  if ((b.scope === "organisation" || b.scope === "tqc") && !["ops", "super_admin"].includes(me.role)) {
+    return { ok: false, message: "Only TQC's team can add a break for a whole organisation or every batch.", values };
   }
   const batch = await getBatch(b.batchId);
   if (!batch) return { ok: false, message: "You don't have access to this batch." };
@@ -154,6 +154,7 @@ export async function addBreak(_: BreakPreview | null, form: FormData): Promise<
 
   const supabase = await createClient();
   const { error } = await supabase.from("plan_break").insert({
+    is_tqc: b.scope === "tqc",
     partner_id: b.scope === "organisation" ? batch.partnerId : null,
     batch_id: b.scope === "batch" ? batch.id : null,
     student_id: b.scope === "student" ? b.studentId : null,
@@ -164,7 +165,7 @@ export async function addBreak(_: BreakPreview | null, form: FormData): Promise<
     return { ok: false, message: "Couldn't save the break." };
   }
   revalidatePath("/", "layout");
-  return { ok: true, message: `${b.label} added. Later units have moved.` };
+  return { ok: true, message: b.scope === "tqc" ? `${b.label} added for every TQC batch. Later units have moved.` : `${b.label} added. Later units have moved.` };
 }
 
 export async function deleteBreak(_: Result | null, form: FormData): Promise<Result> {

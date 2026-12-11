@@ -1,3 +1,5 @@
+import { FormDialog } from "../../form-dialog";
+import { UploadDialog } from "../../upload-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/session";
@@ -37,12 +39,18 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
     <>
       <div>
         <h1>Batches</h1>
-        <p className="muted">Every partner&apos;s batches in one list. To edit a batch, open its partner.</p>
+        <p className="muted">Every partner&apos;s batches in one list. Open a batch&apos;s partner to edit it.</p>
       </div>
       <section className="card stack">
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <h2 style={{ margin: 0 }}>{showArchived ? "All batches" : "Current batches"}</h2>
-          <Link className="small" href={showArchived ? "/admin/batches" : "/admin/batches?archived=1"}>{showArchived ? "Hide archived" : "Show archived"}</Link>
+          <div className="list-head-actions"><Link className="small" href={showArchived ? "/admin/batches" : "/admin/batches?archived=1"}>{showArchived ? "Hide archived" : "Show archived"}</Link>
+<UploadDialog kind="batch" />
+<FormDialog label="+ Add batch" title="Add a batch">
+<ActionForm action={saveBatch} label="Add batch" variant="primary">
+            <BatchFields programmes={programmes.data ?? []} partners={partners.data ?? []} />
+          </ActionForm>
+</FormDialog></div>
         </div>
         <div className="table-wrap">
           <table className="table">
@@ -63,14 +71,6 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
               })}
             </tbody>
           </table>
-        </div>
-      </section>
-      <section className="card stack">
-        <h2>Add a batch</h2>
-        <div style={{ maxWidth: 560 }}>
-          <ActionForm action={saveBatch} label="Add batch" variant="primary">
-            <BatchFields programmes={programmes.data ?? []} partners={partners.data ?? []} />
-          </ActionForm>
         </div>
       </section>
     </>

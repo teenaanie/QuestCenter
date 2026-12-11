@@ -62,6 +62,18 @@ export async function reply(_: Result | null, form: FormData): Promise<Result> {
   return { ok: true, message: "Sent.", helpline: me.role === "student" && looksDistressed(p.data.body) };
 }
 
+/** A student reopens their own closed request; whoever handles it is told (migration 0019). */
+export async function reopenRequest(_: Result | null, form: FormData): Promise<Result> {
+  await requireRole("student");
+  const id = Id.safeParse(form.get("requestId"));
+  if (!id.success) return { ok: false, message: "Unknown conversation." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("support_reopen", { p_request: id.data });
+  if (error) return { ok: false, message: error.code === "P0001" ? error.message : "Couldn't reopen it. Please try again." };
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Reopened. Write your message below and the TQC team will see it." };
+}
+
 /** Staff change status, or ops assigns. All checks are in the database function. */
 export async function updateRequest(_: Result | null, form: FormData): Promise<Result> {
   await requireRole("ops", "super_admin", "teacher", "placement");

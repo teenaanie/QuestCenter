@@ -221,3 +221,16 @@ pre.code code { background: none; padding: 0; color: inherit; }
   .certificate { border-color: #00606a; box-shadow: none; }
   @page { size: A4 landscape; margin: 12mm; }
 }
+
+/* Lists with an Add button; forms open in a dialog (a full-screen sheet on phones). */
+.list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.list-head-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.small-btn { padding: 4px 10px; font-size: 0.875rem; }
+dialog.sheet { border: none; border-radius: var(--radius); padding: 0; width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); box-shadow: 0 12px 40px rgba(0,0,0,.25); color: inherit; background: var(--surface); }
+dialog.sheet::backdrop { background: rgba(10, 20, 40, .45); }
+.sheet-body { padding: 20px; overflow-y: auto; max-height: calc(100vh - 48px); }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; position: sticky; top: -20px; background: inherit; padding: 4px 0 8px; }
+@media (max-width: 640px) {
+  dialog.sheet { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+  .sheet-body { max-height: 100dvh; padding: 16px; }
+}

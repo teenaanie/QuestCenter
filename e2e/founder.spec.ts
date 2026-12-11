@@ -35,8 +35,9 @@ test.describe("Founder", () => {
     const name = `${stamp()} contact`;
     await go(page, "Partners");
     await page.getByRole("link", { name: "Panaah", exact: true }).first().click();
-    await page.getByText("Add a contact").click();
-    const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Add contact" }) });
+    // The form opens from the list's Add button, not under the list.
+    await page.getByRole("button", { name: "+ Add contact" }).click();
+    const form = page.getByRole("dialog", { name: "Add a contact" });
     await form.getByLabel("Name").fill(name);
     // A wrong number is explained and the typing is kept.
     await form.getByLabel("Mobile").fill("12345");
@@ -48,20 +49,23 @@ test.describe("Founder", () => {
     const row = page.getByRole("row").filter({ hasText: name });
     await expect(row).toBeVisible();
     await expect(row).toContainText("90000 00099");
+    await expect(form).toBeHidden();
     page.once("dialog", (d) => d.accept());
-    await row.getByText("Edit").click();
-    await row.getByRole("button", { name: "Remove" }).click();
+    await row.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("dialog", { name: "Edit contact" }).getByRole("button", { name: "Remove" }).click();
     await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
   });
 
   test("feedback templates: edit form is filled in, saves, and refuses a bad question", async ({ page }) => {
     await go(page, "Feedback templates");
     const card = page.getByRole("region", { name: "Course check-in" });
-    await card.getByText("Edit").click();
-    await expect(card.getByLabel("Questions, one per line")).toHaveValue(/^\? How is the pace\? \| Too slow \| Just right \| Too fast$/m);
-    await card.getByRole("button", { name: "Save template" }).click();
-    await expect(card.getByText("Saved. New forms will use this version.")).toBeVisible({ timeout: 20_000 });
-    const add = page.locator("section").filter({ has: page.getByRole("heading", { name: "Add a template" }) });
+    await card.getByRole("button", { name: "Edit" }).click();
+    const dlg = page.getByRole("dialog", { name: 'Edit "Course check-in"' });
+    await expect(dlg.getByLabel("Questions, one per line")).toHaveValue(/^\? How is the pace\? \| Too slow \| Just right \| Too fast$/m);
+    await dlg.getByRole("button", { name: "Save template" }).click();
+    await expect(page.getByText("Saved. New forms will use this version.").filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "+ Add template" }).click();
+    const add = page.getByRole("dialog", { name: "Add a feedback template" });
     await add.getByLabel("Title").fill("Should not be saved");
     await add.getByLabel("Questions, one per line").fill("? Pick one | Only option");
     await add.getByRole("button", { name: "Add template" }).click();
@@ -73,11 +77,11 @@ test.describe("Founder", () => {
     await signIn(other, "founder");
     for (const p of [page, other]) {
       await p.goto("/admin/feedback-templates");
-      await p.getByRole("region", { name: "Module feedback" }).getByText("Edit").click();
+      await p.getByRole("region", { name: "Module feedback" }).getByRole("button", { name: "Edit" }).click();
     }
-    await page.getByRole("region", { name: "Module feedback" }).getByRole("button", { name: "Save template" }).click();
-    await expect(page.getByText("Saved. New forms will use this version.")).toBeVisible({ timeout: 20_000 });
-    await other.getByRole("region", { name: "Module feedback" }).getByRole("button", { name: "Save template" }).click();
+    await page.getByRole("dialog", { name: 'Edit "Module feedback"' }).getByRole("button", { name: "Save template" }).click();
+    await expect(page.getByText("Saved. New forms will use this version.").filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await other.getByRole("dialog", { name: 'Edit "Module feedback"' }).getByRole("button", { name: "Save template" }).click();
     await expect(other.getByText(/Someone else changed this template at \d\d:\d\d since you opened it/)).toBeVisible({ timeout: 20_000 });
     await other.context().close();
   });

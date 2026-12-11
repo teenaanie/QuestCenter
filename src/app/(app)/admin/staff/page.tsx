@@ -1,3 +1,5 @@
+import { FormDialog, ListHead } from "../../form-dialog";
+import { UploadDialog } from "../../upload-dialog";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -30,6 +32,19 @@ export default async function StaffPage() {
           {!isFounder && " Only a founder can add operations staff or founders, or change someone's role."}</p>
       </div>
       <section className="card stack">
+        <ListHead title="People">
+          <UploadDialog kind="staff" />
+          <FormDialog label="+ Add person" title="Add a TQC staff member">
+<ActionForm action={saveStaff} label="Add person" variant="primary">
+              <label>Name <input name="name" required maxLength={120} /></label>
+              <label>Email (the one they&apos;ll sign in with) <input type="email" name="email" required maxLength={254} /></label>
+              <label>Mobile (optional) <input name="phone" type="tel" placeholder="98765 43210" /></label>
+              <label>Role <select name="role" defaultValue="placement">
+                {choices.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+              </select></label>
+            </ActionForm>
+          </FormDialog>
+        </ListHead>
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>Status</th><th></th></tr></thead>
@@ -44,9 +59,7 @@ export default async function StaffPage() {
                     <td className="small">{!p.active ? <span className="chip risk">switched off</span> : p.auth_user_id ? "Signed in" : <span className="muted">Not signed in yet</span>}</td>
                     <td>
                       {canEdit && (
-                        <details>
-                          <summary className="small">Edit</summary>
-                          <div style={{ paddingTop: 8, minWidth: 240 }}>
+                        <FormDialog label="Edit" title="Edit staff member" variant="secondary" small>
                             <ActionForm action={saveStaff} hidden={{ profile: p.id, seen_at: p.updated_at }} label="Save">
                               <label className="small">Name <input name="name" defaultValue={p.full_name} required maxLength={120} /></label>
                               <label className="small">Email <input name="email" type="email" defaultValue={p.email} required maxLength={254} /></label>
@@ -58,8 +71,7 @@ export default async function StaffPage() {
                               ) : <input type="hidden" name="role" value={p.role} />}
                               <label className="small"><input type="checkbox" name="active" defaultChecked={p.active} /> Can sign in</label>
                             </ActionForm>
-                          </div>
-                        </details>
+                          </FormDialog>
                       )}
                     </td>
                   </tr>
@@ -68,19 +80,6 @@ export default async function StaffPage() {
             </tbody>
           </table>
         </div>
-        <details>
-          <summary>Add a person</summary>
-          <div style={{ paddingTop: 10, maxWidth: 420 }}>
-            <ActionForm action={saveStaff} label="Add person" variant="primary">
-              <label>Name <input name="name" required maxLength={120} /></label>
-              <label>Email (the one they&apos;ll sign in with) <input type="email" name="email" required maxLength={254} /></label>
-              <label>Mobile (optional) <input name="phone" type="tel" placeholder="98765 43210" /></label>
-              <label>Role <select name="role" defaultValue="placement">
-                {choices.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-              </select></label>
-            </ActionForm>
-          </div>
-        </details>
       </section>
     </>
   );

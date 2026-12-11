@@ -25,6 +25,8 @@ export function NewRequest({ teachers }: { teachers: { id: string; name: string 
     const f = formRef.current;
     if (!f || !(d.subject || d.body || d.preferredTime)) return;
     restoring.current = d;
+    // In a dialog: open it so the student sees their unsent message.
+    f.dispatchEvent(new CustomEvent("dialog-open", { bubbles: true }));
     /* eslint-disable react-hooks/set-state-in-effect -- restoring a saved draft once, after mount */
     if (d.topic) setTopic(d.topic);
     if (d.mode) setMode(d.mode);
@@ -71,8 +73,7 @@ export function NewRequest({ teachers }: { teachers: { id: string; name: string 
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         startTransition(() => run(data));
-      }} className="card stack" style={{ gap: 10 }}>
-      <h2>Start a conversation</h2>
+      }} className="stack" style={{ gap: 10 }}>
       <fieldset className="stack" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
         <legend className="small" style={{ marginBottom: 4 }}>What is it about?</legend>
         {[

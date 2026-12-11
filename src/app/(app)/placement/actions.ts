@@ -12,6 +12,7 @@ function refresh(studentId?: string) {
   revalidatePath("/placement");
   revalidatePath("/student");
   revalidatePath("/student/interview");
+  revalidatePath("/partner");
   if (studentId) revalidatePath(`/placement/student/${studentId}`);
 }
 
@@ -57,9 +58,13 @@ const Log = z.object({
   notes: z.string().trim().max(1000).optional(),
 });
 
-/** Record a real company interview (student for themself; teacher, placement or ops for a student). */
+/**
+ * Record a real company interview: a student for themself; a teacher, partner
+ * admin, placement or ops for a student. The database checks who may log for
+ * whom (a partner admin only for their own students, never a viewer).
+ */
 export async function logPlacementInterview(_: Result | null, form: FormData): Promise<Result> {
-  const me = await requireRole("student", "teacher", "placement", "ops", "super_admin");
+  const me = await requireRole("student", "teacher", "partner", "placement", "ops", "super_admin");
   const p = Log.safeParse({ ...Object.fromEntries(form), student: me.role === "student" ? me.profileId : form.get("student") });
   if (!p.success) return { ok: false, message: p.error.issues[0]?.message };
   const supabase = await createClient();
@@ -84,7 +89,7 @@ export async function logPlacementInterview(_: Result | null, form: FormData): P
 const StageForm = z.object({ id: z.uuid(), stage: z.enum(stageKeys), salary: money, joining_on: dateOrEmpty });
 
 export async function updatePlacementStage(_: Result | null, form: FormData): Promise<Result> {
-  await requireRole("student", "teacher", "placement", "ops", "super_admin");
+  await requireRole("student", "teacher", "partner", "placement", "ops", "super_admin");
   const p = StageForm.safeParse(Object.fromEntries(form));
   if (!p.success) return { ok: false, message: p.error.issues[0]?.message ?? "That change wasn't valid." };
   const supabase = await createClient();

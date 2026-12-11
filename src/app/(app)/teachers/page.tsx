@@ -1,9 +1,11 @@
+import { FormDialog, ListHead } from "../form-dialog";
+import { UploadDialog } from "../upload-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { showPhone } from "@/lib/phone";
-import { isStaff } from "@/lib/access";
+import { isStaff, myPartnerLevel } from "@/lib/access";
 import { ActionForm } from "../action-form";
 import { saveStaff } from "../admin/partners/actions";
 
@@ -16,6 +18,7 @@ const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? nul
 export default async function TeachersPage() {
   const me = await requireRole("ops", "super_admin", "partner");
   const staff = isStaff(me);
+  const partnerAdmin = me.role === "partner" && !!me.partnerId && (await myPartnerLevel(me.profileId)) === "admin";
   const supabase = await createClient();
   const [teachers, bt, tqc] = await Promise.all([
     supabase.from("profile").select("id, full_name, email, active, partner_id, home:partner_id(name, kind)").eq("role", "teacher").order("full_name"),
@@ -37,10 +40,39 @@ export default async function TeachersPage() {
         <h1>Teachers</h1>
         <p className="muted">
           TQC teachers can teach for several partners; partner teachers belong to one partner.
-          {staff ? " Add a partner teacher from that partner's page." : " Add your own teachers from Our organisation."}
+          {staff ? " Add a partner teacher from that partner's page." : ""}
         </p>
       </div>
       <section className="card stack">
+        <ListHead title={`${(teachers.data ?? []).length} teachers`}>
+          {staff && tqc.data && <UploadDialog kind="teacher" context={tqc.data.id} title="Upload a list of TQC teachers" />}
+          {partnerAdmin && <UploadDialog kind="teacher" context={me.partnerId ?? ""} />}
+          {staff && tqc.data && (
+            <FormDialog label="+ Add TQC teacher" title="Add a TQC teacher">
+<ActionForm action={saveStaff} hidden={{ role: "teacher", home: tqc.data.id }} label="Add teacher" variant="primary">
+              <label className="small">Name <input name="name" required maxLength={120} /></label>
+              <label className="small">Email (the one they&apos;ll sign in with) <input name="email" type="email" required maxLength={254} /></label>
+              <label className="small">Mobile (optional) <input name="phone" type="tel" inputMode="tel" placeholder="98765 43210" /></label>
+              <label className="small">Qualification (optional) <input name="qualification" maxLength={200} /></label>
+              <label className="small">Notes, seen only by TQC (optional) <textarea name="notes" rows={2} maxLength={1000} /></label>
+              <label className="small">City (optional) <input name="city" maxLength={80} /></label>
+            </ActionForm>
+              <p className="small muted" style={{ margin: 0 }}>Then link them to partners from each partner&apos;s page.</p>
+            </FormDialog>
+          )}
+          {partnerAdmin && (
+            <FormDialog label="+ Add teacher" title="Add a teacher for your organisation">
+<ActionForm action={saveStaff} hidden={{ role: "teacher", home: me.partnerId ?? "" }} label="Add teacher" variant="primary">
+              <label className="small">Name <input name="name" required maxLength={120} /></label>
+              <label className="small">Email (the one they&apos;ll sign in with) <input name="email" type="email" required maxLength={254} /></label>
+              <label className="small">Mobile (optional) <input name="phone" type="tel" inputMode="tel" placeholder="98765 43210" /></label>
+              <label className="small">Qualification (optional) <input name="qualification" maxLength={200} /></label>
+              <label className="small">Notes, seen by your organisation and TQC (optional) <textarea name="notes" rows={2} maxLength={1000} /></label>
+              <label className="small">City (optional) <input name="city" maxLength={80} /></label>
+            </ActionForm>
+            </FormDialog>
+          )}
+        </ListHead>
         {(teachers.data ?? []).length ? (
           <div className="table-wrap">
             <table className="table">
@@ -68,22 +100,6 @@ export default async function TeachersPage() {
           </div>
         ) : <p className="notice info" style={{ margin: 0 }}>No teachers yet.</p>}
       </section>
-      {staff && tqc.data && (
-        <section className="card stack">
-          <h2>Add a TQC teacher</h2>
-          <div style={{ maxWidth: 520 }}>
-            <ActionForm action={saveStaff} hidden={{ role: "teacher", home: tqc.data.id }} label="Add teacher" variant="primary">
-              <label className="small">Name <input name="name" required maxLength={120} /></label>
-              <label className="small">Email (the one they&apos;ll sign in with) <input name="email" type="email" required maxLength={254} /></label>
-              <label className="small">Mobile (optional) <input name="phone" type="tel" inputMode="tel" placeholder="98765 43210" /></label>
-              <label className="small">Qualification (optional) <input name="qualification" maxLength={200} /></label>
-              <label className="small">Notes, seen only by TQC (optional) <textarea name="notes" rows={2} maxLength={1000} /></label>
-              <label className="small">City (optional) <input name="city" maxLength={80} /></label>
-            </ActionForm>
-            <p className="small muted">Then link them to partners from each partner&apos;s page.</p>
-          </div>
-        </section>
-      )}
     </>
   );
 }

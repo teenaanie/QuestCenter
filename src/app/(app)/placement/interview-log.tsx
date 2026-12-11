@@ -1,3 +1,4 @@
+import { FormDialog } from "../form-dialog";
 import { ActionForm } from "../action-form";
 import { formatDate } from "@/lib/data";
 import { STAGES, OFFER_STAGES, type PlacementInterview } from "@/lib/tracking";
@@ -23,10 +24,12 @@ function OfferFields({ salary, joiningOn }: { salary?: number | null; joiningOn?
  * Pass `students` to let staff choose whose interview it is; leave it out on
  * the student's own page. `canConfirm` is for placement, ops and founders.
  */
-export function InterviewLog({ rows, students, showStudent = false, canEdit = true, canConfirm = false, fixedStudent }: {
+export function InterviewLog({ rows, students, showStudent = false, linkStudents = true, canEdit = true, canConfirm = false, fixedStudent }: {
   rows: PlacementInterview[];
   students?: { id: string; name: string }[];
   showStudent?: boolean;
+  /** Link names to the placement student page (placement, ops, teachers). */
+  linkStudents?: boolean;
   canEdit?: boolean;
   canConfirm?: boolean;
   /** Staff adding for one student (the student detail page). */
@@ -34,6 +37,28 @@ export function InterviewLog({ rows, students, showStudent = false, canEdit = tr
 }) {
   return (
     <div className="stack">
+      {canEdit && (
+        <div className="list-head-actions" style={{ justifyContent: "flex-end" }}>
+          <FormDialog label="+ Add job interview" title="Add a job interview">
+<ActionForm action={logPlacementInterview} label="Add" variant="primary" hidden={fixedStudent ? { student: fixedStudent } : {}}>
+              {students && !fixedStudent && (
+                <label>Student <select name="student" required defaultValue="">
+                  <option value="" disabled>Choose…</option>
+                  {students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select></label>
+              )}
+              <label>Company <input name="company" required maxLength={120} /></label>
+              <label>Role (optional) <input name="role_title" maxLength={120} placeholder="e.g. Junior data analyst" /></label>
+              <label>Date <input type="date" name="held_on" required /></label>
+              <label>Stage <select name="stage" defaultValue="interviewed">
+                {Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select></label>
+              <OfferFields />
+              <label>Notes (optional) <textarea name="notes" rows={2} maxLength={1000} placeholder="What went well, what to prepare next time" /></label>
+            </ActionForm>
+          </FormDialog>
+        </div>
+      )}
       {rows.length === 0 ? <p className="muted" style={{ margin: 0 }}>No job interviews recorded yet.</p> : (
         <div className="table-wrap">
           <table className="table">
@@ -41,7 +66,7 @@ export function InterviewLog({ rows, students, showStudent = false, canEdit = tr
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  {showStudent && <td><a href={`/placement/student/${r.studentId}`}>{r.studentName}</a></td>}
+                  {showStudent && <td>{linkStudents ? <a href={`/placement/student/${r.studentId}`}>{r.studentName}</a> : r.studentName}</td>}
                   <td>{r.company}{r.notes && <div className="small muted">{r.notes}</div>}</td>
                   <td className="small">{r.roleTitle ?? "–"}</td>
                   <td className="small">{formatDate(r.heldOn)}</td>
@@ -59,15 +84,14 @@ export function InterviewLog({ rows, students, showStudent = false, canEdit = tr
                         label={r.confirmed ? "Mark unconfirmed" : "Confirm"} />
                     )}
                     {canEdit && (
-                      <details>
-                        <summary className="small">Change</summary>
+                      <FormDialog label="Change" title={`Change: ${r.company}`} variant="secondary" small>
                         <ActionForm action={updatePlacementStage} hidden={{ id: r.id }} label="Save" resetOnSuccess={false}>
                           <select name="stage" defaultValue={r.stage} aria-label="Stage">
                             {Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                           </select>
                           <OfferFields salary={r.salary} joiningOn={r.joiningOn} />
                         </ActionForm>
-                      </details>
+                      </FormDialog>
                     )}
                   </td>
                 </tr>
@@ -75,29 +99,6 @@ export function InterviewLog({ rows, students, showStudent = false, canEdit = tr
             </tbody>
           </table>
         </div>
-      )}
-      {canEdit && (
-        <details>
-          <summary>Add a job interview</summary>
-          <div style={{ paddingTop: 10, maxWidth: 460 }}>
-            <ActionForm action={logPlacementInterview} label="Add" variant="primary" hidden={fixedStudent ? { student: fixedStudent } : {}}>
-              {students && !fixedStudent && (
-                <label>Student <select name="student" required defaultValue="">
-                  <option value="" disabled>Choose…</option>
-                  {students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select></label>
-              )}
-              <label>Company <input name="company" required maxLength={120} /></label>
-              <label>Role (optional) <input name="role_title" maxLength={120} placeholder="e.g. Junior data analyst" /></label>
-              <label>Date <input type="date" name="held_on" required /></label>
-              <label>Stage <select name="stage" defaultValue="interviewed">
-                {Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select></label>
-              <OfferFields />
-              <label>Notes (optional) <textarea name="notes" rows={2} maxLength={1000} placeholder="What went well, what to prepare next time" /></label>
-            </ActionForm>
-          </div>
-        </details>
       )}
     </div>
   );

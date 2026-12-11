@@ -1,3 +1,4 @@
+import { FormDialog, ListHead } from "../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/session";
@@ -52,7 +53,7 @@ export default async function TalkPage() {
       {open.map((f) => (
         <section key={f.id} className="card accent stack">
           <h2>{f.title}</h2>
-          <p className="small muted" style={{ margin: 0 }}>Feedback for your teacher and course. Your teacher sees only combined answers, never your name.</p>
+          <p className="small muted" style={{ margin: 0 }}>Feedback for your teacher and course. Your teacher sees only combined answers, never your name. TQC&apos;s team can see who answered.</p>
           <ActionForm action={answerFeedback} hidden={{ formId: f.id }} label="Send feedback" pendingLabel="Sending…" variant="primary">
             {f.questions.map((q) => q.kind === "rating" ? (
               <fieldset key={q.id} style={{ border: 0, padding: 0, margin: 0 }}>
@@ -87,9 +88,13 @@ export default async function TalkPage() {
         </section>
       ))}
 
+      <section className="card stack">
+        <ListHead title="Your conversations">
+          <FormDialog label="+ Start a conversation" title="Start a conversation"><NewRequest teachers={teacherList} /></FormDialog>
+        </ListHead>
+        {(requests.data ?? []).length === 0 && <p className="muted" style={{ margin: 0 }}>Nothing yet. Start a conversation whenever you need help with the course, placement or anything else.</p>}
       {(requests.data ?? []).length > 0 && (
-        <section className="card stack">
-          <h2>Your conversations</h2>
+        <>
           <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }}>
             {((requests.data ?? []) as RequestRow[]).map((r) => (
               <li key={r.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -101,10 +106,9 @@ export default async function TalkPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </>
       )}
-
-      <NewRequest teachers={teacherList} />
+      </section>
 
       <p className="small muted">
         In an emergency, or if you feel unsafe, call Tele-MANAS on <a href="tel:14416">14416</a> (free, any time). Talk to Us is guidance, not a mental-health service.
