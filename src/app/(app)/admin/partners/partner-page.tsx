@@ -1,0 +1,443 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Me } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { formatDate } from "@/lib/data";
+import { showPhone } from "@/lib/phone";
+import { isStaff, managesPartner } from "@/lib/access";
+import { ActionForm } from "../../action-form";
+import {
+  makePrimary, removeContact, saveBatch, saveContact, savePartner, saveStaff, setBatchArchived, setPartnerActive, setPartnerTeacher,
+} from "./actions";
+
+/**
+ * One partner, in the order the journey runs: details, contacts, teachers,
+ * partner users, batches. Used by TQC (/admin/partners/[id]) and by the
+ * partner's own users (/partner/organisation). Viewers see it read-only.
+ */
+
+const KIND: Record<string, string> = { tqc: "TQC", nonprofit: "Non-profit", college: "College" };
+const DAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+
+type Address = { address_line: string | null; city: string | null; state: string | null; pin: string | null };
+type Detail = Address & { profile_id: string; phone: string | null; qualification: string | null; notes: string | null };
+
+function AddressFields({ v }: { v?: Partial<Address> }) {
+  return (
+    <fieldset className="stack" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
+      <legend className="small muted">Address (optional)</legend>
+      <label className="small">Address <input name="address_line" maxLength={200} defaultValue={v?.address_line ?? ""} /></label>
+      <div className="grid cols-3" style={{ gap: 8 }}>
+        <label className="small">City <input name="city" maxLength={80} defaultValue={v?.city ?? ""} /></label>
+        <label className="small">State <input name="state" maxLength={80} defaultValue={v?.state ?? ""} /></label>
+        <label className="small">PIN code <input name="pin" inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} defaultValue={v?.pin ?? ""} /></label>
+      </div>
+    </fieldset>
+  );
+}
+
+function place(a: Partial<Address>) {
+  return [a.city, a.state].filter(Boolean).join(", ");
+}
+
+export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partnerId: string; backHref?: string }) {
+  const supabase = await createClient();
+  const staff = isStaff(me);
+  const canEdit = await managesPartner(me, partnerId);
+
+  const { data: partner } = await supabase.from("partner_org")
+    .select("id, name, kind, active, address_line, city, state, pin, updated_at").eq("id", partnerId).maybeSingle();
+  if (!partner) notFound();
+
+  const [contacts, homeTeachers, links, users, batches, programmes, tqcTeachers] = await Promise.all([
+    supabase.from("partner_contact").select("*").eq("partner_id", partnerId).eq("active", true).order("is_primary", { ascending: false }).order("name"),
+    supabase.from("profile").select("id, full_name, email, active, auth_user_id, updated_at").eq("role", "teacher").eq("partner_id", partnerId).order("full_name"),
+    supabase.from("partner_teacher").select("teacher:teacher_id(id, full_name, email, active, auth_user_id, updated_at)").eq("partner_id", partnerId),
+    supabase.from("profile").select("id, full_name, email, active, partner_level, auth_user_id, updated_at").eq("role", "partner").eq("partner_id", partnerId).order("full_name"),
+    supabase.from("batch").select("id, name, starts_on, ends_on, planned_ends_on, plan_cadence, archived, updated_at, programme_id, programme:programme_id(code, title), enrolment(count), batch_class_slot(weekday, start_time, end_time), batch_resource(kind, url, active)")
+      .eq("partner_id", partnerId).eq("enrolment.status", "active").order("starts_on", { ascending: false }),
+    supabase.from("programme").select("id, code, title").order("code"),
+    staff ? supabase.from("profile").select("id, full_name, partner_id").eq("role", "teacher").eq("active", true).order("full_name") : Promise.resolve({ data: [] as { id: string; full_name: string; partner_id: string | null }[] }),
+  ]);
+
+  type T = { id: string; full_name: string; email: string; active: boolean; auth_user_id: string | null; updated_at: string };
+  const own = (homeTeachers.data ?? []) as T[];
+  const linked = (links.data ?? []).map((l) => one(l.teacher as unknown as T | T[])).filter(Boolean) as T[];
+  const teacherIds = [...own, ...linked].map((t) => t.id);
+  const userIds = (users.data ?? []).map((u) => u.id);
+  const { data: detailRows } = teacherIds.length + userIds.length
+    ? await supabase.rpc("staff_details", { p_ids: [...teacherIds, ...userIds] })
+    : { data: [] };
+  const details = new Map(((detailRows ?? []) as Detail[]).map((d) => [d.profile_id, d]));
+
+  const batchIds = (batches.data ?? []).map((b) => b.id);
+  const { data: bt } = batchIds.length
+    ? await supabase.from("batch_teacher").select("batch_id, is_lead, teacher:teacher_id(full_name)").in("batch_id", batchIds)
+    : { data: [] };
+  const teachersOf = new Map<string, string[]>();
+  for (const r of bt ?? []) {
+    const n = one(r.teacher as unknown as { full_name: string } | null)?.full_name;
+    if (n) teachersOf.set(r.batch_id, [...(teachersOf.get(r.batch_id) ?? []), r.is_lead ? `${n} (lead)` : n]);
+  }
+  const running = (batches.data ?? []).filter((b) => !b.archived).length;
+  const linkable = (tqcTeachers.data ?? []).filter((t) => t.partner_id !== partnerId && !linked.some((l) => l.id === t.id) && !own.some((o) => o.id === t.id));
+  const contactRows = contacts.data ?? [];
+
+  return (
+    <>
+      <div>
+        {backHref && <p className="small muted"><Link href={backHref}>← All partners</Link></p>}
+        <h1>{partner.name}</h1>
+        <p className="muted">
+          {KIND[partner.kind]}{place(partner) && ` · ${place(partner)}`}
+          {!partner.active && <> · <span className="chip risk">archived</span></>}
+          {!canEdit && <> · <span className="chip warn">view only</span></>}
+        </p>
+      </div>
+
+      {/* 1. Details */}
+      <section className="card stack">
+        <h2>1. Details</h2>
+        {partner.address_line && <p className="small" style={{ margin: 0 }}>{partner.address_line}{partner.pin && ` · ${partner.pin}`}</p>}
+        {canEdit && (
+          <details>
+            <summary>Edit details</summary>
+            <div style={{ paddingTop: 10, maxWidth: 520 }}>
+              <ActionForm action={savePartner} hidden={{ partner: partner.id, seen_at: partner.updated_at }} label="Save details" variant="primary">
+                <label>Name <input name="name" required minLength={2} maxLength={120} defaultValue={partner.name} /></label>
+                {staff && partner.kind !== "tqc" ? (
+                  <label>Type <select name="kind" defaultValue={partner.kind}>
+                    <option value="nonprofit">Non-profit</option><option value="college">College</option>
+                  </select></label>
+                ) : <input type="hidden" name="kind" value={partner.kind} />}
+                <AddressFields v={partner} />
+              </ActionForm>
+            </div>
+          </details>
+        )}
+        {staff && partner.kind !== "tqc" && (
+          partner.active ? (
+            <ActionForm action={setPartnerActive} hidden={{ partner: partner.id, active: "0" }} label="Archive partner"
+              confirm={running ? `${partner.name} has ${running} batch(es) that aren't archived. Running batches must end or be archived first. Try anyway?` : `Archive ${partner.name}? Its records are kept and you can restore it later.`} />
+          ) : (
+            <ActionForm action={setPartnerActive} hidden={{ partner: partner.id, active: "1" }} label="Restore partner" />
+          )
+        )}
+      </section>
+
+      {/* 2. Contacts */}
+      <section className="card stack">
+        <h2>2. Contacts</h2>
+        {contactRows.length ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>City</th><th></th></tr></thead>
+              <tbody>
+                {contactRows.map((c) => (
+                  <tr key={c.id}>
+                    <td>{c.name} {c.is_primary && <span className="chip ok">Primary</span>}
+                      {c.role_title && <div className="small muted">{c.role_title}</div>}
+                      {c.notes && <div className="small muted">{c.notes}</div>}</td>
+                    <td className="small">{c.phone ? <a href={`tel:${c.phone}`}>{showPhone(c.phone)}</a> : "—"}</td>
+                    <td className="small">{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : "—"}</td>
+                    <td className="small">{c.city ?? ""}</td>
+                    <td>
+                      {canEdit && (
+                        <details>
+                          <summary className="small">Edit</summary>
+                          <div className="stack" style={{ paddingTop: 8, minWidth: 260 }}>
+                            <ActionForm action={saveContact} hidden={{ partner: partner.id, contact: c.id }} label="Save contact">
+                              <ContactFields v={c} />
+                            </ActionForm>
+                            {!c.is_primary && <ActionForm action={makePrimary} hidden={{ partner: partner.id, contact: c.id }} label="Make primary" />}
+                            <ActionForm action={removeContact} hidden={{ partner: partner.id, contact: c.id }} label="Remove" confirm={`Remove ${c.name} from the contacts?`} />
+                          </div>
+                        </details>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="notice info" style={{ margin: 0 }}>No contacts yet.{canEdit && " Add the main person TQC should call."}</p>}
+        {canEdit && (
+          <details>
+            <summary>Add a contact</summary>
+            <div style={{ paddingTop: 10, maxWidth: 520 }}>
+              <ActionForm action={saveContact} hidden={{ partner: partner.id }} label="Add contact" variant="primary">
+                <ContactFields />
+              </ActionForm>
+            </div>
+          </details>
+        )}
+      </section>
+
+      {/* 3. Teachers */}
+      <section className="card stack">
+        <h2>3. Teachers</h2>
+        <p className="small muted" style={{ margin: 0 }}>
+          Partner teachers belong to {partner.name}. TQC teachers are linked by TQC and can teach several partners.
+        </p>
+        {own.length + linked.length ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Teacher</th><th>Kind</th><th>Phone</th><th>Qualification</th><th></th></tr></thead>
+              <tbody>
+                {[...own.map((t) => ({ t, kind: "partner" as const })), ...linked.map((t) => ({ t, kind: "tqc" as const }))].map(({ t, kind }) => {
+                  const d = details.get(t.id);
+                  return (
+                    <tr key={t.id}>
+                      <td>{t.full_name} {!t.active && <span className="chip risk">switched off</span>}
+                        <div className="small muted">{t.email}</div>
+                        {staff && d?.notes && <div className="small muted">Note: {d.notes}</div>}</td>
+                      <td>{kind === "tqc" ? <span className="chip ok">TQC</span> : <span className="chip warn">Partner</span>}</td>
+                      <td className="small">{d?.phone ? <a href={`tel:${d.phone}`}>{showPhone(d.phone)}</a> : "—"}</td>
+                      <td className="small">{d?.qualification ?? "—"}</td>
+                      <td>
+                        {kind === "partner" && canEdit && (
+                          <details>
+                            <summary className="small">Edit</summary>
+                            <div style={{ paddingTop: 8, minWidth: 260 }}>
+                              <ActionForm action={saveStaff} hidden={{ profile: t.id, role: "teacher", home: partner.id, seen_at: t.updated_at }} label="Save teacher">
+                                <PersonFields v={{ ...t, ...d }} showNotes={staff} />
+                                <label className="small"><input type="checkbox" name="active" defaultChecked={t.active} /> Can sign in</label>
+                              </ActionForm>
+                            </div>
+                          </details>
+                        )}
+                        {kind === "tqc" && staff && (
+                          <ActionForm action={setPartnerTeacher} hidden={{ partner: partner.id, teacher: t.id, on: "0" }} label="Unlink" confirm={`Unlink ${t.full_name} from ${partner.name}?`} />
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="notice info" style={{ margin: 0 }}>No teachers yet.</p>}
+        {canEdit && (
+          <details>
+            <summary>Add a {partner.kind === "tqc" ? "TQC" : "partner"} teacher</summary>
+            <div style={{ paddingTop: 10, maxWidth: 520 }}>
+              <ActionForm action={saveStaff} hidden={{ role: "teacher", home: partner.id }} label="Add teacher" variant="primary">
+                <PersonFields showNotes={staff} />
+              </ActionForm>
+            </div>
+          </details>
+        )}
+        {staff && partner.kind !== "tqc" && linkable.length > 0 && (
+          <details>
+            <summary>Link a TQC teacher</summary>
+            <div style={{ paddingTop: 10, maxWidth: 420 }}>
+              <ActionForm action={setPartnerTeacher} hidden={{ partner: partner.id, on: "1" }} label="Link teacher">
+                <label className="small">TQC teacher <select name="teacher" required defaultValue="">
+                  <option value="" disabled>Choose…</option>
+                  {linkable.filter((t) => !t.partner_id || t.partner_id !== partnerId).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+                </select></label>
+              </ActionForm>
+            </div>
+          </details>
+        )}
+      </section>
+
+      {/* 4. Partner users */}
+      {partner.kind !== "tqc" && (
+        <section className="card stack">
+          <h2>4. People who sign in for {partner.name}</h2>
+          <p className="small muted" style={{ margin: 0 }}>An admin can change everything on this page. A viewer can only look.</p>
+          {(users.data ?? []).length ? (
+            <div className="table-wrap">
+              <table className="table">
+                <thead><tr><th>Name</th><th>Access</th><th>Phone</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                  {(users.data ?? []).map((u) => {
+                    const d = details.get(u.id);
+                    return (
+                      <tr key={u.id}>
+                        <td>{u.full_name}<div className="small muted">{u.email}</div></td>
+                        <td>{u.partner_level === "viewer" ? "Viewer" : "Admin"}</td>
+                        <td className="small">{d?.phone ? <a href={`tel:${d.phone}`}>{showPhone(d.phone)}</a> : "—"}</td>
+                        <td className="small">{!u.active ? <span className="chip risk">switched off</span> : u.auth_user_id ? "Signed in" : <span className="muted">Not signed in yet</span>}</td>
+                        <td>
+                          {canEdit && u.id !== me.profileId && (
+                            <details>
+                              <summary className="small">Edit</summary>
+                              <div style={{ paddingTop: 8, minWidth: 260 }}>
+                                <ActionForm action={saveStaff} hidden={{ profile: u.id, role: "partner", home: partner.id, seen_at: u.updated_at }} label="Save">
+                                  <PersonFields v={{ ...u, ...d }} showNotes={staff} noQualification />
+                                  <LevelSelect v={u.partner_level} />
+                                  <label className="small"><input type="checkbox" name="active" defaultChecked={u.active} /> Can sign in</label>
+                                </ActionForm>
+                              </div>
+                            </details>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="notice info" style={{ margin: 0 }}>No one from {partner.name} can sign in yet.</p>}
+          {canEdit && (
+            <details>
+              <summary>Add a person</summary>
+              <div style={{ paddingTop: 10, maxWidth: 520 }}>
+                <ActionForm action={saveStaff} hidden={{ role: "partner", home: partner.id }} label="Add person" variant="primary">
+                  <PersonFields showNotes={staff} noQualification />
+                  <LevelSelect />
+                </ActionForm>
+              </div>
+            </details>
+          )}
+        </section>
+      )}
+
+      {/* 5. Batches */}
+      <section className="card stack">
+        <h2>{partner.kind === "tqc" ? "4" : "5"}. Batches</h2>
+        {(batches.data ?? []).length ? (batches.data ?? []).map((b) => {
+          const prog = one(b.programme as unknown as { code: string; title: string } | null);
+          const slots = ((b.batch_class_slot ?? []) as { weekday: number; start_time: string; end_time: string }[]).sort((x, y) => x.weekday - y.weekday);
+          const classroom = ((b.batch_resource ?? []) as { kind: string; url: string; active: boolean }[]).find((r) => r.kind === "classroom" && r.active)?.url ?? "";
+          const moved = b.ends_on !== b.planned_ends_on;
+          return (
+            <div key={b.id} className="stack" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <div>
+                  <strong><Link href={`/batch/${b.id}`}>{b.name}</Link></strong> {b.archived && <span className="chip risk">archived</span>}
+                  <div className="small muted">
+                    {prog?.code} · {formatDate(b.starts_on)} to {formatDate(b.ends_on)}
+                    {moved && <> (planned {formatDate(b.planned_ends_on)}; moved for holidays)</>}
+                  </div>
+                  <div className="small">
+                    {slots.length ? slots.map((s) => `${DAYS[s.weekday]} ${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)}`).join(" · ") : <span className="muted">No class times yet</span>}
+                  </div>
+                  <div className="small">
+                    Teachers: {teachersOf.get(b.id)?.join(", ") ?? <span className="chip warn">none</span>} · Students: {(b.enrolment as { count: number }[] | null)?.[0]?.count ?? 0}
+                    {classroom && <> · <a href={classroom} target="_blank" rel="noreferrer">Google Classroom ↗</a></>}
+                  </div>
+                </div>
+                <div><Link className="btn secondary" href={`/batch/${b.id}/people`}>Students and teachers</Link></div>
+              </div>
+              {canEdit && (
+                <details>
+                  <summary className="small">Edit batch</summary>
+                  <div style={{ paddingTop: 8, maxWidth: 560 }}>
+                    <ActionForm action={saveBatch} hidden={{ batch: b.id, partner: partner.id, seen_at: b.updated_at }} label="Save batch">
+                      <BatchFields programmes={programmes.data ?? []} v={{ ...b, planned_ends_on: b.planned_ends_on, classroom, slots }} />
+                    </ActionForm>
+                    <div style={{ paddingTop: 8 }}>
+                      <ActionForm action={setBatchArchived} hidden={{ batch: b.id, partner: partner.id, archived: b.archived ? "0" : "1" }}
+                        label={b.archived ? "Restore batch" : "Archive batch"}
+                        confirm={b.archived ? undefined : `Archive ${b.name}? Students must be marked completed or dropped first. Records are kept.`} />
+                    </div>
+                  </div>
+                </details>
+              )}
+            </div>
+          );
+        }) : <p className="notice info" style={{ margin: 0 }}>No batches yet.</p>}
+        {canEdit && partner.active && (
+          <details>
+            <summary>Add a batch</summary>
+            <div style={{ paddingTop: 10, maxWidth: 560 }}>
+              <ActionForm action={saveBatch} hidden={{ partner: partner.id }} label="Add batch" variant="primary">
+                <BatchFields programmes={programmes.data ?? []} />
+              </ActionForm>
+            </div>
+          </details>
+        )}
+      </section>
+    </>
+  );
+}
+
+function ContactFields({ v }: { v?: { name: string; role_title: string | null; phone: string | null; email: string | null; is_primary: boolean; notes: string | null } & Partial<Address> }) {
+  return (
+    <>
+      <label className="small">Name <input name="name" required maxLength={120} defaultValue={v?.name ?? ""} /></label>
+      <label className="small">Role (optional) <input name="role_title" maxLength={80} placeholder="e.g. Programme coordinator" defaultValue={v?.role_title ?? ""} /></label>
+      <label className="small">Mobile <input name="phone" type="tel" inputMode="tel" placeholder="98765 43210" defaultValue={showPhone(v?.phone)} /></label>
+      <label className="small">Email <input name="email" type="email" maxLength={254} defaultValue={v?.email ?? ""} /></label>
+      <p className="small muted" style={{ margin: 0 }}>Give a mobile number, an email, or both.</p>
+      <label className="small"><input type="checkbox" name="primary" defaultChecked={v?.is_primary ?? false} /> Primary contact</label>
+      <label className="small">Notes (optional) <textarea name="notes" rows={2} maxLength={1000} defaultValue={v?.notes ?? ""} /></label>
+      <AddressFields v={v} />
+    </>
+  );
+}
+
+function PersonFields({ v, showNotes, noQualification }: {
+  v?: { full_name: string; email: string; phone?: string | null; qualification?: string | null; notes?: string | null } & Partial<Address>;
+  showNotes: boolean; noQualification?: boolean;
+}) {
+  return (
+    <>
+      <label className="small">Name <input name="name" required maxLength={120} defaultValue={v?.full_name ?? ""} /></label>
+      <label className="small">Email (the one they&apos;ll sign in with) <input name="email" type="email" required maxLength={254} defaultValue={v?.email ?? ""} /></label>
+      <label className="small">Mobile (optional) <input name="phone" type="tel" inputMode="tel" placeholder="98765 43210" defaultValue={showPhone(v?.phone)} /></label>
+      {!noQualification && <label className="small">Qualification (optional) <input name="qualification" maxLength={200} placeholder="e.g. MCA, 3 years teaching Excel" defaultValue={v?.qualification ?? ""} /></label>}
+      {showNotes && <label className="small">Notes, seen only by TQC (optional) <textarea name="notes" rows={2} maxLength={1000} defaultValue={v?.notes ?? ""} /></label>}
+      <AddressFields v={v} />
+    </>
+  );
+}
+
+function LevelSelect({ v }: { v?: string | null }) {
+  return (
+    <label className="small">Access <select name="level" defaultValue={v ?? "admin"}>
+      <option value="admin">Admin: can change everything for this partner</option>
+      <option value="viewer">Viewer: can only look</option>
+    </select></label>
+  );
+}
+
+export function BatchFields({ programmes, v, partners }: {
+  programmes: { id: string; code: string; title: string }[];
+  partners?: { id: string; name: string }[];
+  v?: { name: string; programme_id: string; starts_on: string; planned_ends_on: string; plan_cadence: string; classroom: string; slots: { weekday: number; start_time: string; end_time: string }[] };
+}) {
+  const rows = Array.from({ length: 4 }, (_, i) => v?.slots[i]);
+  return (
+    <>
+      <label className="small">Name <input name="name" required maxLength={120} defaultValue={v?.name ?? ""} placeholder="e.g. Panaah DA – Jan 2027" /></label>
+      {partners && (
+        <label className="small">Partner <select name="partner" required defaultValue="">
+          <option value="" disabled>Choose…</option>
+          {partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select></label>
+      )}
+      <label className="small">Programme <select name="programme" required defaultValue={v?.programme_id ?? ""}>
+        <option value="" disabled>Choose…</option>
+        {programmes.map((p) => <option key={p.id} value={p.id}>{p.code}: {p.title}</option>)}
+      </select></label>
+      <div className="grid cols-2" style={{ gap: 8 }}>
+        <label className="small">Starts <input type="date" name="starts_on" required defaultValue={v?.starts_on ?? ""} /></label>
+        <label className="small">Ends (planned) <input type="date" name="ends_on" required defaultValue={v?.planned_ends_on ?? ""} /></label>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>Holidays and exam breaks move the end date automatically.</p>
+      <label className="small">Plan <select name="cadence" defaultValue={v?.plan_cadence ?? "weekly"}>
+        <option value="weekly">Weekly (short programmes, e.g. 3 months)</option>
+        <option value="monthly">Monthly (long programmes, e.g. college)</option>
+      </select></label>
+      <label className="small">Google Classroom link (optional) <input name="classroom_url" type="url" maxLength={300} placeholder="https://classroom.google.com/c/…" defaultValue={v?.classroom ?? ""} /></label>
+      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend className="small muted">Class times (leave a row empty if not needed)</legend>
+        {rows.map((s, i) => (
+          <div key={i} className="grid cols-3" style={{ gap: 8, marginTop: 6 }}>
+            <label className="small"><span className="sr-only">Day {i + 1}</span><select name={`slot_day_${i}`} defaultValue={s ? String(s.weekday) : ""} aria-label={`Class ${i + 1} day`}>
+              <option value="">Day…</option>
+              {DAYS.slice(1).map((d, k) => <option key={d} value={k + 1}>{d}</option>)}
+            </select></label>
+            <label className="small"><span className="sr-only">Start</span><input type="time" name={`slot_start_${i}`} defaultValue={s?.start_time.slice(0, 5) ?? ""} aria-label={`Class ${i + 1} start`} /></label>
+            <label className="small"><span className="sr-only">End</span><input type="time" name={`slot_end_${i}`} defaultValue={s?.end_time.slice(0, 5) ?? ""} aria-label={`Class ${i + 1} end`} /></label>
+          </div>
+        ))}
+      </fieldset>
+    </>
+  );
+}

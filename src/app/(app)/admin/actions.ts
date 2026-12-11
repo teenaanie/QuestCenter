@@ -4,21 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 
-type Result = { ok: boolean; message?: string };
-
-const ROLES = ["student", "teacher", "ops", "placement", "partner", "super_admin"] as const;
-const email = z.email("Enter a valid email address.").max(254).transform((v) => v.trim().toLowerCase());
-const name = z.string().trim().min(1, "Enter a name.").max(120);
-const optionalUuid = z.uuid().optional().or(z.literal("").transform(() => undefined));
-
-/** Turn a database error into words for the person, without leaking internals. */
-function say(error: { code?: string; message: string } | null, fallback: string): Result {
-  if (!error) return { ok: true };
-  if (error.code === "P0001") return { ok: false, message: error.message };
-  if (error.code === "42501") return { ok: false, message: "You don't have permission to do that." };
-  if (error.code === "23505") return { ok: false, message: "That already exists." };
-  return { ok: false, message: fallback };
-}
+import { say, ROLES, email, name, optionalUuid, type Result } from "@/lib/forms";
 
 const Partner = z.object({ name: z.string().trim().min(2, "Name must be at least 2 characters.").max(120), kind: z.enum(["nonprofit", "college", "tqc"]) });
 
@@ -99,86 +85,6 @@ export async function updatePerson(_: Result | null, form: FormData): Promise<Re
   const r = say(error, "The change couldn't be saved.");
   if (r.ok) { revalidatePath("/admin"); return { ok: true, message: "Saved." }; }
   return r;
-}
-
-const Student = z.object({
-  batch: z.uuid(), email, name,
-  degree: z.string().trim().max(60).optional(),
-  year: z.string().trim().max(20).optional(),
-  english_level: z.enum(["", "A1", "A2", "B1", "B2", "C1"]).optional(),
-});
-
-function background(d: { degree?: string; year?: string; english_level?: string }) {
-  return Object.fromEntries(Object.entries({ degree: d.degree, year: d.year, english_level: d.english_level }).filter(([, v]) => v));
-}
-
-export async function addStudent(_: Result | null, form: FormData): Promise<Result> {
-  await requireRole("teacher", "ops", "super_admin");
-  const p = Student.safeParse(Object.fromEntries(form));
-  if (!p.success) return { ok: false, message: p.error.issues[0]?.message };
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("add_student_to_batch", {
-    p_batch: p.data.batch, p_email: p.data.email, p_name: p.data.name, p_background: background(p.data),
-  });
-  const r = say(error, "The student couldn't be added.");
-  if (!r.ok) return r;
-  revalidatePath(`/batch/${p.data.batch}/people`);
-  return { ok: true, message: data === "already" ? `${p.data.name} is already in this batch.` : `${p.data.name} added. They can sign in with ${p.data.email}.` };
-}
-
-const MAX_IMPORT = 200;
-
-/**
- * Paste rows of "name, email, degree, year, English level" (degree onwards optional),
- * e.g. copied from the attendance sheet. A header row is skipped.
- */
-export async function importStudents(_: Result | null, form: FormData): Promise<Result> {
-  await requireRole("teacher", "ops", "super_admin");
-  const batch = z.uuid().safeParse(form.get("batch"));
-  if (!batch.success) return { ok: false, message: "Unknown batch." };
-  const lines = String(form.get("rows") ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
-    .filter((l, i) => !(i === 0 && /email/i.test(l)));
-  if (!lines.length) return { ok: false, message: "Paste at least one row." };
-  if (lines.length > MAX_IMPORT) return { ok: false, message: `Paste at most ${MAX_IMPORT} rows at a time.` };
-
-  const supabase = await createClient();
-  const added: string[] = [], already: string[] = [], problems: string[] = [];
-  for (const [i, line] of lines.entries()) {
-    const cells = line.split(/\t|,/).map((c) => c.trim());
-    const row = Student.safeParse({ batch: batch.data, name: cells[0], email: cells[1], degree: cells[2], year: cells[3], english_level: (cells[4] ?? "").toUpperCase() });
-    if (!row.success) { problems.push(`Row ${i + 1}: ${row.error.issues[0]?.message}`); continue; }
-    const { data, error } = await supabase.rpc("add_student_to_batch", {
-      p_batch: batch.data, p_email: row.data.email, p_name: row.data.name, p_background: background(row.data),
-    });
-    if (error) problems.push(`Row ${i + 1} (${row.data.email}): ${say(error, "couldn't be added").message}`);
-    else if (data === "already") already.push(row.data.email);
-    else added.push(row.data.email);
-  }
-  revalidatePath(`/batch/${batch.data}/people`);
-  const summary = [`${added.length} added`, already.length ? `${already.length} already in the batch` : "", problems.length ? `${problems.length} not added` : ""].filter(Boolean).join(", ");
-  return { ok: problems.length === 0, message: `${summary}.${problems.length ? " " + problems.slice(0, 10).join(" · ") : ""}` };
-}
-
-export async function endEnrolment(_: Result | null, form: FormData): Promise<Result> {
-  await requireRole("teacher", "ops", "super_admin");
-  const p = z.object({ enrolment: z.uuid(), batch: z.uuid(), status: z.enum(["completed", "dropped"]) }).safeParse(Object.fromEntries(form));
-  if (!p.success) return { ok: false, message: "Unknown enrolment." };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("end_enrolment", { p_enrolment: p.data.enrolment, p_status: p.data.status });
-  const r = say(error, "That couldn't be saved.");
-  if (r.ok) revalidatePath(`/batch/${p.data.batch}/people`);
-  return r.ok ? { ok: true, message: p.data.status === "completed" ? "Marked as completed." : "Removed from the batch." } : r;
-}
-
-export async function setTeacher(_: Result | null, form: FormData): Promise<Result> {
-  await requireRole("ops", "super_admin");
-  const p = z.object({ batch: z.uuid(), teacher: z.uuid("Choose a teacher."), on: z.enum(["1", "0"]) }).safeParse(Object.fromEntries(form));
-  if (!p.success) return { ok: false, message: p.error.issues[0]?.message };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("set_batch_teacher", { p_batch: p.data.batch, p_teacher: p.data.teacher, p_on: p.data.on === "1" });
-  const r = say(error, "That couldn't be saved.");
-  if (r.ok) revalidatePath(`/batch/${p.data.batch}/people`);
-  return r.ok ? { ok: true, message: p.data.on === "1" ? "Teacher assigned." : "Teacher removed from this batch." } : r;
 }
 
 const Setting = z.object({

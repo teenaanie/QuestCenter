@@ -2,52 +2,61 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireRole, type Role } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { NavLinks } from "./nav-links";
+import { SideNav } from "./nav-links";
 
+const TQC_STAFF = [
+  { href: "/ops", label: "Dashboard" },
+  { href: "/admin/partners", label: "Partners" },
+  { href: "/teachers", label: "Teachers" },
+  { href: "/students", label: "Students" },
+  { href: "/admin/batches", label: "Batches" },
+  { href: "/programmes", label: "Programmes" },
+  { href: "/placement", label: "Placement" },
+  { href: "/talk", label: "Talk to Us" },
+  { href: "/report", label: "Reports" },
+  { href: "/admin/staff", label: "TQC staff" },
+  { href: "/admin/settings", label: "Settings" },
+  { href: "/ops/tutor", label: "Try the tutor" },
+];
+
+// The menu follows each person's journey through Mera Safar.
 const NAV: Record<Role, { href: string; label: string }[]> = {
   student: [
     { href: "/student", label: "My journey" },
+    { href: "/student/batch", label: "My batch" },
     { href: "/student/plan", label: "My plan" },
+    { href: "/student/attendance", label: "Attendance" },
     { href: "/student/tutor", label: "Tutor" },
     { href: "/student/interview", label: "Interviews" },
     { href: "/student/talk", label: "Talk to Us" },
-    { href: "/report", label: "Weekly report" },
+    { href: "/report", label: "Reports" },
   ],
   teacher: [
     { href: "/teacher", label: "My batches" },
-    { href: "/report", label: "Weekly report" },
-    { href: "/talk", label: "Talk to Us" },
-    { href: "/ops/tutor", label: "Try the tutor" },
-  ],
-  ops: [
-    { href: "/ops", label: "Overview" },
     { href: "/report", label: "Reports" },
-    { href: "/admin", label: "Admin" },
-    { href: "/placement", label: "Placement" },
     { href: "/talk", label: "Talk to Us" },
     { href: "/ops/tutor", label: "Try the tutor" },
   ],
-  super_admin: [
-    { href: "/ops", label: "Overview" },
-    { href: "/report", label: "Reports" },
-    { href: "/admin", label: "Admin" },
-    { href: "/placement", label: "Placement" },
-    { href: "/talk", label: "Talk to Us" },
-    { href: "/ops/tutor", label: "Try the tutor" },
-  ],
+  ops: TQC_STAFF,
+  super_admin: TQC_STAFF,
   placement: [
     { href: "/placement", label: "Students" },
-    { href: "/report", label: "Weekly report" },
+    { href: "/report", label: "Reports" },
     { href: "/talk", label: "Talk to Us" },
   ],
-  partner: [{ href: "/partner", label: "Our students" }, { href: "/report", label: "Weekly report" }],
+  partner: [
+    { href: "/partner/organisation", label: "Our organisation" },
+    { href: "/teachers", label: "Our teachers" },
+    { href: "/partner", label: "Our students" },
+    { href: "/report", label: "Reports" },
+  ],
 };
 
 const ROLE_LABEL: Record<Role, string> = {
   student: "Student",
   teacher: "Teacher",
   ops: "Operations",
-  super_admin: "Super admin",
+  super_admin: "Founder",
   placement: "Placement",
   partner: "Partner",
 };
@@ -56,7 +65,7 @@ const ROLE_LABEL: Record<Role, string> = {
 // signed in stream in. Every page also checks the role itself.
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
+    <div className="app-frame">
       <header className="topbar">
         <div className="inner">
           <Link href="/" prefetch={false} className="brand" aria-label="Mera Safar home">
@@ -69,12 +78,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </Suspense>
         </div>
       </header>
-      {/* loading.tsx shows while each page's data streams in. */}
-      <main className="shell stack">{children}</main>
-      <Suspense fallback={null}>
-        <SignedInFooter />
-      </Suspense>
-    </>
+      <div className="app-body">
+        {/* loading.tsx shows while each page's data streams in. */}
+        <main className="shell stack">{children}</main>
+        <Suspense fallback={null}>
+          <SignedInFooter />
+        </Suspense>
+      </div>
+    </div>
   );
 }
 
@@ -84,7 +95,7 @@ async function RoleNav() {
   const { count } = await supabase.from("notification").select("id", { count: "exact", head: true })
     .eq("profile_id", me.profileId).is("read_at", null);
   const alerts = { href: "/notifications", label: count ? `Alerts (${count})` : "Alerts" };
-  return <NavLinks items={[...NAV[me.role], alerts]} />;
+  return <SideNav items={[...NAV[me.role], alerts]} />;
 }
 
 async function SignedInFooter() {

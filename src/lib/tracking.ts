@@ -64,20 +64,26 @@ export const STAGES = {
   interviewed: "Interviewed",
   next_round: "Next round",
   offer: "Offer",
-  joined: "Joined",
+  placed: "Placed (joined)",
+  declined: "Offer declined",
   not_selected: "Not selected",
+  offer_withdrawn: "Offer withdrawn",
+  left_job: "Left the job",
 } as const;
+/** Stages that carry salary and joining details. */
+export const OFFER_STAGES = new Set(["offer", "placed", "declined", "offer_withdrawn", "left_job"]);
 export type Stage = keyof typeof STAGES;
 
 export type PlacementInterview = {
   id: string; studentId: string; studentName: string; company: string; roleTitle: string | null;
   heldOn: string; stage: Stage; notes: string | null;
+  salary: number | null; joiningOn: string | null; confirmed: boolean;
 };
 
 export async function placementInterviews(opts: { studentId?: string } = {}): Promise<PlacementInterview[]> {
   const supabase = await createClient();
   let q = supabase.from("placement_interview")
-    .select("id, student_id, company, role_title, held_on, stage, notes, student:student_id(full_name)")
+    .select("id, student_id, company, role_title, held_on, stage, notes, monthly_salary_inr, joining_on, confirmed_at, student:student_id(full_name)")
     .order("held_on", { ascending: false }).limit(300);
   if (opts.studentId) q = q.eq("student_id", opts.studentId);
   const { data, error } = await q;
@@ -85,6 +91,7 @@ export async function placementInterviews(opts: { studentId?: string } = {}): Pr
   return (data ?? []).map((r) => {
     const s = (Array.isArray(r.student) ? r.student[0] : r.student) as { full_name: string } | null;
     return { id: r.id, studentId: r.student_id, studentName: s?.full_name ?? "", company: r.company, roleTitle: r.role_title,
-      heldOn: r.held_on, stage: r.stage as Stage, notes: r.notes };
+      heldOn: r.held_on, stage: (r.stage === "joined" ? "placed" : r.stage) as Stage, notes: r.notes,
+      salary: r.monthly_salary_inr, joiningOn: r.joining_on, confirmed: r.confirmed_at != null };
   });
 }

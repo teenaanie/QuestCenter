@@ -8,6 +8,7 @@ export const TOPIC: Record<string, string> = {
   placement: "Placement and jobs",
   other: "Something else about the course",
   concern: "A concern or complaint",
+  teacher_feedback: "Feedback about a teacher or class",
 };
 export const STATUS: Record<string, { label: string; chip: string }> = {
   sent: { label: "Waiting for TQC", chip: "warn" },
@@ -17,7 +18,7 @@ export const STATUS: Record<string, { label: string; chip: string }> = {
 };
 
 export type RequestRow = {
-  id: string; topic: string; mode: string; subject: string; status: string; flagged: boolean;
+  id: string; topic: string; mode: string; subject: string; status: string; flagged: boolean; founder_only?: boolean;
   created_at: string; updated_at: string; first_response_at: string | null;
   student_id: string; assigned_to: string | null; about_teacher_id: string | null;
 };

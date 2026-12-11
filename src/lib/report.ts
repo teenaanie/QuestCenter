@@ -21,8 +21,17 @@ export type StudentLine = {
   avgScorePct: number | null;
   pace: Pace | null;
   bestEnglish: number | null;
+  /** CEFR level of the best English interview, e.g. "B1". */
+  bestLevel: string | null;
+  latestTechnical: number | null;
+  /** Meets the placement-ready thresholds in Settings (a hint; a person decides). */
+  suggested: boolean;
   risks: string[];
 };
+
+export const LEVELS = ["A2", "B1", "B2", "C1"] as const;
+export const cefr = (band: string | null | undefined) => band?.match(/\b(A1|A2|B1|B2|C1|C2)\b/)?.[1] ?? null;
+const levelRank = (l: string | null) => (l ? ["A1", "A2", "B1", "B2", "C1", "C2"].indexOf(l) : -1);
 
 export type BatchReport = {
   batchId: string;
@@ -44,13 +53,16 @@ export async function batchReport(row: { id: string; partnerName: string }, nowM
   const batch = await getBatch(batchId);
   if (!batch) return null;
   const supabase = await createClient();
-  const [students, attendance, threshold, { items, subs }, plan, behindWeeks] = await Promise.all([
+  const [students, attendance, threshold, { items, subs }, plan, behindWeeks, sAtt, sHanded, sEnglish] = await Promise.all([
     visibleStudents({ batchId }),
     attendanceByStudent(batchId),
     attendanceThreshold(),
     courseworkForBatch(batchId),
     loadPlan(batch, { which: "approved" }),
     getSetting<number>("plan.behind_threshold_weeks", 2),
+    getSetting<number>("placement.suggest_attendance", 75),
+    getSetting<number>("placement.suggest_handed_in", 80),
+    getSetting<string>("placement.suggest_english", "B1"),
   ]);
   const ids = students.map((s) => s.studentId);
 
@@ -65,10 +77,18 @@ export async function batchReport(row: { id: string; partnerName: string }, nowM
   const today = todayIST();
 
   const english = new Map<string, number>();
+  const level = new Map<string, string>();
+  const technical = new Map<string, number>();
   if (ids.length) {
-    const { data } = await supabase.from("interview_session").select("student_id, percent")
-      .eq("kind", "english").eq("state", "scored").in("student_id", ids).limit(2000);
-    for (const r of data ?? []) if (r.percent != null) english.set(r.student_id, Math.max(english.get(r.student_id) ?? 0, r.percent));
+    const { data } = await supabase.from("interview_session").select("student_id, kind, percent, band, created_at")
+      .eq("state", "scored").in("student_id", ids).order("created_at", { ascending: true }).limit(4000);
+    for (const r of data ?? []) {
+      if (r.percent == null) continue;
+      if (r.kind === "technical") { technical.set(r.student_id, r.percent); continue; }
+      english.set(r.student_id, Math.max(english.get(r.student_id) ?? 0, r.percent));
+      const l = cefr(r.band);
+      if (l && levelRank(l) > levelRank(level.get(r.student_id) ?? null)) level.set(r.student_id, l);
+    }
   }
 
   const lines: StudentLine[] = students.map((s) => {
@@ -89,8 +109,14 @@ export async function batchReport(row: { id: string; partnerName: string }, nowM
     if (att?.percent != null && att.percent < threshold) risks.push(`attendance ${att.percent}%`);
     if (missing > 0) risks.push(`${missing} missing`);
     if (p?.atRisk) risks.push(`${p.unitsBehind} behind plan`);
+    const bestLevel = level.get(s.studentId) ?? null;
+    const handedPct = due ? (100 * Math.min(handedIn, due)) / due : null;
+    const suggested = att?.percent != null && att.percent >= sAtt
+      && (handedPct == null || handedPct >= sHanded)
+      && levelRank(bestLevel) >= levelRank(sEnglish);
     return { student: s, attendance: att, missing, handedIn, due, avgScorePct: avg(scores), pace: p,
-      bestEnglish: english.get(s.studentId) ?? null, risks };
+      bestEnglish: english.get(s.studentId) ?? null, bestLevel, latestTechnical: technical.get(s.studentId) ?? null,
+      suggested, risks };
   });
 
   const dueTotal = lines.reduce((a, l) => a + l.due, 0);

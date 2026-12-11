@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 
 type Result = { ok: boolean; message?: string };
 
@@ -17,6 +17,7 @@ export function ActionForm<R extends Result>({
   confirm,
   children,
   note,
+  resetOnSuccess = true,
 }: {
   action: (prev: R | null, form: FormData) => Promise<R>;
   hidden?: Record<string, string>;
@@ -26,15 +27,26 @@ export function ActionForm<R extends Result>({
   confirm?: string;
   children?: React.ReactNode;
   note?: string;
+  /** Clear the fields after a successful save (default). Turn off for edit forms. */
+  resetOnSuccess?: boolean;
 }) {
   const [state, run, pending] = useActionState<R | null, FormData>(action, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Keep what was typed when something goes wrong; clear the form only after a
+  // success, so a mistake never costs the person their typing.
+  useEffect(() => {
+    if (state?.ok && resetOnSuccess) formRef.current?.reset();
+  }, [state, resetOnSuccess]);
   return (
     <form
-      action={run}
+      ref={formRef}
       className="stack"
       style={{ gap: 8 }}
       onSubmit={(e) => {
-        if (confirm && !window.confirm(confirm)) e.preventDefault();
+        e.preventDefault();
+        if (confirm && !window.confirm(confirm)) return;
+        const data = new FormData(e.currentTarget);
+        startTransition(() => run(data));
       }}
     >
       {Object.entries(hidden).map(([k, v]) => (

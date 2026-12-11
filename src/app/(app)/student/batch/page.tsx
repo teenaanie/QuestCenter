@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import { requireRole } from "@/lib/session";
+import { visibleBatches, todayIST } from "@/lib/data";
+import { batchDetail } from "@/lib/batch";
+import { nextClassDates } from "@/lib/schedule";
+import { Announcements, ClassroomButton, ContentList, ScheduleFacts } from "../../batch/[id]/batch-parts";
+import { NoBatch } from "../no-batch";
+
+export const metadata: Metadata = { title: "My batch" };
+export const instant = false;
+
+export default async function MyBatch() {
+  const me = await requireRole("student");
+  const [batches, today] = await Promise.all([visibleBatches(), todayIST()]);
+  const b = batches[0] ? await batchDetail(batches[0].id) : null;
+  if (!b) return <NoBatch firstName={me.name.split(" ")[0]} />;
+  const nextDates = nextClassDates(b.slots, b.breaks, today, 3, b.endsOn);
+
+  return (
+    <>
+      <div className="stack" style={{ gap: 8 }}>
+        <h1 style={{ margin: 0 }}>My batch</h1>
+        <p className="muted" style={{ margin: 0 }}>{b.name} · {b.programme.title}</p>
+      </div>
+      <section className="card stack">
+        <ClassroomButton url={b.classroomUrl} />
+        <ScheduleFacts b={b} nextDates={nextDates} />
+      </section>
+      <ContentList b={b} editable={false} />
+      <Announcements b={b} canPost={false} />
+    </>
+  );
+}

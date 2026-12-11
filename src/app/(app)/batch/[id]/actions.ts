@@ -1,0 +1,85 @@
+"use server";
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { say, first, type Result } from "@/lib/forms";
+
+const httpsUrl = z.string().trim().max(500, "Keep the link under 500 characters.")
+  .refine((v) => /^https:\/\/\S{4,}$/.test(v), "Links must start with https://");
+
+const Resource = z.object({
+  batch: z.uuid(),
+  resource: z.uuid().optional().or(z.literal("").transform(() => undefined)),
+  kind: z.enum(["drive", "video", "other"]),
+  title: z.string().trim().min(1, "Give the link a title.").max(120),
+  url: httpsUrl,
+});
+
+function done(batch: string) {
+  revalidatePath(`/batch/${batch}`);
+  revalidatePath("/student/batch");
+  revalidatePath("/student");
+}
+
+export async function saveResource(_: Result | null, form: FormData): Promise<Result> {
+  await requireRole("teacher", "ops", "super_admin", "partner");
+  const p = Resource.safeParse(Object.fromEntries(form));
+  if (!p.success) return first(p.error);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_batch_resource", {
+    p_resource: p.data.resource ?? null, p_batch: p.data.batch, p_kind: p.data.kind, p_title: p.data.title, p_url: p.data.url,
+  } as never);
+  const r = say(error, "The link couldn't be saved.");
+  if (!r.ok) return r;
+  done(p.data.batch);
+  return { ok: true, message: p.data.resource ? "Link updated." : "Link added." };
+}
+
+export async function removeResource(_: Result | null, form: FormData): Promise<Result> {
+  await requireRole("teacher", "ops", "super_admin", "partner");
+  const p = z.object({ batch: z.uuid(), resource: z.uuid() }).safeParse(Object.fromEntries(form));
+  if (!p.success) return { ok: false, message: "Unknown link." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_batch_resource", { p_resource: p.data.resource });
+  const r = say(error, "The link couldn't be removed.");
+  if (!r.ok) return r;
+  done(p.data.batch);
+  return { ok: true, message: "Link removed." };
+}
+
+const Announcement = z.object({
+  batch: z.uuid(),
+  title: z.string().trim().min(3, "Give the announcement a title of at least 3 characters.").max(120),
+  body: z.string().trim().max(600, "Keep the message under 600 characters.").optional(),
+});
+
+export async function postAnnouncement(_: Result | null, form: FormData): Promise<Result> {
+  await requireRole("teacher", "ops", "super_admin", "partner");
+  const p = Announcement.safeParse(Object.fromEntries(form));
+  if (!p.success) return first(p.error);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("post_announcement", { p_batch: p.data.batch, p_title: p.data.title, p_body: p.data.body ?? "" });
+  const r = say(error, "The announcement couldn't be posted.");
+  if (!r.ok) return r;
+  done(p.data.batch);
+  return { ok: true, message: "Posted. Every student in the batch gets an alert." };
+}
+
+/** Assign, remove or make lead. Founders, ops and the partner's admins. */
+export async function setBatchTeacher(_: Result | null, form: FormData): Promise<Result> {
+  await requireRole("ops", "super_admin", "partner");
+  const p = z.object({
+    batch: z.uuid(), teacher: z.uuid("Choose a teacher."), on: z.enum(["1", "0"]), lead: z.enum(["1", "0"]).optional(),
+  }).safeParse(Object.fromEntries(form));
+  if (!p.success) return first(p.error);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_batch_teacher", {
+    p_batch: p.data.batch, p_teacher: p.data.teacher, p_on: p.data.on === "1", p_lead: p.data.lead === "1",
+  } as never);
+  const r = say(error, "That couldn't be saved.");
+  if (!r.ok) return r;
+  revalidatePath(`/batch/${p.data.batch}/people`);
+  done(p.data.batch);
+  return { ok: true, message: p.data.on === "0" ? "Teacher removed from this batch." : p.data.lead === "1" ? "Lead teacher set." : "Teacher assigned." };
+}

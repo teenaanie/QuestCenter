@@ -186,7 +186,7 @@ async function PlacementReport({ reports, from, to }: { reports: BatchReport[]; 
       <section className="grid cols-3">
         <Stat value={String(ready.length)} label="ready for placement" />
         <Stat value={String(newJobs.length)} label="job interviews in these dates" />
-        <Stat value={String(jobs.filter((j) => j.stage === "offer" || j.stage === "joined").length)} label="offers so far" />
+        <Stat value={String(jobs.filter((j) => j.stage === "offer" || j.stage === "placed").length)} label="offers so far" />
       </section>
       <section className="grid cols-2">
         <div className="card stack">
@@ -230,7 +230,7 @@ async function PartnerReport({ reports }: { reports: BatchReport[] }) {
       <section className="grid cols-3">
         <Stat value={String(lines.length)} label="students in TQC programmes" />
         <Stat value={String(lines.filter((l) => l.student.placementReady).length)} label="ready for placement" />
-        <Stat value={String(jobs.filter((j) => j.stage === "offer" || j.stage === "joined").length)} label="job offers" />
+        <Stat value={String(jobs.filter((j) => j.stage === "offer" || j.stage === "placed").length)} label="job offers" />
       </section>
       {reports.map((r) => (
         <section key={r.batchId} className="card stack">

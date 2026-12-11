@@ -43,3 +43,11 @@ next-env.d.ts
 
 # local Claude app settings (machine-specific paths)
 /.claude/
+
+# Demo-account passwords (never commit)
+/demo-logins.local.md
+/demo-logins.local.json
+# Playwright output
+/test-results/
+/playwright-report/
+/e2e/.auth/

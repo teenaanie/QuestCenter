@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { showPhone } from "@/lib/phone";
+import { ActionForm } from "../../action-form";
+import { savePartner } from "./actions";
+
+export const metadata: Metadata = { title: "Partners" };
+export const instant = false;
+
+const KIND: Record<string, string> = { tqc: "TQC", nonprofit: "Non-profit", college: "College" };
+
+export default async function PartnersPage({ searchParams }: PageProps<"/admin/partners">) {
+  await requireRole("ops", "super_admin");
+  const sp = await searchParams;
+  const showArchived = sp.archived === "1";
+  const supabase = await createClient();
+  let q = supabase.from("partner_org")
+    .select("id, name, kind, city, active, batch(count), partner_contact(name, phone, email, is_primary, active)")
+    .eq("batch.archived", false).order("kind").order("name");
+  if (!showArchived) q = q.eq("active", true);
+  const { data: partners } = await q;
+
+  return (
+    <>
+      <div>
+        <h1>Partners</h1>
+        <p className="muted">Open a partner to manage its contacts, teachers, people who sign in, and batches.</p>
+      </div>
+
+      <section className="card stack">
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <h2 style={{ margin: 0 }}>{showArchived ? "All partners" : "Active partners"}</h2>
+          <Link className="small" href={showArchived ? "/admin/partners" : "/admin/partners?archived=1"}>
+            {showArchived ? "Hide archived" : "Show archived"}
+          </Link>
+        </div>
+        {(partners ?? []).length ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Partner</th><th>Type</th><th>City</th><th>Primary contact</th><th>Batches</th></tr></thead>
+              <tbody>
+                {(partners ?? []).map((p) => {
+                  const c = ((p.partner_contact ?? []) as { name: string; phone: string | null; email: string | null; is_primary: boolean; active: boolean }[])
+                    .find((x) => x.is_primary && x.active);
+                  return (
+                    <tr key={p.id}>
+                      <td><Link href={`/admin/partners/${p.id}`}>{p.name}</Link> {!p.active && <span className="chip risk">archived</span>}</td>
+                      <td>{KIND[p.kind]}</td>
+                      <td className="small">{p.city ?? ""}</td>
+                      <td className="small">
+                        {c ? <>
+                          {c.name}
+                          {c.phone && <div><a href={`tel:${c.phone}`}>{showPhone(c.phone)}</a></div>}
+                          {c.email && <div><a href={`mailto:${c.email}`}>{c.email}</a></div>}
+                        </> : <span className="chip warn">no contact</span>}
+                      </td>
+                      <td>{(p.batch as { count: number }[] | null)?.[0]?.count ?? 0}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="notice info" style={{ margin: 0 }}>No partners yet. Add the first one below.</p>}
+      </section>
+
+      <section className="card stack">
+        <h2>Add a partner</h2>
+        <div style={{ maxWidth: 520 }}>
+          <ActionForm action={savePartner} label="Add partner" variant="primary">
+            <label>Name <input name="name" required minLength={2} maxLength={120} /></label>
+            <label>Type <select name="kind" defaultValue="nonprofit">
+              <option value="nonprofit">Non-profit</option>
+              <option value="college">College</option>
+            </select></label>
+            <label className="small">City (optional) <input name="city" maxLength={80} /></label>
+            <fieldset className="stack" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
+              <legend className="small muted">First contact (optional; you can add more on the partner&apos;s page)</legend>
+              <label className="small">Name <input name="contact_name" maxLength={120} /></label>
+              <label className="small">Mobile <input name="contact_phone" type="tel" inputMode="tel" placeholder="98765 43210" /></label>
+              <label className="small">Email <input name="contact_email" type="email" maxLength={254} /></label>
+            </fieldset>
+          </ActionForm>
+        </div>
+      </section>
+    </>
+  );
+}

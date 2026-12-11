@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireRole, HOME } from "@/lib/session";
+import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { visibleStudents, formatDate, todayIST } from "@/lib/data";
-import { getBatch } from "@/lib/plans";
+import { getBatch, breaksFor } from "@/lib/plans";
+import { latestClassDate, describeSlots, type ClassSlot } from "@/lib/schedule";
 import { attendanceByStudent, attendanceThreshold } from "@/lib/tracking";
 import { Register } from "./register";
 
@@ -12,15 +13,23 @@ export const metadata: Metadata = { title: "Attendance" };
 export const instant = false;
 
 export default async function AttendancePage({ params, searchParams }: PageProps<"/batch/[id]/attendance">) {
-  const me = await requireRole("teacher", "ops", "super_admin");
+  await requireRole("teacher", "ops", "super_admin", "partner");
   const { id } = await params;
   const sp = await searchParams;
   const batch = await getBatch(id);
   if (!batch) notFound();
 
   const today = await todayIST();
-  const date = typeof sp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date <= today ? sp.date : today;
   const supabase = await createClient();
+  const [slotRows, breaks] = await Promise.all([
+    supabase.from("batch_class_slot").select("weekday, start_time, end_time").eq("batch_id", batch.id),
+    breaksFor(batch),
+  ]);
+  const slots = (slotRows.data ?? []) as ClassSlot[];
+  // With no date chosen: today if it is a class day, else the most recent class day.
+  const date = typeof sp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date <= today
+    ? sp.date : latestClassDate(slots, breaks, today, batch.startsOn);
+  const inBreak = breaks.find((b) => !b.student_id && date >= b.starts_on && date <= b.ends_on);
   const [students, stats, threshold, sessions] = await Promise.all([
     visibleStudents({ batchId: batch.id }),
     attendanceByStudent(batch.id),
@@ -36,7 +45,7 @@ export default async function AttendancePage({ params, searchParams }: PageProps
   return (
     <>
       <div>
-        <p className="small muted"><Link href={HOME[me.role]}>← Back</Link></p>
+        <p className="small muted"><Link href={`/batch/${batch.id}`}>← Back to the batch</Link></p>
         <h1>Attendance</h1>
         <p className="muted">{batch.name}. Attendance is counted over the last 4 weeks; late counts as attended and excused classes are left out.</p>
       </div>
@@ -48,6 +57,15 @@ export default async function AttendancePage({ params, searchParams }: PageProps
           <button className="btn secondary" type="submit">Open</button>
           {thisDay && <span className="chip ok">Already taken. Saving again updates it.</span>}
         </form>
+        {slots.length > 0 && <p className="small muted" style={{ margin: 0 }}>Class days: {describeSlots(slots)}</p>}
+        {inBreak && (
+          <p className="notice error small" role="alert" style={{ margin: 0 }}>
+            {formatDate(date)} is inside the break &ldquo;{inBreak.label}&rdquo; ({formatDate(inBreak.starts_on)} to {formatDate(inBreak.ends_on)}). Check the date before saving.
+          </p>
+        )}
+        {date < batch.startsOn && (
+          <p className="notice error small" role="alert" style={{ margin: 0 }}>This date is before the batch starts ({formatDate(batch.startsOn)}).</p>
+        )}
         <Register key={date} batchId={batch.id} date={date} topic={thisDay?.topic ?? ""}
           students={students.map((s) => ({ id: s.studentId, name: s.name }))} initial={initial} />
       </section>

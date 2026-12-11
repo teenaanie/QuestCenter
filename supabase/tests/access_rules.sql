@@ -67,8 +67,8 @@ select pg_temp.expect('teacher direct enrolment update',
   pg_temp.rows_changed('update public.enrolment set placement_ready = true'), 0);
 select pg_temp.expect('teacher self-promotion',
   pg_temp.rows_changed($q$update public.profile set role = 'ops'$q$), 0);
-select pg_temp.expect_refused('teacher marks placement ready',
-  'select public.set_placement_ready((select id from public.enrolment limit 1), true)');
+select pg_temp.expect_refused('teacher marks placement ready outside their batches',
+  'select public.set_placement_ready((select id from public.enrolment e where not app.teaches(e.batch_id) limit 1), true)');
 select pg_temp.expect_refused('teacher changes a setting',
   $q$select public.update_setting('interview.max_attempts', '5')$q$);
 reset role;
@@ -83,9 +83,13 @@ insert into public.ai_usage(profile_id, job, provider, model, prompt_version)
 select pg_temp.expect('student reads usage', (select count(*) from public.ai_usage), 0);
 reset role;
 
--- Placement may mark a student ready, and it is audited.
+-- Placement only reads readiness; the student's teacher marks it, and it is audited.
 select pg_temp.login('placement.demo@example.org');
-select public.set_placement_ready((select id from public.enrolment order by created_at limit 1), true);
+select pg_temp.expect_refused('placement cannot mark ready',
+  'select public.set_placement_ready((select id from public.enrolment order by created_at limit 1), true)');
+reset role;
+select pg_temp.login('teacher.one@example.org');
+select public.set_placement_ready((select e.id from public.enrolment e where app.teaches(e.batch_id) and not e.placement_ready order by e.created_at limit 1), true);
 reset role;
 select pg_temp.expect('placement change audited', (select count(*) from public.audit_event where action = 'set_placement_ready'), 1);
 
@@ -171,8 +175,11 @@ select pg_temp.expect_refused('student cannot open a request already assigned',
   $q$insert into public.support_request (student_id, topic, subject, assigned_to) values (app.me(), 'other', 'xyz', current_setting('t.t2')::uuid)$q$);
 select pg_temp.expect_refused('student cannot change status', $q$select public.support_update((select id from public.support_request limit 1), 'closed')$q$);
 reset role;
-select pg_temp.expect('ops notified of new requests',
-  (select count(*) from public.notification n join public.profile p on p.id = n.profile_id where p.email = 'ops.demo@example.org' and n.kind = 'support_new'), 2);
+-- A concern goes to founders only (0011); a course question to ops and founders.
+select pg_temp.expect('ops notified of the course request only',
+  (select count(*) from public.notification n join public.profile p on p.id = n.profile_id where p.email = 'ops.demo@example.org' and n.kind = 'support_new'), 1);
+insert into public.profile (email, full_name, role) values ('founder@example.org', 'Founder Demo', 'super_admin');
+insert into auth.users(email) values ('founder@example.org');
 
 select pg_temp.login('student02@example.org');
 select pg_temp.expect('other student sees no requests', (select count(*) from public.support_request), 0);
@@ -183,10 +190,13 @@ select pg_temp.expect('partner sees no requests', (select count(*) from public.s
 reset role;
 
 select pg_temp.login('ops.demo@example.org');
-select pg_temp.expect('ops sees both requests', (select count(*) from public.support_request), 2);
-select pg_temp.expect_refused('ops cannot assign a concern to the teacher it is about',
-  $q$select public.support_update((select id from public.support_request where topic = 'concern'), null, current_setting('t.t1')::uuid)$q$);
+select pg_temp.expect('ops sees only the course request', (select count(*) from public.support_request), 1);
 select public.support_update((select id from public.support_request where topic = 'course'), 'seen', current_setting('t.t1')::uuid);
+reset role;
+select pg_temp.login('founder@example.org');
+select pg_temp.expect('founder sees both requests', (select count(*) from public.support_request), 2);
+select pg_temp.expect_refused('founder cannot assign a concern to the teacher it is about',
+  $q$select public.support_update((select id from public.support_request where topic = 'concern'), null, current_setting('t.t1')::uuid)$q$);
 select public.support_update((select id from public.support_request where topic = 'concern'), 'seen', current_setting('t.t2')::uuid);
 reset role;
 
@@ -268,6 +278,16 @@ insert into public.interview_turn (session_id, seq, speaker, text, elapsed_ms) v
 select public.begin_interview_scoring(current_setting('t.s2')::uuid);
 select pg_temp.expect_refused('third attempt refused', $q$select public.start_interview('CV_JOB', 'Job', 'Hi?', 'interest')$q$);
 reset role;
+-- A dropped interview under 3 minutes gives the attempt back (0011).
+update public.interview_session set state = 'abandoned', started_at = now() - interval '2 minutes', ended_at = now()
+ where id = current_setting('t.s2')::uuid;
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('short drop not counted', (select used from public.interview_allowance(app.me(), 'english')), 1);
+reset role;
+update public.interview_session set started_at = now() - interval '10 minutes' where id = current_setting('t.s2')::uuid;
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('longer drop counted', (select used from public.interview_allowance(app.me(), 'english')), 2);
+reset role;
 
 select pg_temp.login('student01@example.org');
 select pg_temp.expect('student reads own transcript', (select count(*) from public.interview_turn), 4);
@@ -345,13 +365,20 @@ select pg_temp.expect('admin actions audited',
   (select count(*) from public.audit_event where action in ('invite_person','update_person','set_batch_teacher','add_student_to_batch')), 4);
 
 -- ---------------------------------------------------------------- 0007 tracking
-select pg_temp.login('teacher.two@example.org');
+-- Older registers: ops (teachers may only change the last 7 days, 0011).
+select pg_temp.login('ops.demo@example.org');
 select public.save_attendance(b.id, current_date - (7 * k), 'Week ' || k,
   (select jsonb_agg(jsonb_build_object('student', e.student_id,
      'status', case when p.email = 'student01@example.org' and k > 0 then 'absent' else 'present' end))
      from public.enrolment e join public.profile p on p.id = e.student_id where e.batch_id = b.id and e.status = 'active'))
   from (select e.batch_id as id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student01@example.org') b, generate_series(0, 4) k;
-select pg_temp.expect('teacher records five registers', (select count(*) from public.attendance_session), 5);
+reset role;
+select pg_temp.login('teacher.two@example.org');
+select pg_temp.expect('five registers recorded', (select count(*) from public.attendance_session), 5);
+select pg_temp.expect_refused('teacher cannot change a class 8 days ago',
+  $q$select public.save_attendance((select batch_id from public.attendance_session limit 1), current_date - 8, null, '[]')$q$);
+select pg_temp.expect_refused('no attendance for a future date',
+  $q$select public.save_attendance((select batch_id from public.attendance_session limit 1), current_date + 1, null, '[]')$q$);
 select pg_temp.expect('re-saving a day updates rather than duplicates',
   (public.save_attendance((select batch_id from public.attendance_session limit 1), current_date, 'Again', '[]'::jsonb) = 0)::int, 1);
 select pg_temp.expect('session count unchanged', (select count(*) from public.attendance_session), 5);
@@ -525,3 +552,88 @@ select pg_temp.expect('students alerted to the date change',
   ((select count(*) from public.notification n join public.profile p on p.id = n.profile_id where p.email = 'np.student@example.org' and n.kind = 'batch_dates') >= 1)::int, 1);
 select pg_temp.expect('0010 changes audited',
   (select count(distinct action) from public.audit_event where action in ('save_partner','save_partner_contact','remove_partner_contact','save_staff','save_batch','set_batch_teacher','post_announcement')), 7);
+
+-- ---------------------------------------------------------------- 0011 students, placement, founders
+-- Life cycle: ending a place needs a reason; completing opens the exit form and allows a certificate.
+select pg_temp.login('teacher.two@example.org');
+select pg_temp.expect_refused('ending a place needs a reason',
+  $q$select public.end_enrolment((select e.id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student02@example.org'), 'completed', '')$q$);
+select public.end_enrolment((select e.id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student02@example.org'), 'completed', 'Finished all modules');
+select pg_temp.expect('exit feedback form created', (select count(*) from public.feedback_form where title = 'End of course feedback'), 1);
+insert into t_ids values ('cert', null);
+update t_ids set id = (select e.id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student02@example.org') where k = 'cert';
+select pg_temp.expect('certificate issued', (length(public.issue_certificate((select id from t_ids where k='cert'))) = 10)::int, 1);
+select pg_temp.expect_refused('no certificate before completion',
+  $q$select public.issue_certificate((select e.id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student03@example.org'))$q$);
+select pg_temp.expect_refused('teacher cannot transfer between partners', $q$select public.transfer_student((select id from public.enrolment where status = 'active' and app.teaches(batch_id) limit 1), (select id from public.batch where not app.teaches(id) limit 1), 'Moving city')$q$);
+select pg_temp.expect_refused('teacher cannot read founder impact numbers', $q$select 1/0 where public.impact_numbers() is null$q$);
+reset role;
+select set_config('t.code', (select code from public.certificate limit 1), false);
+set role anon;
+select pg_temp.expect('anyone can check a certificate',
+  (select count(*) from public.verify_certificate(current_setting('t.code'))), 1);
+select pg_temp.expect('a wrong code shows nothing', (select count(*) from public.verify_certificate('ZZZZZZZZZZ')), 0);
+reset role;
+insert into auth.users(email) values ('student02@example.org');
+select pg_temp.login('student02@example.org');
+select pg_temp.expect('alumni still see their batch', (select count(*) from public.batch), 1);
+select pg_temp.expect('alumni get the same certificate code back',
+  (public.issue_certificate((select id from t_ids where k='cert')) = (select code from public.certificate where revoked_at is null and enrolment_id = (select id from t_ids where k='cert')))::int, 1);
+reset role;
+
+-- Transfer by ops keeps one current place.
+select pg_temp.login('ops.demo@example.org');
+select public.transfer_student((select e.id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student03@example.org'),
+  (select id from t_ids where k='nb'), 'Moved to Pune');
+select pg_temp.expect('transfer leaves one current place',
+  (select count(*) from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student03@example.org' and e.status = 'active'), 1);
+select pg_temp.expect('impact numbers for staff', ((public.impact_numbers() ->> 'completed')::int >= 1)::int, 1);
+reset role;
+
+-- Join link: a new signed-in person asks, the partner admin approves.
+select pg_temp.login('np.admin@example.org');
+insert into t_ids values ('jc', null);
+select pg_temp.expect('join link made', (length(public.set_join_link((select id from t_ids where k='nb'), true)) = 8)::int, 1);
+reset role;
+select set_config('t.join', (select code from public.batch_join limit 1), false);
+insert into auth.users(email) values ('joiner@example.org');
+select pg_temp.login('joiner@example.org');
+select pg_temp.expect('joiner asks', (public.request_join(current_setting('t.join'), 'Joiner Kumar', '98765 11111', '{}') = 'requested')::int, 1);
+select pg_temp.expect('asking twice is harmless', (public.request_join(current_setting('t.join'), 'Joiner Kumar', null, '{}') = 'already_requested')::int, 1);
+select pg_temp.expect('pending student sees no batch', (select count(*) from public.batch), 0);
+reset role;
+select pg_temp.login('np.admin@example.org');
+select public.decide_join((select e.id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'joiner@example.org'), true);
+reset role;
+select pg_temp.login('joiner@example.org');
+select pg_temp.expect('approved student sees their batch', (select count(*) from public.batch), 1);
+reset role;
+select pg_temp.login('np.admin@example.org');
+select public.set_join_link((select id from t_ids where k='nb'), false);
+reset role;
+insert into auth.users(email) values ('late@example.org');
+select pg_temp.login('late@example.org');
+select pg_temp.expect_refused('a switched-off link refuses', $q$select public.request_join(current_setting('t.join'), 'Late', null, '{}')$q$);
+select pg_temp.expect('access request goes to ops', (public.request_access('Late Person', 'Wrong account') = 'asked')::int, 1);
+select pg_temp.expect('asked again the same day', (public.request_access('Late Person', null) = 'already_asked')::int, 1);
+reset role;
+
+-- Teacher feedback goes only to founders.
+select pg_temp.login('student01@example.org');
+insert into public.support_request (student_id, topic, subject, about_teacher_id)
+values (app.me(), 'teacher_feedback', 'About my teacher', (select id from public.profile where email = 'teacher.two@example.org'));
+reset role;
+select pg_temp.login('ops.demo@example.org');
+select pg_temp.expect('ops cannot see founder-only feedback', (select count(*) from public.support_request where topic = 'teacher_feedback'), 0);
+reset role;
+select pg_temp.login('teacher.two@example.org');
+select pg_temp.expect('the teacher named cannot see it', (select count(*) from public.support_request where topic = 'teacher_feedback'), 0);
+reset role;
+select pg_temp.expect('only founders were alerted',
+  (select count(*) from public.notification n join public.profile p on p.id = n.profile_id
+    where n.title = 'New feedback for founders' and p.role <> 'super_admin'), 0);
+
+-- Settings for the placement suggestion are checked.
+select pg_temp.login('ops.demo@example.org');
+select pg_temp.expect_refused('bad English level refused', $q$select public.update_setting('placement.suggest_english', '"Z9"')$q$);
+reset role;

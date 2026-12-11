@@ -3,6 +3,11 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getMe, HOME } from "@/lib/session";
 import { LoginForm } from "./login-form";
+import { safeNext } from "@/lib/next-path";
+import { DemoLogin } from "./demo-login";
+
+// Test accounts are on for the prototype; set NEXT_PUBLIC_DEMO_LOGIN=0 before real students join.
+const DEMO = process.env.NEXT_PUBLIC_DEMO_LOGIN !== "0";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -23,12 +28,13 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <p className="muted">Your journey with The Quest Center: your plan, your classes, your practice interviews, all in one place.</p>
         </div>
         <Suspense fallback={null}>
-          <AlreadySignedIn />
+          <AlreadySignedIn searchParams={searchParams} />
           <CallbackError searchParams={searchParams} />
         </Suspense>
         <div className="card stack">
           <LoginForm />
         </div>
+        {DEMO && <DemoLogin />}
         <p className="small muted">
           Mera Safar is open to students, teachers and partners invited by The Quest Center.
         </p>
@@ -37,8 +43,10 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   );
 }
 
-async function AlreadySignedIn(): Promise<null> {
+async function AlreadySignedIn({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }): Promise<null> {
+  const next = safeNext((await searchParams).next);
   const me = await getMe();
+  if (me && next) redirect(next);
   if (me === "uninvited") redirect("/not-invited");
   if (me) redirect(HOME[me.role]);
   return null;

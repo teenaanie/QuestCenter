@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { schedule, unitsThatFit, pace, previewShift, unitState } from "./schedule.ts";
+import { schedule, unitsThatFit, pace, previewShift, unitState, nextClassDates, latestClassDate, isoWeekday, describeSlots } from "./schedule.ts";
 
 test("weekly units with no breaks run back to back", () => {
   const s = schedule("2027-01-04", "weekly", 3, []);
@@ -58,4 +58,22 @@ test("unit state", () => {
 test("a huge break cannot hang the scheduler", () => {
   const s = schedule("2027-01-04", "weekly", 2, [{ starts_on: "2027-01-01", ends_on: "2099-01-01" }]);
   assert.equal(s.length, 2);
+});
+
+test("next class dates skip breaks and other weekdays", () => {
+  const slots = [{ weekday: 1, start_time: "10:00", end_time: "12:00" }, { weekday: 3, start_time: "10:00", end_time: "12:00" }];
+  // 2027-01-04 is a Monday.
+  assert.deepEqual(nextClassDates(slots, [], "2027-01-04", 3), ["2027-01-04", "2027-01-06", "2027-01-11"]);
+  assert.deepEqual(nextClassDates(slots, [{ starts_on: "2027-01-05", ends_on: "2027-01-10" }], "2027-01-04", 3), ["2027-01-04", "2027-01-11", "2027-01-13"]);
+  assert.deepEqual(nextClassDates([], [], "2027-01-04", 3), []);
+  assert.deepEqual(nextClassDates(slots, [], "2027-01-04", 5, "2027-01-06"), ["2027-01-04", "2027-01-06"]);
+});
+
+test("latest class date is today on a class day, else the last one", () => {
+  const slots = [{ weekday: 1, start_time: "10:00", end_time: "12:00" }];
+  assert.equal(latestClassDate(slots, [], "2027-01-04"), "2027-01-04");
+  assert.equal(latestClassDate(slots, [], "2027-01-07"), "2027-01-04");
+  assert.equal(latestClassDate([], [], "2027-01-07"), "2027-01-07");
+  assert.equal(isoWeekday("2027-01-10"), 7);
+  assert.equal(describeSlots([{ weekday: 3, start_time: "10:00:00", end_time: "12:00:00" }, slots[0] as never]), "Mon, Wed 10:00–12:00");
 });

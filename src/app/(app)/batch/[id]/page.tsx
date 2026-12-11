@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireRole, HOME } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { todayIST } from "@/lib/data";
+import { batchDetail, canEditBatch, canManageBatch } from "@/lib/batch";
+import { getBatch, loadPlan } from "@/lib/plans";
+import { nextClassDates } from "@/lib/schedule";
+import { Announcements, ClassroomButton, ContentList, ScheduleFacts } from "./batch-parts";
+
+export const metadata: Metadata = { title: "Batch" };
+export const instant = false;
+
+export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
+  const me = await requireRole("teacher", "ops", "super_admin", "partner", "placement");
+  const { id } = await params;
+  const b = await batchDetail(id);
+  if (!b) notFound();
+
+  const supabase = await createClient();
+  const [canEdit, canManage, today, info, students] = await Promise.all([
+    canEditBatch(me, b),
+    canManageBatch(me, b.partnerId),
+    todayIST(),
+    getBatch(b.id),
+    supabase.from("enrolment").select("id", { count: "exact", head: true }).eq("batch_id", b.id).eq("status", "active"),
+  ]);
+  const plan = info ? await loadPlan(info, { which: "approved" }) : null;
+  const currentUnit = plan?.units.find((u) => u.state === "current" || u.state === "overdue" || u.state === "in_progress");
+  const nextDates = nextClassDates(b.slots, b.breaks, today, 3, b.endsOn);
+  const back = me.role === "partner" ? "/partner" : HOME[me.role];
+
+  // Partner admins take attendance and manage students; the plan, assignment,
+  // feedback and interview pages are for teachers and TQC.
+  const all: { href: string; label: string; primary?: boolean }[] = canEdit
+    ? [
+        { href: `/batch/${b.id}/attendance`, label: "Take attendance", primary: true },
+        { href: `/batch/${b.id}/people`, label: canManage ? "Students and teachers" : "Students" },
+        { href: `/batch/${b.id}/assignments`, label: "Assignments" },
+        { href: `/batch/${b.id}/plan`, label: "Learning plan and breaks" },
+        { href: `/batch/${b.id}/feedback`, label: "Feedback" },
+        { href: `/batch/${b.id}/interviews`, label: "Interviews" },
+      ]
+    : [];
+  const actions = me.role === "partner" ? all.filter((a) => /attendance|people/.test(a.href)) : all;
+
+  return (
+    <>
+      <div className="stack" style={{ gap: 8 }}>
+        <p className="small muted" style={{ margin: 0 }}><Link href={back}>← Back</Link></p>
+        <h1 style={{ margin: 0 }}>{b.name}</h1>
+        <p className="muted" style={{ margin: 0 }}>
+          {b.partnerName} · {b.programme.title} · {students.count ?? 0} student{students.count === 1 ? "" : "s"}
+          {b.archived && <span className="chip warn" style={{ marginLeft: 8 }}>Archived</span>}
+        </p>
+      </div>
+
+      <section className="card stack">
+        <ScheduleFacts b={b} nextDates={nextDates} />
+        {b.classroomUrl ? (
+          <p style={{ margin: 0 }}><ClassroomButton url={b.classroomUrl} /></p>
+        ) : (
+          <p className="small muted" style={{ margin: 0 }}>
+            No Google Classroom link yet.{canManage && " Add it when you edit the batch."}
+          </p>
+        )}
+        {actions.length > 0 && (
+          <nav aria-label="Batch actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {actions.map((a) => (
+              <Link key={a.href} className={`btn ${a.primary ? "primary" : "secondary"}`} href={a.href}>{a.label}</Link>
+            ))}
+          </nav>
+        )}
+      </section>
+
+      <section className="card stack">
+        <h2>Programme</h2>
+        <p className="small muted" style={{ margin: 0 }}>
+          {b.programme.code} · {b.programme.title} · about {b.programme.hours} hours
+          {currentUnit && <> · this {plan?.cadence === "weekly" ? "week" : "month"}: <strong>{currentUnit.title}</strong></>}
+        </p>
+        {b.programme.modules.length === 0 ? (
+          <p className="muted small" style={{ margin: 0 }}>No modules listed for this programme yet.</p>
+        ) : (
+          <ol className="stack" style={{ paddingLeft: 20, margin: 0, gap: 6 }}>
+            {b.programme.modules.map((m) => {
+              const now = currentUnit?.moduleTitle === m.title;
+              return (
+                <li key={m.title} aria-current={now ? "step" : undefined}
+                  style={now ? { background: "var(--mint-100)", borderRadius: 6, padding: "4px 8px" } : undefined}>
+                  <strong>{m.title}</strong> <span className="muted small">· about {m.hours} hours</span>
+                  {now && <span className="chip ok" style={{ marginLeft: 6 }}>Now</span>}
+                  {m.topics?.length > 0 && <div className="small muted">{m.topics.join(" · ")}</div>}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+
+      <ContentList b={b} editable={canEdit} />
+      <Announcements b={b} canPost={canEdit} />
+    </>
+  );
+}

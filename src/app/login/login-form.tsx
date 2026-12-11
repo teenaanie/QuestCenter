@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
+import { nextFromLocation } from "@/lib/next-path";
 
 type State =
   | { step: "choose" }
@@ -16,7 +17,10 @@ export function LoginForm() {
   const busy = state.step === "sending";
 
   // Read at click time: the component is also rendered on the server, where window doesn't exist.
-  const callbackUrl = () => `${window.location.origin}/auth/callback`;
+  const callbackUrl = () => {
+    const next = nextFromLocation();
+    return `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`;
+  };
 
   async function google() {
     setState({ step: "sending" });

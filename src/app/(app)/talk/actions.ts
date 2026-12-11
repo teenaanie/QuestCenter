@@ -10,7 +10,7 @@ export type Result = { ok: boolean; message?: string; helpline?: boolean };
 const Id = z.uuid();
 
 const NewRequest = z.object({
-  topic: z.enum(["course", "placement", "other", "concern"], "Pick what it's about."),
+  topic: z.enum(["course", "placement", "other", "concern", "teacher_feedback"], "Pick what it's about."),
   mode: z.enum(["written", "call"]),
   subject: z.string().trim().min(3, "Add a short subject.").max(140),
   body: z.string().trim().min(5, "Tell us a little more.").max(4000),
@@ -30,7 +30,7 @@ export async function openRequest(_: Result | null, form: FormData): Promise<Res
   const supabase = await createClient();
   const { data, error } = await supabase.from("support_request").insert({
     student_id: me.profileId, topic: p.data.topic, mode: p.data.mode, subject: p.data.subject, flagged,
-    about_teacher_id: p.data.topic === "concern" && p.data.aboutTeacher ? p.data.aboutTeacher : null,
+    about_teacher_id: (p.data.topic === "concern" || p.data.topic === "teacher_feedback") && p.data.aboutTeacher ? p.data.aboutTeacher : null,
   }).select("id").single();
   if (error || !data) {
     console.error("open request failed", { code: error?.code });

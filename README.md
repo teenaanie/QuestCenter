@@ -48,3 +48,28 @@ People are invited by creating a `profile` row with their email. Their first sig
 - No real student data in this repository, ever. The seed uses made-up people.
 - Google Classroom is read-only: the portal never posts, changes or deletes anything there.
 - Secrets live only in `.env.local` and in Vercel's environment variables.
+
+## Test accounts and journey tests
+
+The prototype has one made-up test account per kind of user (founder, ops,
+TQC teacher, partner teacher, partner admin, partner viewer, a second
+partner's admin, placement, student, and a student who completed). They use
+the `demo.merasafar.example` domain. Their people and sample activity come from
+`scripts/demo-accounts.sql`; their passwords exist only in the git-ignored
+`demo-logins.local.md` / `demo-logins.local.json`. Sign in under **Test
+accounts** on the login page.
+
+Journey tests (Playwright, one file per kind of user in `e2e/`) sign in as each
+test account and walk its journey:
+
+```bash
+npm run dev            # in one terminal
+npm run e2e            # in another; or BASE_URL=https://mera-safar-nine.vercel.app npm run e2e
+npx playwright show-report
+```
+
+The tests share the prototype database. The only thing they change is a test
+contact on Panaah, which they add and then remove.
+
+**Before real students join (pilot):** run `scripts/demo-accounts-off.sql` and
+set `NEXT_PUBLIC_DEMO_LOGIN=0` in Vercel.

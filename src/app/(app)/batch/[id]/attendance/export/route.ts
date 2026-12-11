@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 /** CSV of every register in the batch, one row per student per class (PRD FR-ATT-4). */
 export async function GET(_req: Request, ctx: RouteContext<"/batch/[id]/attendance/export">) {
   const me = await getMe();
-  if (!me || me === "uninvited" || !["teacher", "ops", "super_admin"].includes(me.role)) {
+  if (!me || me === "uninvited" || !["teacher", "ops", "super_admin", "partner"].includes(me.role)) {
     return new NextResponse("Not allowed", { status: 403 });
   }
   const { id } = await ctx.params;

@@ -15,6 +15,7 @@ export function NewRequest({ teachers }: { teachers: { id: string; name: string 
           ["course", "Finishing the course: falling behind, a hard topic, time or exams"],
           ["placement", "Placement and jobs"],
           ["other", "Something else about the course"],
+          ["teacher_feedback", "Feedback about a teacher or class"],
           ["concern", "A concern or complaint"],
         ].map(([v, l]) => (
           <label key={v} style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
@@ -23,11 +24,14 @@ export function NewRequest({ teachers }: { teachers: { id: string; name: string 
           </label>
         ))}
       </fieldset>
-      {topic === "concern" && teachers.length > 0 && (
+      {(topic === "concern" || topic === "teacher_feedback") && (
+        <p className="notice info" style={{ margin: 0 }}>This goes only to the TQC founder. Your teacher will not see it.</p>
+      )}
+      {(topic === "concern" || topic === "teacher_feedback") && teachers.length > 0 && (
         <div>
           <label htmlFor="aboutTeacher">Is it about one of your teachers?</label>
           <select id="aboutTeacher" name="aboutTeacher" defaultValue="">
-            <option value="">No</option>
+            <option value="">{topic === "teacher_feedback" ? "Not one teacher in particular" : "No"}</option>
             {teachers.map((t) => <option key={t.id} value={t.id}>Yes, {t.name}</option>)}
           </select>
           <p className="small muted" style={{ margin: "4px 0 0" }}>If yes, that teacher will never see it. Only the TQC team does.</p>

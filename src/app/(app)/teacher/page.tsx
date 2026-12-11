@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
 import { visibleBatches, visibleStudents, formatDate } from "@/lib/data";
 import { StudentsTable } from "../students-table";
 
@@ -13,28 +14,32 @@ export const instant = false;
 export default async function TeacherHome() {
   const me = await requireRole("teacher");
   const [batches, students] = await Promise.all([visibleBatches(), visibleStudents()]);
+  const supabase = await createClient();
+  const { data: links } = batches.length
+    ? await supabase.from("batch_resource").select("batch_id, url").eq("kind", "classroom").eq("active", true).in("batch_id", batches.map((b) => b.id))
+    : { data: [] };
+  const classroom = new Map((links ?? []).map((l) => [l.batch_id, l.url as string]));
 
   return (
     <>
       <h1>Hello, {me.name.split(" ")[0]}</h1>
-      {batches.length === 0 && <p className="card">You haven&apos;t been given a batch yet.</p>}
+      {batches.length === 0 && <p className="card">You haven&apos;t been assigned to a batch yet. Contact your partner or TQC.</p>}
       {batches.map((b) => {
         const rows = students.filter((s) => s.batchId === b.id);
         return (
           <section key={b.id} className="card stack">
             <div>
-              <h2>{b.name}</h2>
+              <h2><Link href={`/batch/${b.id}`}>{b.name}</Link></h2>
               <p className="small muted">
                 {b.partnerName} · {b.programmeTitle} · {formatDate(b.startsOn)} to {formatDate(b.endsOn)} · {rows.length} students
               </p>
             </div>
             <p style={{ margin: 0, display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Link className="btn primary" href={`/batch/${b.id}/attendance`}>Take attendance</Link>
-              <Link className="btn secondary" href={`/batch/${b.id}/plan`}>Learning plan and breaks</Link>
-              <Link className="btn secondary" href={`/batch/${b.id}/assignments`}>Assignments</Link>
-              <Link className="btn secondary" href={`/batch/${b.id}/feedback`}>Feedback</Link>
-              <Link className="btn secondary" href={`/batch/${b.id}/interviews`}>Interviews</Link>
-              <Link className="btn secondary" href={`/batch/${b.id}/people`}>Students</Link>
+              <Link className="btn primary" href={`/batch/${b.id}`}>Open batch</Link>
+              <Link className="btn secondary" href={`/batch/${b.id}/attendance`}>Take attendance</Link>
+              {classroom.get(b.id) && (
+                <a className="btn secondary" href={classroom.get(b.id)} target="_blank" rel="noopener noreferrer">Open Google Classroom ↗</a>
+              )}
             </p>
             <StudentsTable rows={rows} />
           </section>

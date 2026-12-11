@@ -89,18 +89,18 @@ export type BreakRow = Break & { id: string; scope: "organisation" | "batch" | "
 /** Breaks that apply to a batch (and optionally to one student in it). */
 export async function breaksFor(batch: BatchInfo, studentId?: string): Promise<BreakRow[]> {
   const supabase = await createClient();
-  const filters = [`partner_id.eq.${batch.partnerId}`, `batch_id.eq.${batch.id}`];
+  const filters = ["is_tqc.eq.true", `partner_id.eq.${batch.partnerId}`, `batch_id.eq.${batch.id}`];
   if (studentId) filters.push(`student_id.eq.${studentId}`);
   const { data, error } = await supabase
     .from("plan_break")
-    .select("id, partner_id, batch_id, student_id, kind, label, starts_on, ends_on")
+    .select("id, partner_id, batch_id, student_id, is_tqc, kind, label, starts_on, ends_on")
     .or(filters.join(","))
     .order("starts_on")
     .limit(100);
   if (error) throw new Error(`Couldn't load breaks (${error.code})`);
   return (data ?? []).map((b) => ({
     id: b.id, kind: b.kind, label: b.label, starts_on: b.starts_on, ends_on: b.ends_on, student_id: b.student_id,
-    scope: b.partner_id ? "organisation" : b.batch_id ? "batch" : "student",
+    scope: b.is_tqc || b.partner_id ? "organisation" : b.batch_id ? "batch" : "student",
   }));
 }
 

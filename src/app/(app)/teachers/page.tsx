@@ -1,0 +1,89 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { showPhone } from "@/lib/phone";
+import { isStaff } from "@/lib/access";
+import { ActionForm } from "../action-form";
+import { saveStaff } from "../admin/partners/actions";
+
+export const metadata: Metadata = { title: "Teachers" };
+export const instant = false;
+
+const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
+
+/** All teachers, TQC and partner. Ops and founders see everyone; a partner user sees their own and the TQC teachers linked to them. */
+export default async function TeachersPage() {
+  const me = await requireRole("ops", "super_admin", "partner");
+  const staff = isStaff(me);
+  const supabase = await createClient();
+  const [teachers, bt, tqc] = await Promise.all([
+    supabase.from("profile").select("id, full_name, email, active, partner_id, home:partner_id(name, kind)").eq("role", "teacher").order("full_name"),
+    supabase.from("batch_teacher").select("teacher_id, is_lead, batch:batch_id(id, name, archived)"),
+    supabase.from("partner_org").select("id").eq("kind", "tqc").maybeSingle(),
+  ]);
+  const ids = (teachers.data ?? []).map((t) => t.id);
+  const { data: det } = ids.length ? await supabase.rpc("staff_details", { p_ids: ids }) : { data: [] };
+  const details = new Map(((det ?? []) as { profile_id: string; phone: string | null; qualification: string | null }[]).map((d) => [d.profile_id, d]));
+  const batchesOf = new Map<string, { id: string; name: string; lead: boolean }[]>();
+  for (const r of bt.data ?? []) {
+    const b = one(r.batch as unknown as { id: string; name: string; archived: boolean } | null);
+    if (b && !b.archived) batchesOf.set(r.teacher_id, [...(batchesOf.get(r.teacher_id) ?? []), { id: b.id, name: b.name, lead: r.is_lead }]);
+  }
+
+  return (
+    <>
+      <div>
+        <h1>Teachers</h1>
+        <p className="muted">
+          TQC teachers can teach for several partners; partner teachers belong to one partner.
+          {staff ? " Add a partner teacher from that partner's page." : " Add your own teachers from Our organisation."}
+        </p>
+      </div>
+      <section className="card stack">
+        {(teachers.data ?? []).length ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Teacher</th><th>Kind</th><th>Home</th><th>Batches</th><th>Phone</th><th>Qualification</th></tr></thead>
+              <tbody>
+                {(teachers.data ?? []).map((t) => {
+                  const home = one(t.home as unknown as { name: string; kind: string } | null);
+                  const isTqc = !t.partner_id || home?.kind === "tqc";
+                  const d = details.get(t.id);
+                  return (
+                    <tr key={t.id}>
+                      <td>{t.full_name} {!t.active && <span className="chip risk">switched off</span>}<div className="small muted">{t.email}</div></td>
+                      <td>{isTqc ? <span className="chip ok">TQC</span> : <span className="chip warn">Partner</span>}</td>
+                      <td className="small">{staff && t.partner_id ? <Link href={`/admin/partners/${t.partner_id}`}>{home?.name}</Link> : home?.name ?? "TQC"}</td>
+                      <td className="small">{batchesOf.get(t.id)?.map((b, i) => (
+                        <span key={b.id}>{i > 0 && ", "}<Link href={`/batch/${b.id}`}>{b.name}</Link>{b.lead && " (lead)"}</span>
+                      )) ?? <span className="muted">none</span>}</td>
+                      <td className="small">{d?.phone ? <a href={`tel:${d.phone}`}>{showPhone(d.phone)}</a> : "—"}</td>
+                      <td className="small">{d?.qualification ?? "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="notice info" style={{ margin: 0 }}>No teachers yet.</p>}
+      </section>
+      {staff && tqc.data && (
+        <section className="card stack">
+          <h2>Add a TQC teacher</h2>
+          <div style={{ maxWidth: 520 }}>
+            <ActionForm action={saveStaff} hidden={{ role: "teacher", home: tqc.data.id }} label="Add teacher" variant="primary">
+              <label className="small">Name <input name="name" required maxLength={120} /></label>
+              <label className="small">Email (the one they&apos;ll sign in with) <input name="email" type="email" required maxLength={254} /></label>
+              <label className="small">Mobile (optional) <input name="phone" type="tel" inputMode="tel" placeholder="98765 43210" /></label>
+              <label className="small">Qualification (optional) <input name="qualification" maxLength={200} /></label>
+              <label className="small">Notes, seen only by TQC (optional) <textarea name="notes" rows={2} maxLength={1000} /></label>
+              <label className="small">City (optional) <input name="city" maxLength={80} /></label>
+            </ActionForm>
+            <p className="small muted">Then link them to partners from each partner&apos;s page.</p>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

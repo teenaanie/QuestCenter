@@ -38,7 +38,9 @@ export default async function Inbox({ searchParams }: PageProps<"/talk">) {
       <div>
         <h1>Talk to Us</h1>
         <p className="muted">
-          {isOps ? "Every student request. Assign one to a teacher or the placement team, or reply yourself." : "Requests TQC has asked you to help with."}
+          {me.role === "super_admin" ? "Every student request, including feedback about teachers, which only founders see."
+            : isOps ? "Every student request except feedback about teachers (that goes to the founders). Assign one to a teacher or the placement team, or reply yourself."
+            : "Requests TQC has asked you to help with."}
           {" "}Target: a first reply within {days} working days.
         </p>
       </div>
@@ -59,7 +61,7 @@ export default async function Inbox({ searchParams }: PageProps<"/talk">) {
                     <td>
                       {r.flagged && <span className="chip risk" style={{ marginRight: 6 }}>Urgent</span>}
                       <Link href={`/talk/${r.id}`}>{r.subject}</Link>
-                      <div className="small muted">{TOPIC[r.topic]}{r.mode === "call" && " · wants a call"}</div>
+                      <div className="small muted">{TOPIC[r.topic]}{r.mode === "call" && " · wants a call"}{r.founder_only && " · founders only"}</div>
                     </td>
                     <td>{r.student?.full_name}</td>
                     <td>

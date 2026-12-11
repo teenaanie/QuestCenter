@@ -18,7 +18,7 @@ export type SaveResult = { ok: true; saved: number } | { ok: false; message: str
  * keeps the register on the phone until this succeeds (works on patchy data).
  */
 export async function saveRegister(input: z.input<typeof Register>): Promise<SaveResult> {
-  await requireRole("teacher", "ops", "super_admin");
+  await requireRole("teacher", "ops", "super_admin", "partner");
   const p = Register.safeParse(input);
   if (!p.success) return { ok: false, message: "That register wasn't valid. Reload the page and try again.", retry: false };
   const supabase = await createClient();

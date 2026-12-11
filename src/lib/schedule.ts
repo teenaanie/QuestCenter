@@ -114,3 +114,54 @@ export function previewShift(startsOn: string, cadence: Cadence, count: number, 
 export function todayIST() {
   return new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 }
+
+/** A weekly class time: weekday 1 = Monday … 7 = Sunday, times as "HH:MM" or "HH:MM:SS". */
+export type ClassSlot = { weekday: number; start_time: string; end_time: string };
+
+/** ISO weekday of a date: 1 = Monday … 7 = Sunday. */
+export function isoWeekday(d: string) {
+  const w = new Date(toTime(d)).getUTCDay();
+  return w === 0 ? 7 : w;
+}
+
+/** Is this date inside any of the breaks? */
+export function dateInBreak(d: string, breaks: Break[]) {
+  return breaks.some((b) => d >= b.starts_on && d <= b.ends_on);
+}
+
+/** The next `n` class dates on or after `from`, skipping breaks and stopping at `until` if given. */
+export function nextClassDates(slots: ClassSlot[], breaks: Break[], from: string, n: number, until?: string): string[] {
+  const days = new Set(slots.map((s) => s.weekday));
+  const out: string[] = [];
+  if (days.size === 0 || n <= 0) return out;
+  for (let i = 0; i < 400 && out.length < n; i++) {
+    const d = addDays(from, i);
+    if (until && d > until) break;
+    if (days.has(isoWeekday(d)) && !dateInBreak(d, breaks)) out.push(d);
+  }
+  return out;
+}
+
+/** The most recent class day on or before `today` (today itself if it is one), or `today` when there is no timetable. */
+export function latestClassDate(slots: ClassSlot[], breaks: Break[], today: string, notBefore?: string): string {
+  const days = new Set(slots.map((s) => s.weekday));
+  if (days.size === 0) return today;
+  for (let i = 0; i < 60; i++) {
+    const d = addDays(today, -i);
+    if (notBefore && d < notBefore) break;
+    if (days.has(isoWeekday(d)) && !dateInBreak(d, breaks)) return d;
+  }
+  return today;
+}
+
+const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** "Mon, Wed 10:00–12:00 · Fri 14:00–15:30" */
+export function describeSlots(slots: ClassSlot[]): string {
+  const groups = new Map<string, number[]>();
+  for (const s of [...slots].sort((a, b) => a.weekday - b.weekday)) {
+    const key = `${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)}`;
+    groups.set(key, [...(groups.get(key) ?? []), s.weekday]);
+  }
+  return [...groups.entries()].map(([time, ds]) => `${ds.map((d) => WEEKDAY_NAMES[d - 1]).join(", ")} ${time}`).join(" · ");
+}
