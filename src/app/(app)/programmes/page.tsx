@@ -15,7 +15,7 @@ const HELP = "One module per line: Title | hours | topic; topic. Example: Pandas
 export default async function Programmes() {
   await requireRole("ops", "super_admin");
   const supabase = await createClient();
-  const { data } = await supabase.from("programme").select("id, code, title, hours, modules, active").order("code");
+  const { data } = await supabase.from("programme").select("id, code, title, hours, modules, active, updated_at").order("code");
   const rows = data ?? [];
   // Content coverage (FR-CONT-4): what the tutor and plans can draw on, per module.
   const [chunks, videos] = await Promise.all([
@@ -74,7 +74,7 @@ export default async function Programmes() {
           })()}
           <details>
             <summary className="small">Edit</summary>
-            <ActionForm action={saveProgramme} hidden={{ id: p.id }} label="Save" resetOnSuccess={false}>
+            <ActionForm action={saveProgramme} hidden={{ id: p.id, seen_at: p.updated_at }} label="Save" resetOnSuccess={false}>
               <label>Code <input name="code" defaultValue={p.code} required maxLength={20} /></label>
               <label>Title <input name="title" defaultValue={p.title} required maxLength={120} /></label>
               <label>Hours <input name="hours" type="number" min={1} max={2000} defaultValue={p.hours ?? ""} required /></label>

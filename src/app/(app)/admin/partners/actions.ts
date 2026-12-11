@@ -3,7 +3,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { say, first, email, name, optText, optionalEmail, phone, address, checkbox, seenAt, type Result } from "@/lib/forms";
+import { say, first, email, name, optText, optionalEmail, phone, address, checkbox, seenAt, stillUnchanged, type Result } from "@/lib/forms";
 
 /**
  * Everything on a partner's page: details, contacts, teachers, partner users
@@ -96,6 +96,8 @@ export async function saveContact(_: Result | null, form: FormData): Promise<Res
   const d = p.data;
   if (!d.phone && !d.email) return { ok: false, message: "Give a phone number or an email address for the contact." };
   const supabase = await createClient();
+  const fresh = await stillUnchanged(supabase, "contact", d.contact, String(form.get("seen_at") ?? ""));
+  if (!fresh.ok) return fresh;
   const { error } = await supabase.rpc("save_partner_contact", {
     p_contact: d.contact ?? null, p_partner: d.partner, p_name: d.name, p_role_title: d.role_title,
     p_phone: d.phone, p_email: d.email, p_primary: d.primary, p_notes: d.notes,

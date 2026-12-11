@@ -41,7 +41,7 @@ export default async function TeacherHome() {
                 <a className="btn secondary" href={classroom.get(b.id)} target="_blank" rel="noopener noreferrer">Open Google Classroom ↗</a>
               )}
             </p>
-            <StudentsTable rows={rows} />
+            <StudentsTable rows={rows} linkDetails />
           </section>
         );
       })}

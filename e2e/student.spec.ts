@@ -109,6 +109,12 @@ test.describe("Alumni (completed the course)", () => {
     }
   });
 
+  test("Talk to Us shows no ongoing batch feedback forms", async ({ page }) => {
+    await page.goto("/student/talk");
+    await expect(page.getByRole("heading", { name: "Talk to Us" })).toBeVisible();
+    await expect(page.getByText("Week 4 check-in")).toHaveCount(0);
+  });
+
   test("job interviews show the confirmed placement", async ({ page }) => {
     await go(page, "Interviews");
     await expect(page.getByText("Sample Retail Co")).toBeVisible();

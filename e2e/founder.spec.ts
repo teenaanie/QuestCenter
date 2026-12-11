@@ -68,6 +68,20 @@ test.describe("Founder", () => {
     await expect(add.getByText(/a choice needs 2 to 6 options/)).toBeVisible();
   });
 
+  test("two people editing the same template: the second is told to reload", async ({ page, browser }) => {
+    const other = await (await browser.newContext()).newPage();
+    await signIn(other, "founder");
+    for (const p of [page, other]) {
+      await p.goto("/admin/feedback-templates");
+      await p.getByRole("region", { name: "Module feedback" }).getByText("Edit").click();
+    }
+    await page.getByRole("region", { name: "Module feedback" }).getByRole("button", { name: "Save template" }).click();
+    await expect(page.getByText("Saved. New forms will use this version.")).toBeVisible({ timeout: 20_000 });
+    await other.getByRole("region", { name: "Module feedback" }).getByRole("button", { name: "Save template" }).click();
+    await expect(other.getByText(/Someone else changed this template at \d\d:\d\d since you opened it/)).toBeVisible({ timeout: 20_000 });
+    await other.context().close();
+  });
+
   test("programmes, teachers, students and placement pages load", async ({ page }) => {
     await go(page, "Programmes");
     await expect(page.getByRole("heading", { name: /TQDA-01/ })).toBeVisible();

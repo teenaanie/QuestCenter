@@ -6,11 +6,11 @@ export type StudentDetail = {
   address_line: string | null; city: string | null; state: string | null; pin: string | null;
   degree: string | null; stream: string | null; year_of_study: string | null; college: string | null;
   prior_skills: string | null; english_level: string | null; goals: string | null;
-  device: string | null; connectivity: string | null; parent_consent_on: string | null;
+  device: string | null; connectivity: string | null; parent_consent_on: string | null; updated_at?: string | null;
 };
 
 export const DETAIL_COLUMNS =
-  "phone, date_of_birth, guardian_name, guardian_phone, address_line, city, state, pin, degree, stream, year_of_study, college, prior_skills, english_level, goals, device, connectivity, parent_consent_on";
+  "phone, date_of_birth, guardian_name, guardian_phone, address_line, city, state, pin, degree, stream, year_of_study, college, prior_skills, english_level, goals, device, connectivity, parent_consent_on, updated_at";
 
 const LEVELS: [string, string][] = [
   ["A1", "A1: I know a few words"], ["A2", "A2: simple sentences"], ["B1", "B1: I can talk about everyday things"],
@@ -44,7 +44,7 @@ export function DetailsForm({ studentId, d, self }: { studentId: string; d: Stud
     </label>
   );
   return (
-    <ActionForm action={saveStudentDetails} hidden={{ student: studentId }} label="Save details" pendingLabel="Saving…" variant="primary">
+    <ActionForm action={saveStudentDetails} hidden={{ student: studentId, seen_at: d?.updated_at ?? "" }} label="Save details" pendingLabel="Saving…" variant="primary">
       <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend><h2 style={{ margin: 0 }}>Studies and goals</h2></legend>
         <label>Degree <input name="degree" maxLength={80} defaultValue={v("degree")} placeholder="e.g. BCom, BSc, BA" /></label>

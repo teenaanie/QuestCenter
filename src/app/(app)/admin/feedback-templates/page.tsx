@@ -16,7 +16,7 @@ const HELP = (
   </ul>
 );
 
-type Row = { id: string; title: string; description: string | null; questions: Question[]; sort: number; active: boolean };
+type Row = { id: string; title: string; description: string | null; questions: Question[]; sort: number; active: boolean; updated_at: string };
 
 function Fields({ t }: { t?: Row }) {
   const id = t?.id ?? "new";
@@ -44,7 +44,7 @@ function Fields({ t }: { t?: Row }) {
 export default async function FeedbackTemplates() {
   await requireRole("ops", "super_admin");
   const supabase = await createClient();
-  const { data } = await supabase.from("feedback_template").select("id, title, description, questions, sort, active").order("sort").order("title");
+  const { data } = await supabase.from("feedback_template").select("id, title, description, questions, sort, active, updated_at").order("sort").order("title");
   const rows = (data ?? []) as Row[];
   const kinds = (q: Question[]) => {
     const n = (k: Question["kind"]) => q.filter((x) => x.kind === k).length;
@@ -77,7 +77,7 @@ export default async function FeedbackTemplates() {
           </ol>
           <details>
             <summary className="small">Edit</summary>
-            <ActionForm action={saveTemplate} hidden={{ id: t.id }} label="Save template" pendingLabel="Saving…" resetOnSuccess={false}>
+            <ActionForm action={saveTemplate} hidden={{ id: t.id, seen_at: t.updated_at }} label="Save template" pendingLabel="Saving…" resetOnSuccess={false}>
               <Fields t={t} />
             </ActionForm>
           </details>

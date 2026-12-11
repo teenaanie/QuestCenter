@@ -148,7 +148,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                         <details>
                           <summary className="small">Edit</summary>
                           <div className="stack" style={{ paddingTop: 8, minWidth: 260 }}>
-                            <ActionForm action={saveContact} hidden={{ partner: partner.id, contact: c.id }} label="Save contact">
+                            <ActionForm action={saveContact} hidden={{ partner: partner.id, contact: c.id, seen_at: c.updated_at }} label="Save contact">
                               <ContactFields v={c} />
                             </ActionForm>
                             {!c.is_primary && <ActionForm action={makePrimary} hidden={{ partner: partner.id, contact: c.id }} label="Make primary" />}

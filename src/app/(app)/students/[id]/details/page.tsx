@@ -1,7 +1,9 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireRole } from "@/lib/session";
+import { myPartnerLevel } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, todayIST } from "@/lib/data";
 import { ActionForm } from "../../../action-form";
@@ -18,7 +20,9 @@ const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? nul
  * founder. The database decides who may save; placement never reaches here.
  */
 export default async function StudentDetailsPage({ params }: PageProps<"/students/[id]/details">) {
-  await requireRole("teacher", "partner", "ops", "super_admin");
+  const me = await requireRole("teacher", "partner", "ops", "super_admin");
+  // A partner viewer sees the details but cannot change them.
+  const readOnly = me.role === "partner" && (await myPartnerLevel(me.profileId)) !== "admin";
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await createClient();
@@ -52,18 +56,38 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
             <span className="chip warn">Under 18: parent consent needed</span>{" "}
             {d?.parent_consent_on ? `Recorded on ${formatDate(d.parent_consent_on)}.` : "Not recorded yet."}
           </p>
-          <ActionForm action={recordParentConsent} hidden={{ student: id }} label={d?.parent_consent_on ? "Update" : "Record consent"}>
+          {!readOnly && <ActionForm action={recordParentConsent} hidden={{ student: id }} label={d?.parent_consent_on ? "Update" : "Record consent"}>
             <label className="small" style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <input type="checkbox" name="recorded" defaultChecked={!!d?.parent_consent_on} />
               A parent or guardian has agreed to {profile.full_name} using Mera Safar
             </label>
-          </ActionForm>
+          </ActionForm>}
         </section>
       )}
 
       <section className="card stack" style={{ maxWidth: 640 }}>
-        <DetailsForm studentId={id} d={d} self={false} />
+        {readOnly ? <ReadOnlyDetails d={d} /> : <DetailsForm studentId={id} d={d} self={false} />}
       </section>
+    </>
+  );
+}
+
+const SHOWN: [keyof StudentDetail, string][] = [
+  ["degree", "Degree"], ["stream", "Stream"], ["year_of_study", "Year"], ["college", "College"], ["english_level", "English (self-rated)"],
+  ["prior_skills", "Skills"], ["goals", "Goals"], ["device", "Device"], ["connectivity", "Internet"],
+  ["phone", "Mobile"], ["city", "City"], ["state", "State"],
+];
+
+/** For partner viewers: what's recorded, with no way to change it. */
+function ReadOnlyDetails({ d }: { d: StudentDetail | null }) {
+  const rows = SHOWN.filter(([k]) => d?.[k]);
+  if (!rows.length) return <p className="muted" style={{ margin: 0 }}>No details recorded yet. View only.</p>;
+  return (
+    <>
+      <p className="small muted" style={{ margin: 0 }}>View only.</p>
+      <dl className="small" style={{ margin: 0, display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 12px" }}>
+        {rows.map(([k, label]) => <Fragment key={k}><dt className="muted">{label}</dt><dd style={{ margin: 0 }}>{String(d![k]).replace(/_/g, " ")}</dd></Fragment>)}
+      </dl>
     </>
   );
 }

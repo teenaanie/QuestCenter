@@ -21,6 +21,13 @@ test.describe("Partner admin (Panaah)", () => {
     await expect(page.getByText("College Data Analytics 2026-28")).toHaveCount(0);
   });
 
+  test("opens a student's details from Our students and can edit them", async ({ page }) => {
+    await go(page, "Our students");
+    await page.getByRole("link", { name: "Demo Student", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Demo Student", level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save details" })).toBeVisible();
+  });
+
   test("can open the batch's students page and the join link", async ({ page }) => {
     await go(page, "Our organisation");
     await page.getByRole("link", { name: "Panaah Data Analytics 2026-27" }).first().click();
@@ -36,6 +43,14 @@ test.describe("Partner viewer (Panaah)", () => {
     await expect(page.getByRole("heading", { name: "Panaah", level: 1 })).toBeVisible();
     await expect(page.getByText("Add a contact")).toHaveCount(0);
     await expect(page.getByText("Add a batch")).toHaveCount(0);
+  });
+
+  test("sees a student's details read-only", async ({ page }) => {
+    await go(page, "Our students");
+    await page.getByRole("link", { name: "Demo Student", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Demo Student", level: 1 })).toBeVisible();
+    await expect(page.getByText("View only.").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save details" })).toHaveCount(0);
   });
 });
 

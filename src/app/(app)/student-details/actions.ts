@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getMe } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { address, checkbox, first, optText, phone, say, type Result } from "@/lib/forms";
+import { address, checkbox, first, optText, phone, say, type Result, stillUnchanged } from "@/lib/forms";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1"] as const;
 const DEVICES = ["own_smartphone", "shared_phone", "laptop", "computer_lab"] as const;
@@ -40,6 +40,8 @@ export async function saveStudentDetails(_prev: Result | null, form: FormData): 
   if (!p.success) return first(p.error);
   const { student, ...details } = p.data;
   const supabase = await createClient();
+  const fresh = await stillUnchanged(supabase, "student", student, String(form.get("seen_at") ?? ""));
+  if (!fresh.ok) return fresh;
   const { error } = await supabase.rpc("save_student_details", { p_student: student, p_details: details });
   if (error) return say(error, "Your details could not be saved. Try again.");
   revalidatePath("/student/profile");

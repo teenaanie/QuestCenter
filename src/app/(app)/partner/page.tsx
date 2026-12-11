@@ -28,7 +28,7 @@ export default async function PartnerHome() {
             <h2>{b.name}</h2>
             <p className="small muted">{b.programmeTitle} · {formatDate(b.startsOn)} to {formatDate(b.endsOn)}</p>
           </div>
-          <StudentsTable rows={students.filter((s) => s.batchId === b.id)} />
+          <StudentsTable rows={students.filter((s) => s.batchId === b.id)} linkDetails />
         </section>
       ))}
     </>

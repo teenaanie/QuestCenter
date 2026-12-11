@@ -778,3 +778,13 @@ select pg_temp.expect_refused('a duplicate title is refused',
 reset role;
 select pg_temp.expect('template saves are audited',
   (select count(*) from public.audit_event where action = 'save_feedback_template' and entity_id = current_setting('t.tpl')), 2);
+
+-- ---- 0016 edit clash
+reset role;
+select pg_temp.login(current_setting('t.ops'));
+select pg_temp.expect_refused('a save from a stale form is refused',
+  $q$select public.assert_unchanged('template', current_setting('t.tpl')::uuid, now() - interval '1 day')$q$);
+select pg_temp.expect('a save from a fresh form goes ahead',
+  (select count(*) from (select public.assert_unchanged('template', current_setting('t.tpl')::uuid,
+     (select updated_at from public.feedback_template where id = current_setting('t.tpl')::uuid))) x), 1);
+reset role;

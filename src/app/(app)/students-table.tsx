@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { StudentRow } from "@/lib/data";
 
 /** One table for every role that lists students, so they all read the same way. */
@@ -5,7 +6,10 @@ export function StudentsTable({
   rows,
   showBatch,
   action,
+  linkDetails,
 }: {
+  /** Names link to the student's details page (for people who can edit them). */
+  linkDetails?: boolean;
   rows: StudentRow[];
   showBatch?: boolean;
   action?: (row: StudentRow) => React.ReactNode;
@@ -27,7 +31,7 @@ export function StudentsTable({
         <tbody>
           {rows.map((r) => (
             <tr key={r.enrolmentId}>
-              <td>{r.name}</td>
+              <td>{linkDetails ? <Link href={`/students/${r.studentId}/details`}>{r.name}</Link> : r.name}</td>
               {showBatch && <td className="small">{r.batchName}</td>}
               <td className="small">{[r.background.degree, r.background.year].filter(Boolean).join(", ") || "-"}</td>
               <td className="small">{r.background.english_level ?? "-"}</td>

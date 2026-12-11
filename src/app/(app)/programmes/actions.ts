@@ -3,7 +3,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { say, type Result } from "@/lib/forms";
+import { say, stillUnchanged, type Result } from "@/lib/forms";
 import { parseModules } from "@/lib/modules";
 
 const Programme = z.object({
@@ -23,6 +23,8 @@ export async function saveProgramme(_: Result | null, form: FormData): Promise<R
   const parsed = parseModules(p.data.modules);
   if (!parsed.ok) return { ok: false, message: parsed.message };
   const supabase = await createClient();
+  const fresh = await stillUnchanged(supabase, "programme", p.data.id, String(form.get("seen_at") ?? ""));
+  if (!fresh.ok) return fresh;
   const { error } = await supabase.rpc("save_programme", {
     p_programme: p.data.id || null, p_code: p.data.code, p_title: p.data.title, p_hours: p.data.hours,
     p_modules: parsed.modules, p_active: p.data.active !== "0",

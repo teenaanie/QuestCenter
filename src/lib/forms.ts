@@ -34,6 +34,16 @@ export const checkbox = z.enum(["on"]).optional().transform((v) => v === "on");
 /** The updated_at the form was opened with, for the "someone else changed this" check. */
 export const seenAt = z.string().optional().transform((v) => v || null);
 
+/** Before saving: refuse if someone else saved this record after the form was opened. */
+export async function stillUnchanged(
+  supabase: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: { code?: string; message: string } | null }> },
+  kind: "contact" | "programme" | "student" | "template", id: string | null | undefined, seen: string | null | undefined,
+): Promise<Result> {
+  if (!id || !seen) return { ok: true };
+  const { error } = await supabase.rpc("assert_unchanged", { p_kind: kind, p_id: id, p_seen: seen });
+  return say(error, "Couldn't check whether someone else changed this. Reload and try again.");
+}
+
 export function first(err: z.ZodError): Result {
   return { ok: false, message: err.issues[0]?.message ?? "Check the form." };
 }

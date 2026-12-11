@@ -22,14 +22,18 @@ export default async function TalkPage() {
     supabase.from("support_request").select("*").eq("student_id", me.profileId).order("updated_at", { ascending: false }).limit(30),
     getSetting<number>("support.response_days", 2),
   ]);
-  const [forms, answered, teachers] = batch ? await Promise.all([
+  const [forms, answered, teachers, place] = batch ? await Promise.all([
     supabase.from("feedback_form").select("id, title, closes_on, questions").eq("batch_id", batch.id).order("created_at", { ascending: false }).limit(10),
     supabase.from("feedback_response").select("form_id").eq("student_id", me.profileId),
     supabase.from("batch_teacher").select("teacher:teacher_id(id, full_name)").eq("batch_id", batch.id),
-  ]) : [null, null, null];
+    supabase.from("enrolment").select("status").eq("batch_id", batch.id).eq("student_id", me.profileId).maybeSingle(),
+  ]) : [null, null, null, null];
+  // After the course, only the end-of-course form is still for them.
+  const alumni = place?.data?.status === "completed";
   const done = new Set((answered?.data ?? []).map((a) => a.form_id));
   const today = new Date().toISOString().slice(0, 10);
-  const open = ((forms?.data ?? []) as FormRow[]).filter((f) => !done.has(f.id) && (!f.closes_on || f.closes_on >= today));
+  const open = ((forms?.data ?? []) as FormRow[]).filter((f) => !done.has(f.id) && (!f.closes_on || f.closes_on >= today)
+    && (!alumni || f.title === "End of course feedback"));
   const teacherList = (teachers?.data ?? []).flatMap((t) => {
     const p = Array.isArray(t.teacher) ? t.teacher[0] : t.teacher;
     return p ? [{ id: p.id as string, name: p.full_name as string }] : [];
