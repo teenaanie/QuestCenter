@@ -2,11 +2,14 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { finishInterview, flagTurn, sendTurn, type TurnView } from "../actions";
+import type { VoiceCaps } from "@/lib/interview/voice";
+import { recordAnswer, serverRecordingSupported } from "./server-recorder";
 
 /**
  * The live interview. Adapted from NayiDisha's conversation screen: the partner
  * speaks, the microphone opens, a pause of about two seconds sends the answer.
- * Voice uses the browser's own speech services (no audio is stored by TQC);
+ * Voice: Sarvam on the server when it is set up (better with Indian accents),
+ * otherwise the browser's own speech services. No audio is stored by TQC;
  * typing always works instead.
  */
 
@@ -34,18 +37,21 @@ function recogniser(): Rec | null {
 
 export function InterviewClient(props: {
   sessionId: string; partnerName: string; topicTitle: string; brief: string;
-  initialTurns: TurnView[]; remainingMs: number; over: boolean;
+  initialTurns: TurnView[]; remainingMs: number; over: boolean; voice: VoiceCaps;
 }) {
+  const server = props.voice.server;
   const router = useRouter();
   const [turns, setTurns] = useState(props.initialTurns);
   const [started, setStarted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false);
   const [live, setLive] = useState("");
   const [typed, setTyped] = useState("");
   // Whether this browser can recognise speech; false on the server.
-  const voiceOk = useSyncExternalStore(noSubscribe, () => recogniser() !== null, () => false);
+  const voiceOk = useSyncExternalStore(noSubscribe, () => (server ? serverRecordingSupported() : recogniser() !== null), () => false);
   const [chosenMode, setMode] = useState<"voice" | "text">("voice");
   const mode = voiceOk ? chosenMode : "text";
   const [readAloud, setReadAloud] = useState(true);
@@ -59,6 +65,9 @@ export function InterviewClient(props: {
   const [now, setNow] = useState(0);
 
   const rec = useRef<Rec | null>(null);
+  const recording = useRef<{ stop: () => void; cancel: () => void } | null>(null);
+  // One player for every reply: a phone lets a player that a tap started keep playing, but blocks a new one made later.
+  const player = useRef<HTMLAudioElement | null>(null);
   const heard = useRef("");
   const silence = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noSpeech = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -87,11 +96,12 @@ export function InterviewClient(props: {
   const stopListening = useCallback(() => {
     clearTimers();
     rec.current?.stop();
+    recording.current?.stop();
   }, []);
 
-  const say = useCallback((text: string) => new Promise<void>((resolve) => {
+  const browserSay = useCallback((text: string) => new Promise<void>((resolve) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
-    if (!synth || !state.current.readAloud) return resolve();
+    if (!synth) return resolve();
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-IN"; u.rate = 0.9;
@@ -103,6 +113,33 @@ export function InterviewClient(props: {
     u.onerror = () => { clearTimeout(guard); resolve(); };
     synth.speak(u);
   }), []);
+
+  /** Maya's line read aloud: Sarvam's voice when set up, the browser's otherwise (and if Sarvam fails). */
+  const say = useCallback(async (t: { id: string; text: string }, onRequest = false) => {
+    if (!state.current.readAloud && !onRequest) return;
+    if (server && !t.id.startsWith("local-")) {
+      try {
+        const res = await fetch(`/api/interview/${props.sessionId}/speech`, {
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ turn_id: t.id }),
+        });
+        if (res.ok) {
+          const { audio_base64 } = await res.json();
+          const a = (player.current ??= new Audio());
+          a.src = `data:audio/wav;base64,${audio_base64}`;
+          const played = await new Promise<"played" | "blocked">((resolve) => {
+            const guard = setTimeout(() => resolve("played"), 4000 + t.text.length * 110);
+            a.onended = () => { clearTimeout(guard); resolve("played"); };
+            a.onerror = () => { clearTimeout(guard); resolve("blocked"); };
+            a.play().catch(() => { clearTimeout(guard); resolve("blocked"); });
+          });
+          if (played === "played") { setAudioBlocked(false); return; }
+          // The phone refused to play: the question is on screen, and a button plays it from a tap.
+          setAudioBlocked(true); return;
+        }
+      } catch { /* fall back to the browser voice */ }
+    }
+    await browserSay(t.text);
+  }, [server, props.sessionId, browserSay]);
 
   const submit = useCallback(async (text: string, inputMode: "voice" | "text", timing?: Timing, reuseId?: string) => {
     const clean = text.trim();
@@ -132,13 +169,46 @@ export function InterviewClient(props: {
     } finally {
       setBusy(false);
     }
-    if (reply) await speakThenListen(reply.text);
+    if (reply) await speakThenListen(reply);
     // speakThenListen is defined below and stable; listing it would loop the hooks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.sessionId, router]);
 
+  const listenServer = useCallback(async () => {
+    setLive(""); setNotice("");
+    let handle;
+    try {
+      handle = await recordAnswer({
+        sessionId: props.sessionId, silenceMs: SILENCE_MS, noSpeechMs: NO_SPEECH_MS,
+        onSpeech: () => { const t = Date.now(); if (firstWordAt.current === null) firstWordAt.current = t; lastWordAt.current = t; },
+        onPartial: (text) => setLive(text),
+        onStopped: () => { setListening(false); setTranscribing(true); },
+      });
+    } catch {
+      setMode("text");
+      setNotice("The microphone is blocked in this browser, so type your answers instead.");
+      return;
+    }
+    recording.current = handle;
+    setListening(true);
+    const result = await handle.done.finally(() => { recording.current = null; setListening(false); setTranscribing(false); });
+    setLive("");
+    const timing = handoverAt.current !== null && firstWordAt.current !== null
+      ? { delay_ms: Math.max(0, firstWordAt.current - handoverAt.current), speak_ms: lastWordAt.current && lastWordAt.current > firstWordAt.current ? lastWordAt.current - firstWordAt.current : null }
+      : undefined;
+    handoverAt.current = null; firstWordAt.current = null; lastWordAt.current = null;
+    if (!result.heard) { setNotice("I didn't hear anything. Press \"Speak\" when you're ready, or type instead."); return; }
+    if (!result.text) {
+      setNotice(result.failed ? "Your answer couldn't be turned into text. Press \"Speak\" to try again, or type instead." : "I couldn't make out any words. Press \"Speak\" to try again.");
+      return;
+    }
+    if (result.failed) setNotice("Part of your answer couldn't be turned into text. If something is missing, mark it \"not what I said\".");
+    void submit(result.text, "voice", timing);
+  }, [props.sessionId, submit]);
+
   const listen = useCallback(() => {
     if (state.current.busy || state.current.over) return;
+    if (server) { void listenServer(); return; }
     const r = recogniser();
     if (!r) { setMode("text"); return; }
     rec.current = r;
@@ -179,11 +249,11 @@ export function InterviewClient(props: {
       if (!heard.current.trim()) { r.abort(); setNotice("I didn't hear anything. Press \"Speak\" when you're ready, or type instead."); }
     }, NO_SPEECH_MS);
     try { r.start(); setListening(true); } catch { setListening(false); }
-  }, [submit]);
+  }, [submit, server, listenServer]);
 
-  async function speakThenListen(text: string) {
+  async function speakThenListen(t: { id: string; text: string }) {
     setSpeaking(true);
-    try { await say(text); } finally { setSpeaking(false); }
+    try { await say(t); } finally { setSpeaking(false); }
     handoverAt.current = Date.now(); firstWordAt.current = null; lastWordAt.current = null;
     if (state.current.mode === "voice" && !state.current.over) listen();
   }
@@ -191,15 +261,21 @@ export function InterviewClient(props: {
   const begin = async () => {
     // Unlock audio from the tap itself, so a phone lets later replies play.
     window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
+    if (server) {
+      const a = (player.current ??= new Audio());
+      // A moment of silence, played from the tap itself.
+      a.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+      a.play().catch(() => {});
+    }
     setStarted(true);
     const last = [...turns].reverse().find((t) => t.speaker === "partner");
-    if (last) await speakThenListen(last.text);
+    if (last) await speakThenListen(last);
   };
 
   const answers = turns.filter((t) => t.speaker === "learner" && !t.id.startsWith("local-")).length;
   const finish = async () => {
     if (answers < MIN_ANSWERS && !confirmFinish) { setConfirmFinish(true); return; }
-    stopListening(); window.speechSynthesis?.cancel();
+    recording.current?.cancel(); stopListening(); window.speechSynthesis?.cancel(); player.current?.pause();
     setFinishing(true); setError("");
     const r = await finishInterview(props.sessionId);
     if (!r.ok) { setError(r.message ?? "Scoring failed. Please try again."); setFinishing(false); return; }
@@ -214,9 +290,10 @@ export function InterviewClient(props: {
 
   const left = endsAt ? Math.max(0, endsAt - now) : props.remainingMs;
   const name = props.partnerName;
-  const canTalk = started && !busy && !speaking && !over && !finishing;
+  const canTalk = started && !busy && !speaking && !transcribing && !over && !finishing;
   const status = !started ? "" : finishing ? "Scoring your interview… this takes up to a minute." : busy ? `${name} is thinking…`
     : speaking ? `${name} is speaking…` : listening ? "Listening… a pause of about two seconds sends your answer."
+    : transcribing ? "Turning your answer into text…"
     : over ? `${name} has finished. Press "Finish and see my report".` : mode === "voice" ? "Your turn. Press \"Speak\" when you're ready." : "Your turn. Type your answer.";
 
   return (
@@ -233,8 +310,7 @@ export function InterviewClient(props: {
         <label className="small"><input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} /> Read {name}&apos;s questions aloud</label>
         <p className="small muted" style={{ margin: 0 }}>
           {name} is an AI. What you see is saved exactly as heard and can&apos;t be edited; if a line is wrong, mark it
-          &ldquo;not what I said&rdquo; and it won&apos;t count against you. Speech is turned into text by your browser&apos;s
-          own speech service (Google or Microsoft in Chrome and Edge). TQC does not record your voice.
+          &ldquo;not what I said&rdquo; and it won&apos;t count against you. {props.voice.notice}
         </p>
       </section>
 
@@ -245,7 +321,7 @@ export function InterviewClient(props: {
               <p style={{ margin: 0 }}>{t.text}</p>
               <p className="small muted" style={{ margin: "4px 0 0" }}>
                 {t.speaker === "partner" ? name : "You"}{t.input_mode === "voice" ? " · spoken" : ""}
-                {t.speaker === "partner" && <> · <button type="button" className="linkish" onClick={() => void say(t.text)}>Hear again</button></>}
+                {t.speaker === "partner" && <> · <button type="button" className="linkish" onClick={() => void say(t, true)}>Hear again</button></>}
                 {t.speaker === "learner" && !t.disputed && !t.id.startsWith("local-") && <> · <button type="button" className="linkish" onClick={() => void flag(t)}>That is not what I said</button></>}
                 {t.disputed && " · Marked as not what you said; left out of your feedback."}
               </p>
@@ -281,6 +357,12 @@ export function InterviewClient(props: {
           </form>
         )}
 
+        {started && audioBlocked && (
+          <p className="notice info" role="status" style={{ margin: 0 }}>
+            Your phone didn&apos;t play {name}&apos;s voice, so read the question above.{" "}
+            <button type="button" className="btn secondary" onClick={() => { const last = [...turns].reverse().find((t) => t.speaker === "partner"); if (last) void speakThenListen(last); }}>Tap to hear {name}</button>
+          </p>
+        )}
         {notice && <p className="small muted" role="status" style={{ margin: 0 }}>{notice}</p>}
         {error && (
           <p className="notice error" role="alert" style={{ margin: 0 }}>{error}{" "}

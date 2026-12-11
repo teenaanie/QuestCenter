@@ -10,6 +10,7 @@ import type { InterviewReport } from "@/lib/interview/run";
 import { ActionForm } from "../../action-form";
 import { retryScoring, type TurnView } from "../actions";
 import { InterviewClient } from "./interview-client";
+import { voiceCaps } from "@/lib/interview/voice";
 
 export const metadata: Metadata = { title: "English interview" };
 export const instant = false;
@@ -45,7 +46,7 @@ export default async function InterviewPage({ params }: PageProps<"/interview/[i
         <InterviewClient
           sessionId={s.id} partnerName={bundle.persona.name} topicTitle={bundle.topic.title} brief={bundle.topic.learner_brief}
           initialTurns={turns} remainingMs={Math.max(0, TARGET_END_MS - elapsed)}
-          over={elapsed >= TARGET_END_MS || saidGoodbye}
+          over={elapsed >= TARGET_END_MS || saidGoodbye} voice={voiceCaps()}
         />
       </>
     );
