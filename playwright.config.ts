@@ -7,8 +7,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
  * hears the pause. It needs the app running with Sarvam pointed at
  * scripts/sarvam-standin.mjs, and costs one Claude reply.
  */
-const FAKE_MIC = "test-results/fake-mic.wav";
-if (process.env.VOICE_E2E) {
+const FAKE_MIC = process.env.VOICE_MIC_WAV ?? "test-results/fake-mic.wav";
+if (process.env.VOICE_E2E && !process.env.VOICE_MIC_WAV) {
   const rate = 16000, tone = rate * 1.5, n = rate * 5.5, b = Buffer.alloc(44 + n * 2);
   b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVE", 8); b.write("fmt ", 12);
   b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24);

@@ -11,6 +11,9 @@ import { signIn } from "./helpers";
  *   node scripts/sarvam-standin.mjs &
  *   SARVAM_API_KEY=standin SARVAM_API_URL=http://127.0.0.1:3999 npx next start -p 3100 &
  *   VOICE_E2E=1 BASE_URL=http://localhost:3100 npx playwright test --project=voice
+ * Against real Sarvam, give a WAV of real speech followed by a few seconds of
+ * quiet, and a pattern for what it says:
+ *   VOICE_E2E=1 VOICE_MIC_WAV=answer.wav VOICE_EXPECT="data analytics" BASE_URL=... npx playwright test --project=voice
  * The session is left under 3 minutes old, so it doesn't use one of the
  * student's attempts once it is closed (see interview_allowance).
  */
@@ -33,7 +36,9 @@ test("student answers by voice; Sarvam turns it into text and Maya replies", asy
   // Maya's question is read aloud by (stand-in) Sarvam, then the microphone opens by itself.
   await expect.poll(() => speech.some((s) => s === "speech 200"), { timeout: 20_000 }).toBe(true);
   // The fake microphone "speaks" for 1.5 s, then pauses; the pause sends the answer.
-  await expect(page.locator(".bubble.me").filter({ hasText: "I studied commerce and I enjoy working with data." })).toBeVisible({ timeout: 40_000 });
+  const said = new RegExp(process.env.VOICE_EXPECT ?? "I studied commerce and I enjoy working with data\\.", "i");
+  await expect(page.locator(".bubble.me").filter({ hasText: said })).toBeVisible({ timeout: 45_000 });
+  console.log("Saved answer:", await page.locator(".bubble.me").filter({ hasText: said }).first().locator("p").first().innerText());
   expect(speech).toContain("transcribe 200");
   await expect(page.locator(".bubble.me").filter({ hasText: "spoken" }).first()).toBeVisible();
   // Maya answers (a real Claude reply).
