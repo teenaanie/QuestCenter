@@ -41,7 +41,7 @@ export default async function OpsHome() {
                 const rows = students.filter((s) => s.batchId === b.id);
                 return (
                   <tr key={b.id}>
-                    <td>{b.name}</td>
+                    <td><a href={`/batch/${b.id}/plan`}>{b.name}</a></td>
                     <td>{b.partnerName}</td>
                     <td className="small">{b.programmeCode}</td>
                     <td className="small">{formatDate(b.startsOn)} to {formatDate(b.endsOn)}</td>

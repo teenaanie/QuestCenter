@@ -34,7 +34,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <>
       <header className="topbar">
         <div className="inner">
-          <Link href="/" className="brand" aria-label="Mera Safar home">
+          <Link href="/" prefetch={false} className="brand" aria-label="Mera Safar home">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/tqc-icon.svg" alt="" width={28} height={28} />
             <span>Mera Safar</span>

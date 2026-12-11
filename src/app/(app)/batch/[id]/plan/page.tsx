@@ -1,0 +1,142 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireRole } from "@/lib/session";
+import { getBatch, loadPlan, breaksFor, type PlanView } from "@/lib/plans";
+import { visibleStudents } from "@/lib/data";
+import { ActionForm } from "../../../action-form";
+import { generateBatchPlan, approvePlan, discardDraft, deleteBreak } from "./actions";
+import { PlanUnits } from "./plan-units";
+import { BreakForm } from "./break-form";
+import { fmt } from "./fmt";
+
+export const metadata: Metadata = { title: "Learning plan" };
+export const instant = false;
+// Drafting a plan with Claude can take up to about a minute.
+export const maxDuration = 60;
+
+export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/plan">) {
+  const me = await requireRole("teacher", "ops", "super_admin");
+  const { id } = await params;
+  const batch = await getBatch(id);
+  if (!batch) notFound();
+
+  const [approved, draft, breaks, students] = await Promise.all([
+    loadPlan(batch, { which: "approved" }),
+    loadPlan(batch, { which: "draft" }),
+    breaksFor(batch),
+    visibleStudents({ batchId: batch.id }),
+  ]);
+  const isOps = me.role === "ops" || me.role === "super_admin";
+
+  return (
+    <>
+      <div>
+        <p className="small muted"><Link href={isOps ? "/ops" : "/teacher"}>← Back</Link></p>
+        <h1>Learning plan</h1>
+        <p className="muted">
+          {batch.name} · {batch.programmeTitle} · {batch.cadence} plan · batch runs {fmt(batch.startsOn)} to {fmt(batch.endsOn)}
+        </p>
+      </div>
+
+      {!approved && !draft && (
+        <section className="card accent stack">
+          <h2>No plan yet</h2>
+          <p>
+            Claude drafts a {batch.cadence} plan from the {batch.programmeCode} modules, the batch dates, any breaks, and the
+            batch&apos;s mix of English levels and scores. No student names are sent. You review and edit it before students see it.
+          </p>
+          <ActionForm
+            action={generateBatchPlan}
+            hidden={{ batchId: batch.id }}
+            label="Draft a plan with AI"
+            pendingLabel="Drafting…"
+            variant="primary"
+            note="This takes up to a minute."
+          />
+        </section>
+      )}
+
+      {draft && <PlanSection plan={draft} title="Draft for review" batchId={batch.id} />}
+      {approved && <PlanSection plan={approved} title="Approved plan (what students see)" batchId={batch.id} hasDraft={!!draft} />}
+
+      <section className="card stack">
+        <h2>Holidays and exam breaks</h2>
+        <p className="small muted">The plan pauses during a break, so every later unit moves back and the end date is recalculated.</p>
+        {breaks.length === 0 ? (
+          <p className="small">No breaks yet.</p>
+        ) : (
+          <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 6 }}>
+            {breaks.map((b) => (
+              <li key={b.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <span>
+                  <strong>{b.label}</strong> <span className="small muted">({b.kind}, {b.scope}{b.student_id ? `: ${students.find((s) => s.studentId === b.student_id)?.name ?? "a student"}` : ""})</span>
+                  <br />
+                  <span className="small">{fmt(b.starts_on)} to {fmt(b.ends_on)}</span>
+                </span>
+                {(b.scope !== "organisation" || isOps) && (
+                  <ActionForm action={deleteBreak} hidden={{ breakId: b.id }} label="Remove" pendingLabel="Removing…" confirm={`Remove ${b.label}? Later units will move back.`} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <details>
+          <summary>Add a break</summary>
+          <BreakForm
+            batchId={batch.id}
+            allowOrg={isOps}
+            students={students.map((s) => ({ id: s.studentId, name: s.name }))}
+          />
+        </details>
+      </section>
+
+      {approved && (
+        <section className="card stack">
+          <h2>Adjust for one student</h2>
+          <p className="small muted">
+            Claude suggests changes for one student, such as extra practice or a faster track, from their level. You approve them.
+          </p>
+          <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 4 }}>
+            {students.map((s) => (
+              <li key={s.studentId}>
+                <Link href={`/batch/${batch.id}/plan/student/${s.studentId}`}>{s.name}</Link>{" "}
+                <span className="small muted">
+                  {[s.background.english_level && `English ${s.background.english_level}`, s.background.assessment_score !== undefined && `score ${s.background.assessment_score}`].filter(Boolean).join(", ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function PlanSection({ plan, title, batchId, hasDraft }: { plan: PlanView; title: string; batchId: string; hasDraft?: boolean }) {
+  const draft = plan.status === "draft";
+  return (
+    <section className={`card stack${draft ? " accent" : ""}`}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+        <div>
+          <h2>{title}</h2>
+          <p className="small muted" style={{ margin: 0 }}>
+            {plan.units.length} {plan.cadence === "weekly" ? "weeks" : "months"} · {fmt(plan.startsOn)} to {fmt(plan.endsOn)}
+            {plan.approvedAt && ` · approved ${new Date(plan.approvedAt).toLocaleDateString("en-IN")}`}
+          </p>
+        </div>
+        {draft && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-start" }}>
+            <ActionForm action={approvePlan} hidden={{ planId: plan.id }} label="Approve plan" pendingLabel="Approving…" variant="primary" />
+            <ActionForm action={discardDraft} hidden={{ planId: plan.id }} label="Discard draft" pendingLabel="Discarding…" confirm="Discard this draft?" />
+          </div>
+        )}
+        {!draft && !hasDraft && (
+          <ActionForm action={generateBatchPlan} hidden={{ batchId }} label="Draft a new version with AI" pendingLabel="Drafting…" note="Up to a minute." />
+        )}
+      </div>
+      {plan.summary && <p className="small" style={{ margin: 0 }}>{plan.summary}</p>}
+      <PlanUnits units={plan.units} cadence={plan.cadence} mode={draft ? "edit" : "view"} />
+    </section>
+  );
+}

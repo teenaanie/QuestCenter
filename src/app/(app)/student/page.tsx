@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { visibleBatches, getSetting, formatDate } from "@/lib/data";
+import { getBatch, planForStudent } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "My journey" };
 
@@ -21,6 +22,10 @@ export default async function StudentHome() {
   ]);
   const batch = batches[0];
   const firstName = me.name.split(" ")[0];
+  const full = batch ? await getBatch(batch.id) : null;
+  const plan = full ? await planForStudent(full, me.profileId) : null;
+  const current = plan?.units.find((u) => u.state === "current" || u.state === "in_progress" || u.state === "overdue")
+    ?? plan?.units.find((u) => u.state === "upcoming");
 
   if (!batch) {
     return (
@@ -46,8 +51,16 @@ export default async function StudentHome() {
       <section className="grid cols-2">
         <div className="card accent stack">
           <h2>My plan</h2>
-          <p className="muted small">A {batch.cadence} plan, made for your background and approved by your teacher.</p>
-          <p className="chip warn">Coming in the next build step</p>
+          {current ? (
+            <>
+              <p className="small muted" style={{ margin: 0 }}>This {plan?.cadence === "weekly" ? "week" : "month"}</p>
+              <p style={{ margin: 0 }}><strong>{current.title}</strong></p>
+              <p className="small" style={{ margin: 0 }}>{plan?.doneCount} of {plan?.units.length} done · {plan?.pace.label}</p>
+            </>
+          ) : (
+            <p className="muted small">Your teacher is preparing your {batch.cadence} plan.</p>
+          )}
+          <p style={{ margin: 0 }}><a className="btn secondary" href="/student/plan">Open my plan</a></p>
         </div>
         <div className="card stack">
           <h2>Ask the tutor</h2>

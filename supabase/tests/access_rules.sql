@@ -93,3 +93,42 @@ select pg_temp.expect('placement change audited', (select count(*) from public.a
 set role anon;
 select pg_temp.expect_refused('anon reads profiles', 'select count(*) from public.profile');
 reset role;
+
+-- ---------------------------------------------------------------- 0002 plans
+-- teacher.one drafts and approves a plan for the Panaah batch; others are limited.
+reset role;
+insert into public.learning_plan (batch_id, cadence, starts_on, source, status)
+select id, 'weekly', starts_on, 'manual', 'approved' from public.batch where name = 'Panaah Data Analytics 2026-27';
+insert into public.plan_unit (plan_id, seq, title)
+select id, 1, 'Week one' from public.learning_plan;
+insert into public.learning_plan (batch_id, cadence, starts_on, source, status)
+select id, 'weekly', starts_on, 'manual', 'draft' from public.batch where name = 'Panaah Data Analytics 2026-27';
+
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('student sees approved plan only',
+  (select count(*) from public.learning_plan where batch_id = (select id from public.batch where name = 'Panaah Data Analytics 2026-27')),
+  case when (select batch_id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student01@example.org')
+            = (select id from public.batch where name = 'Panaah Data Analytics 2026-27') then 1 else 0 end);
+select pg_temp.expect_refused('student approves a plan',
+  $q$select public.approve_plan((select id from public.learning_plan where status = 'draft' limit 1))$q$);
+reset role;
+
+select pg_temp.login('teacher.two@example.org');
+select pg_temp.expect('other teacher cannot see Panaah plans', (select count(*) from public.learning_plan), 0);
+select pg_temp.expect('other teacher cannot add Panaah break',
+  pg_temp.rows_changed($q$insert into public.plan_break (batch_id, kind, label, starts_on, ends_on)
+    select id, 'holiday', 'x', '2027-01-01', '2027-01-02' from public.batch where name = 'Panaah Data Analytics 2026-27'$q$), 0);
+reset role;
+
+select pg_temp.login('teacher.one@example.org');
+select public.approve_plan((select id from public.learning_plan where status = 'draft'));
+select pg_temp.expect('approval archives the old plan',
+  (select count(*) from public.learning_plan where status = 'approved'), 1);
+insert into public.plan_break (batch_id, kind, label, starts_on, ends_on)
+  select id, 'holiday', 'Diwali', '2027-01-01', '2027-01-02' from public.batch where name = 'Panaah Data Analytics 2026-27';
+reset role;
+select pg_temp.expect('approval audited', (select count(*) from public.audit_event where action = 'approve_plan'), 1);
+
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('student calls today', public.my_ai_calls_today('tutor'), 1);
+reset role;

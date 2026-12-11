@@ -27,6 +27,7 @@ export default async function TeacherHome() {
                 {b.partnerName} · {b.programmeTitle} · {formatDate(b.startsOn)} to {formatDate(b.endsOn)} · {rows.length} students
               </p>
             </div>
+            <p style={{ margin: 0 }}><a className="btn secondary" href={`/batch/${b.id}/plan`}>Learning plan and breaks</a></p>
             <StudentsTable rows={rows} />
           </section>
         );
