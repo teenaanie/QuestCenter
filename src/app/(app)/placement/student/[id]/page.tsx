@@ -56,6 +56,7 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
         {enrolment?.status && enrolment.status !== "active" && <> · <span className="chip">{enrolment.status}</span></>}
         {" · "}<a href={`mailto:${profile.email}`}>{profile.email}</a>
         {typeof phone.data === "string" && phone.data && <> · <a href={`tel:${phone.data}`}>{phone.data.replace("+91", "")}</a></>}
+        {me.role !== "placement" && <> · <a href={`/students/${id}/details`}>Details</a></>}
       </p>
 
       <section className="card stack">

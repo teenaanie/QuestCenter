@@ -29,6 +29,7 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/student/tutor", label: "Tutor" },
     { href: "/student/interview", label: "Interviews" },
     { href: "/student/talk", label: "Talk to Us" },
+    { href: "/student/profile", label: "My details" },
     { href: "/report", label: "Reports" },
   ],
   teacher: [

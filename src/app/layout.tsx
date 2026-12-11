@@ -20,6 +20,9 @@ const body = Hanken_Grotesk({
 export const metadata: Metadata = {
   title: { default: "Mera Safar", template: "%s · Mera Safar" },
   description: "Your journey with The Quest Center: plan, learn, practise and get placed.",
+  applicationName: "Mera Safar",
+  appleWebApp: { capable: true, title: "Mera Safar", statusBarStyle: "default" },
+  icons: { apple: "/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {

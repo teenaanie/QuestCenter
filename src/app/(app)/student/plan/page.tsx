@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireRole } from "@/lib/session";
 import { visibleBatches } from "@/lib/data";
 import { getBatch, planForStudent } from "@/lib/plans";
+import { materialsByModule } from "@/lib/materials";
 import { PlanUnits } from "../../batch/[id]/plan/plan-units";
 import { fmt } from "../../batch/[id]/plan/fmt";
 
@@ -13,7 +14,9 @@ export default async function MyPlan() {
   const me = await requireRole("student");
   const [b] = await visibleBatches();
   const batch = b ? await getBatch(b.id) : null;
-  const plan = batch ? await planForStudent(batch, me.profileId) : null;
+  const [plan, materials] = batch
+    ? await Promise.all([planForStudent(batch, me.profileId), materialsByModule(batch.programmeId, batch.modules.map((m) => m.title))])
+    : [null, undefined];
 
   if (!batch || !plan) {
     return (
@@ -45,7 +48,7 @@ export default async function MyPlan() {
           You&apos;re {plan.pace.unitsBehind} {plan.cadence === "weekly" ? "weeks" : "months"} behind. Talk to your teacher, or use Talk to Us, so we can help you catch up.
         </p>
       )}
-      <PlanUnits units={plan.units} cadence={plan.cadence} mode="student" />
+      <PlanUnits units={plan.units} cadence={plan.cadence} mode="student" materials={materials} />
     </>
   );
 }

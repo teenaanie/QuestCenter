@@ -64,7 +64,7 @@ function describeMix(rows: { background: Background }[]): Mix {
 }
 
 export type BatchInfo = {
-  id: string; name: string; startsOn: string; endsOn: string; cadence: Cadence; partnerId: string;
+  id: string; name: string; startsOn: string; endsOn: string; cadence: Cadence; partnerId: string; programmeId: string;
   programmeTitle: string; programmeCode: string; modules: Module[];
 };
 
@@ -72,13 +72,13 @@ export async function getBatch(batchId: string): Promise<BatchInfo | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("batch")
-    .select("id, name, starts_on, ends_on, plan_cadence, partner_id, programme:programme_id(code, title, modules)")
+    .select("id, name, starts_on, ends_on, plan_cadence, partner_id, programme_id, programme:programme_id(code, title, modules)")
     .eq("id", batchId)
     .maybeSingle();
   if (!data) return null;
   const p = Array.isArray(data.programme) ? data.programme[0] : data.programme;
   return {
-    id: data.id, name: data.name, startsOn: data.starts_on, endsOn: data.ends_on,
+    id: data.id, name: data.name, startsOn: data.starts_on, endsOn: data.ends_on, programmeId: data.programme_id,
     cadence: data.plan_cadence as Cadence, partnerId: data.partner_id,
     programmeTitle: p?.title ?? "", programmeCode: p?.code ?? "", modules: (p?.modules ?? []) as Module[],
   };

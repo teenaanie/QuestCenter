@@ -8,6 +8,7 @@ import { ActionForm } from "../../action-form";
 import { startInterview } from "../../interview/actions";
 import { InterviewLog } from "../../placement/interview-log";
 import { placementInterviews } from "@/lib/tracking";
+import { TechnicalStart } from "./technical-start";
 
 export const metadata: Metadata = { title: "Mock interviews" };
 export const instant = false;
@@ -24,10 +25,11 @@ const STATE: Record<string, string> = {
 export default async function StudentInterviewPage() {
   const me = await requireRole("student");
   const supabase = await createClient();
-  const [{ data: sessions }, { data: english }, technicalUrl] = await Promise.all([
+  const [{ data: sessions }, { data: english }, { data: technical }, technicalUrl] = await Promise.all([
     supabase.from("interview_session").select("id, kind, topic_title, attempt_no, state, started_at, ended_at, percent, band")
       .eq("student_id", me.profileId).order("created_at", { ascending: false }),
     supabase.rpc("interview_allowance", { p_student: me.profileId, p_kind: "english" }),
+    supabase.rpc("interview_allowance", { p_student: me.profileId, p_kind: "technical" }),
     getSetting<string>("interview.technical_url", ""),
   ]);
   const jobInterviews = await placementInterviews({ studentId: me.profileId });
@@ -37,6 +39,8 @@ export default async function StudentInterviewPage() {
   const active = rows.find((r) => r.kind === "english" && r.state === "active");
   const englishRows = rows.filter((r) => r.kind === "english" && r.state !== "active");
   const technicalRows = rows.filter((r) => r.kind === "technical");
+  const techAllowance = (technical as { used: number; allowed: number }[] | null)?.[0] ?? { used: 0, allowed: 2 };
+  const techLeft = Math.max(0, techAllowance.allowed - techAllowance.used);
 
   return (
     <>
@@ -82,7 +86,7 @@ export default async function StudentInterviewPage() {
                   <tr key={r.id}>
                     <td>{r.attempt_no}</td>
                     <td><Link href={`/interview/${r.id}`}>{r.topic_title}</Link></td>
-                    <td>{formatDate(r.ended_at ?? r.started_at)}</td>
+                    <td>{formatDate((r.ended_at ?? r.started_at).slice(0, 10))}</td>
                     <td>{r.percent !== null ? `${r.percent}% · ${r.band}` : STATE[r.state]}</td>
                   </tr>
                 ))}
@@ -94,18 +98,29 @@ export default async function StudentInterviewPage() {
 
       <section className="card stack">
         <h2>Technical interview</h2>
-        <p style={{ margin: 0 }}>The technical interview runs on NG&apos;s tool. It opens in a new tab; TQC adds your result here afterwards.</p>
-        {technicalUrl && (
-          <div><a className="btn secondary" href={technicalUrl} target="_blank" rel="noopener noreferrer">Open the technical interview ↗</a></div>
+        <p style={{ margin: 0 }}>
+          The technical interview runs on NG&apos;s tool. It opens in a new tab; TQC adds your result here afterwards.
+          You have {techLeft} of {techAllowance.allowed} attempts left, and an attempt counts as soon as you start it.
+        </p>
+        {!technicalUrl ? (
+          <p className="small muted" style={{ margin: 0 }}>The technical interview link isn&apos;t set up yet.</p>
+        ) : techLeft > 0 ? (
+          <TechnicalStart left={techLeft} />
+        ) : (
+          <p className="small" style={{ margin: 0 }}><span className="chip warn">No attempts left</span> Your teacher can give you another one.</p>
         )}
         {technicalRows.length > 0 ? (
           <ul style={{ margin: 0, paddingLeft: 18 }}>
             {technicalRows.map((r) => (
-              <li key={r.id}><Link href={`/interview/${r.id}`}>{formatDate(r.started_at)}: {r.percent}%{r.band ? ` · ${r.band}` : ""}</Link></li>
+              <li key={r.id}>
+                {r.state === "started"
+                  ? <>Attempt {r.attempt_no}: started on {formatDate(r.started_at.slice(0, 10))}, waiting for TQC to add your result.</>
+                  : <Link href={`/interview/${r.id}`}>{formatDate(r.started_at.slice(0, 10))}: {r.percent}%{r.band ? ` · ${r.band}` : ""}</Link>}
+              </li>
             ))}
           </ul>
         ) : (
-          <p className="small muted" style={{ margin: 0 }}>No technical result yet.</p>
+          <p className="small muted" style={{ margin: 0 }}>No technical attempts yet.</p>
         )}
       </section>
       <section className="card stack">

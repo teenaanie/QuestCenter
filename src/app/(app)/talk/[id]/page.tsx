@@ -41,7 +41,7 @@ export default async function StaffRequest({ params }: PageProps<"/talk/[id]">) 
         <h1>{r.subject}</h1>
         <p className="muted">
           {r.student?.full_name}{batch ? ` · ${batch.name}` : ""} · {TOPIC[r.topic]} · opened {when(r.created_at)}
-          {r.mode === "call" && <strong> · asks for a call or meeting</strong>}
+          {r.mode === "call" && <strong> · asks for a call or meeting{r.preferred_time ? `, best time: ${r.preferred_time}` : ""}</strong>}
         </p>
         {r.flagged && (
           <p className="notice error" role="alert">

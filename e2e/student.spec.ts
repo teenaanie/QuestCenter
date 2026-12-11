@@ -28,6 +28,44 @@ test.describe("Student", () => {
     await expect(page.getByRole("heading", { name: "Technical interview" })).toBeVisible();
   });
 
+  test("my details: fill in goals, then put them back", async ({ page }) => {
+    await go(page, "My details");
+    await expect(page.getByRole("heading", { name: "My details" })).toBeVisible();
+    const goals = page.getByLabel("Goals");
+    const before = await goals.inputValue();
+    const phone = await page.getByLabel("Mobile number").inputValue();
+    await goals.fill("A data analyst job (e2e check)");
+    await page.getByRole("button", { name: "Save details" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Goals")).toHaveValue("A data analyst job (e2e check)");
+    await expect(page.getByLabel("Mobile number")).toHaveValue(phone);
+    await page.getByLabel("Goals").fill(before);
+    await page.getByRole("button", { name: "Save details" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+  });
+
+  test("my details: a wrong mobile number is explained", async ({ page }) => {
+    await go(page, "My details");
+    await page.getByLabel("Mobile number").fill("12345");
+    await page.getByRole("button", { name: "Save details" }).click();
+    await expect(page.getByText(/10-digit/)).toBeVisible();
+  });
+
+  test("technical interview: start asks first and counts attempts", async ({ page }) => {
+    await go(page, "Interviews");
+    await expect(page.getByText(/attempts left, and an attempt counts as soon as you start it/)).toBeVisible();
+    const start = page.getByRole("button", { name: /Start the technical interview/ });
+    await expect(start).toBeVisible();
+    // Cancelling the confirmation records nothing and opens no tab.
+    let opened = false;
+    page.context().once("page", () => { opened = true; });
+    page.once("dialog", (d) => { expect(d.message()).toContain("uses one of your technical interview attempts"); void d.dismiss(); });
+    await start.click();
+    await expect(start).toBeEnabled();
+    expect(opened).toBe(false);
+  });
+
   test("Talk to Us: teacher feedback goes only to the founder", async ({ page }) => {
     await go(page, "Talk to Us");
     await page.getByLabel("Feedback about a teacher or class").check();

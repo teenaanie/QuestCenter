@@ -18,7 +18,7 @@ export const STATUS: Record<string, { label: string; chip: string }> = {
 };
 
 export type RequestRow = {
-  id: string; topic: string; mode: string; subject: string; status: string; flagged: boolean; founder_only?: boolean;
+  id: string; topic: string; mode: string; preferred_time?: string | null; subject: string; status: string; flagged: boolean; founder_only?: boolean;
   created_at: string; updated_at: string; first_response_at: string | null;
   student_id: string; assigned_to: string | null; about_teacher_id: string | null;
 };

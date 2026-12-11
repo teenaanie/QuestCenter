@@ -137,7 +137,7 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
             <tbody>
               {students.map((s) => (
                 <tr key={s.enrolmentId}>
-                  <td>{s.name}</td>
+                  <td>{canEdit ? <a href={`/students/${s.studentId}/details`}>{s.name}</a> : s.name}</td>
                   <td className="small">{s.email}</td>
                   <td className="small">{[s.background.degree, s.background.year, s.background.english_level && `English ${s.background.english_level}`].filter(Boolean).join(" · ") || <span className="muted">–</span>}</td>
                   <td className="small">{signedIn.has(s.studentId) ? "Yes" : <span className="muted">Not yet</span>}</td>

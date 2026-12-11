@@ -2,6 +2,7 @@ import { ActionForm } from "../action-form";
 import { formatDate } from "@/lib/data";
 import { STAGES, OFFER_STAGES, type PlacementInterview } from "@/lib/tracking";
 import { confirmPlacement, logPlacementInterview, updatePlacementStage } from "./actions";
+import { SalaryInput } from "./salary-input";
 
 const TONE: Record<string, string> = { offer: "ok", placed: "ok", not_selected: "risk", offer_withdrawn: "risk", left_job: "warn", declined: "warn", next_round: "warn" };
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}/month`;
@@ -10,7 +11,7 @@ function OfferFields({ salary, joiningOn }: { salary?: number | null; joiningOn?
   return (
     <>
       <label className="small">Monthly salary in ₹ (for an offer or placement)
-        <input name="salary" type="number" inputMode="numeric" min={3000} max={500000} step={500} defaultValue={salary ?? ""} placeholder="e.g. 18000" />
+        <SalaryInput defaultValue={salary} />
       </label>
       <label className="small">Joining date (optional) <input name="joining_on" type="date" defaultValue={joiningOn ?? ""} /></label>
     </>

@@ -42,7 +42,7 @@ export default async function BatchInterviewsPage({ params }: PageProps<"/batch/
         <h1>Interviews</h1>
         <p className="muted">
           {batch.name}. English interviews are AI practice interviews (2 attempts each; you can grant one more with a reason).
-          Technical interviews run on NG&apos;s tool; enter the result here until NG sends results automatically.
+          Technical interviews run on NG&apos;s tool and count when the student starts one; enter the result here until NG sends results automatically. It goes on the attempt they started.
         </p>
       </div>
 
@@ -62,7 +62,9 @@ export default async function BatchInterviewsPage({ params }: PageProps<"/batch/
                     <td>{s.name}</td>
                     <td>{a.used} of {a.allowed}{a.used >= a.allowed && <span className="chip warn" style={{ marginLeft: 6 }}>none left</span>}</td>
                     <td>{best ? <Link href={`/interview/${best.id}`}>{best.percent}% · {best.band}</Link> : english.length ? <Link href={`/interview/${english[0].id}`}>No score yet</Link> : <span className="muted">Not taken</span>}</td>
-                    <td>{tech ? <Link href={`/interview/${tech.id}`}>{tech.percent}%{tech.band ? ` · ${tech.band}` : ""}</Link> : <span className="muted">None</span>}</td>
+                    <td>{!tech ? <span className="muted">None</span>
+                      : tech.state === "started" ? <span className="chip warn">Started, result needed</span>
+                      : <Link href={`/interview/${tech.id}`}>{tech.percent}%{tech.band ? ` · ${tech.band}` : ""}</Link>}</td>
                     <td>
                       <details>
                         <summary className="small">Manage</summary>

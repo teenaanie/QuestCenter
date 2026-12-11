@@ -61,7 +61,7 @@ export default async function Inbox({ searchParams }: PageProps<"/talk">) {
                     <td>
                       {r.flagged && <span className="chip risk" style={{ marginRight: 6 }}>Urgent</span>}
                       <Link href={`/talk/${r.id}`}>{r.subject}</Link>
-                      <div className="small muted">{TOPIC[r.topic]}{r.mode === "call" && " · wants a call"}{r.founder_only && " · founders only"}</div>
+                      <div className="small muted">{TOPIC[r.topic]}{r.mode === "call" && ` · wants a call${r.preferred_time ? ` (${r.preferred_time})` : ""}`}{r.founder_only && " · founders only"}</div>
                     </td>
                     <td>{r.student?.full_name}</td>
                     <td>

@@ -6,6 +6,7 @@ import { visibleBatches, getSetting } from "@/lib/data";
 import type { Citation } from "@/lib/tutor";
 import { SimpleMarkdown } from "../../simple-markdown";
 import { AskForm } from "./ask-form";
+import { FollowUps } from "./follow-ups";
 
 export const metadata: Metadata = { title: "Ask the tutor" };
 export const instant = false;
@@ -52,7 +53,7 @@ export default async function TutorPage() {
       )}
 
       <ol className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 12 }} aria-label="Your questions and answers">
-        {rows.map((r) => (
+        {rows.map((r, i) => (
           <li key={r.id} className="stack" style={{ gap: 6 }}>
             <div className="bubble me"><p style={{ margin: 0 }}>{r.question}</p></div>
             <div className="bubble tutor stack" style={{ gap: 6 }}>
@@ -74,6 +75,7 @@ export default async function TutorPage() {
                 <p className="small" style={{ margin: 0 }}><Link href="/student/talk">Talk to Us</Link>: TQC&apos;s team can help with this.</p>
               )}
             </div>
+            {i === rows.length - 1 && <FollowUps question={r.question} remaining={remaining} />}
           </li>
         ))}
       </ol>

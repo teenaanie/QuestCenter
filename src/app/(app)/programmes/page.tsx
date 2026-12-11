@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatModules, type ModuleInput } from "@/lib/modules";
+import { moduleMatches } from "@/lib/module-match";
 import { ActionForm } from "../action-form";
 import { saveProgramme } from "./actions";
 
@@ -16,6 +17,29 @@ export default async function Programmes() {
   const supabase = await createClient();
   const { data } = await supabase.from("programme").select("id, code, title, hours, modules, active").order("code");
   const rows = data ?? [];
+  // Content coverage (FR-CONT-4): what the tutor and plans can draw on, per module.
+  const [chunks, videos] = await Promise.all([
+    supabase.from("content_chunk").select("programme_id, module_title, source_title, source_kind, source_url").limit(5000),
+    supabase.from("batch_resource").select("title, url, batch:batch_id(programme_id)").eq("kind", "video").eq("active", true).limit(500),
+  ]);
+  const transcribed = new Set((chunks.data ?? []).filter((c) => c.source_kind === "video").map((c) => c.source_url));
+  function coverage(programmeId: string, moduleTitle: string) {
+    const kinds = new Map<string, Set<string>>();
+    for (const c of chunks.data ?? []) {
+      if (c.programme_id !== programmeId || !c.module_title || !moduleMatches(moduleTitle, c.module_title)) continue;
+      if (!kinds.has(c.source_kind)) kinds.set(c.source_kind, new Set());
+      kinds.get(c.source_kind)!.add(c.source_title);
+    }
+    return [...kinds.entries()].map(([k, v]) => `${v.size} ${k}`);
+  }
+  function videoCoverage(programmeId: string) {
+    const list = (videos.data ?? []).filter((v) => {
+      const b = Array.isArray(v.batch) ? v.batch[0] : v.batch;
+      return (b as { programme_id?: string } | null)?.programme_id === programmeId;
+    });
+    const urls = [...new Set(list.map((v) => v.url))];
+    return { total: urls.length, done: urls.filter((u) => transcribed.has(u)).length };
+  }
 
   return (
     <>
@@ -28,8 +52,26 @@ export default async function Programmes() {
           <h2 style={{ margin: 0 }}>{p.code} · {p.title} {!p.active && <span className="chip">Retired</span>}</h2>
           <p className="small muted" style={{ margin: 0 }}>{p.hours} hours · {(p.modules as ModuleInput[]).length} modules</p>
           <ol className="small" style={{ margin: 0 }}>
-            {(p.modules as ModuleInput[]).map((m, i) => <li key={i}>{m.title}{m.hours ? ` (${m.hours} h)` : ""}</li>)}
+            {(p.modules as ModuleInput[]).map((m, i) => {
+              const cov = coverage(p.id, m.title);
+              return (
+                <li key={i}>
+                  {m.title}{m.hours ? ` (${m.hours} h)` : ""}
+                  {" · "}
+                  {cov.length ? <span className="muted">tutor material: {cov.join(", ")}</span> : <span className="chip warn">No TQC material yet</span>}
+                </li>
+              );
+            })}
           </ol>
+          {(() => {
+            const v = videoCoverage(p.id);
+            return (
+              <p className="small" style={{ margin: 0 }}>
+                <strong>Video transcripts:</strong>{" "}
+                {v.total === 0 ? "no videos linked to this programme's batches yet." : `${v.done} of ${v.total} videos have a transcript the tutor can use.`}
+              </p>
+            );
+          })()}
           <details>
             <summary className="small">Edit</summary>
             <ActionForm action={saveProgramme} hidden={{ id: p.id }} label="Save" resetOnSuccess={false}>

@@ -7,6 +7,8 @@ import { getBatch } from "@/lib/plans";
 import { ActionForm } from "../../../action-form";
 import { createFeedbackForm } from "../../../talk/actions";
 import { fmt } from "../plan/fmt";
+import { FormEditor } from "./form-editor";
+import { questionsToText, type Question } from "@/lib/feedback";
 
 export const metadata: Metadata = { title: "Feedback" };
 export const instant = false;
@@ -14,12 +16,15 @@ export const instant = false;
 type Summary = {
   responses: number;
   comments_hidden: boolean;
-  questions: { id: string; label: string; kind: "rating" | "text"; average?: number | null; count?: number; comments?: string[] }[];
+  questions: {
+    id: string; label: string; kind: "rating" | "text" | "choice";
+    average?: number | null; count?: number; comments?: string[]; options?: { label: string; count: number }[];
+  }[];
 };
 
 const DEFAULT_QUESTIONS = [
   "How clear were this week's classes?",
-  "Is the pace right for you? (1 = too slow or too fast, 5 = just right)",
+  "? Is the pace right for you? | Too slow | Just right | Too fast",
   "How helpful is your teacher when you're stuck?",
   "* What should we change or keep doing?",
 ].join("\n");
@@ -37,6 +42,10 @@ export default async function FeedbackPage({ params }: PageProps<"/batch/[id]/fe
     return { form: f, summary: data as Summary | null };
   }));
   const isOps = me.role !== "teacher";
+  const { data: tpl } = await supabase.from("feedback_template").select("id, title, description, questions")
+    .eq("active", true).order("sort").limit(30);
+  const templates = (tpl ?? []).map((t) => ({ id: t.id as string, title: t.title as string, description: t.description as string | null,
+    text: questionsToText(t.questions as Question[]) }));
 
   return (
     <>
@@ -57,7 +66,25 @@ export default async function FeedbackPage({ params }: PageProps<"/batch/[id]/fe
               {summary?.responses ?? 0} answers{form.closes_on ? ` · closes ${fmt(form.closes_on)}` : ""}
             </span>
           </div>
-          {summary?.questions.map((q) => q.kind === "rating" ? (
+          {summary?.questions.map((q) => q.kind === "choice" ? (
+            <div key={q.id}>
+              <div className="small">{q.label} <span className="muted">({q.count ?? 0})</span></div>
+              <ul className="stack" style={{ listStyle: "none", padding: 0, margin: "4px 0 0", gap: 4 }}>
+                {(q.options ?? []).map((o) => {
+                  const pct = q.count ? Math.round((100 * o.count) / q.count) : 0;
+                  return (
+                    <li key={o.label} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span className="small" style={{ flex: "0 0 140px" }}>{o.label}</span>
+                      <div aria-hidden style={{ flex: "0 1 160px", height: 8, background: "var(--teal-50)", borderRadius: 4 }}>
+                        <div style={{ width: `${pct}%`, height: 8, background: "var(--teal-500)", borderRadius: 4 }} />
+                      </div>
+                      <span className="small"><strong>{o.count}</strong> <span className="muted">({pct}%)</span></span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : q.kind === "rating" ? (
             <div key={q.id}>
               <div className="small">{q.label}</div>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -84,12 +111,11 @@ export default async function FeedbackPage({ params }: PageProps<"/batch/[id]/fe
 
       <section className="card stack">
         <h2>Ask for feedback</h2>
+        <p className="small muted" style={{ margin: 0 }}>Every student in the batch gets an alert when you open a form.</p>
         <ActionForm action={createFeedbackForm} hidden={{ batchId: batch.id }} label="Open the form" pendingLabel="Opening…" variant="primary">
-          <label htmlFor="title">Title</label>
-          <input id="title" name="title" maxLength={140} required defaultValue={`Check-in: ${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`} />
-          <label htmlFor="questions">Questions, one per line</label>
-          <textarea id="questions" name="questions" rows={5} defaultValue={DEFAULT_QUESTIONS} />
-          <p className="small muted" style={{ margin: 0 }}>Each line is a 1 to 5 rating. Start a line with * for a written answer.</p>
+          <FormEditor templates={templates}
+            defaultTitle={`Check-in: ${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}`}
+            defaultText={DEFAULT_QUESTIONS} />
           <label htmlFor="closes_on">Closes on (optional)</label>
           <input id="closes_on" name="closes_on" type="date" />
         </ActionForm>

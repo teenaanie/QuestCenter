@@ -20,6 +20,14 @@ for (const who of ["teacher.panaah", "teacher.tqc"] as const) {
       await expect(page.getByRole("heading", { name: "Announcements" })).toBeVisible();
     });
 
+    test("attendance register saves (re-saves today's marks unchanged)", async ({ page }) => {
+      test.skip(who !== "teacher.panaah", "Only the Panaah batch has a class today in the demo data.");
+      await page.getByRole("link", { name: "Take attendance" }).first().click();
+      await expect(page).toHaveURL(/\/attendance/);
+      await page.getByRole("button", { name: "Save register" }).click();
+      await expect(page.getByText(/Register saved for \d+ students/)).toBeVisible({ timeout: 20_000 });
+    });
+
     test("attendance register opens", async ({ page }) => {
       await page.getByRole("link", { name: "Take attendance" }).first().click();
       await expect(page).toHaveURL(/\/attendance/);

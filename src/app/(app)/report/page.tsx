@@ -23,7 +23,12 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
   const now = await nowMs();
   const allBatches = await visibleBatches();
   const batchFilter = typeof sp.batch === "string" ? sp.batch : "";
-  const batches = batchFilter ? allBatches.filter((b) => b.id === batchFilter) : allBatches;
+  const partnerFilter = typeof sp.partner === "string" ? sp.partner : "";
+  const programmeFilter = typeof sp.programme === "string" ? sp.programme : "";
+  const partners = [...new Set(allBatches.map((b) => b.partnerName))].sort();
+  const programmes = [...new Map(allBatches.map((b) => [b.programmeId, b.programmeCode])).entries()];
+  const batches = allBatches.filter((b) => (!batchFilter || b.id === batchFilter)
+    && (!partnerFilter || b.partnerName === partnerFilter) && (!programmeFilter || b.programmeId === programmeFilter));
   const reports = (await Promise.all(batches.map((b) => batchReport(b, now)))).filter((r): r is BatchReport => !!r);
 
   return (
@@ -34,6 +39,18 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
       </div>
       {me.role !== "student" && (
         <form className="card small" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
+          {partners.length > 1 && (
+            <label>Organisation <select name="partner" defaultValue={partnerFilter}>
+              <option value="">All</option>
+              {partners.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select></label>
+          )}
+          {programmes.length > 1 && (
+            <label>Programme <select name="programme" defaultValue={programmeFilter}>
+              <option value="">All</option>
+              {programmes.map(([id, code]) => <option key={id} value={id}>{code}</option>)}
+            </select></label>
+          )}
           <label>Batch <select name="batch" defaultValue={batchFilter}>
             <option value="">All my batches</option>
             {allBatches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}

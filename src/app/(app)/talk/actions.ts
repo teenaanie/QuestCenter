@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { looksDistressed } from "@/lib/tutor";
+import { parseQuestions, cleanAnswers, type Question } from "@/lib/feedback";
 
 export type Result = { ok: boolean; message?: string; helpline?: boolean };
 const Id = z.uuid();
@@ -15,6 +16,7 @@ const NewRequest = z.object({
   subject: z.string().trim().min(3, "Add a short subject.").max(140),
   body: z.string().trim().min(5, "Tell us a little more.").max(4000),
   aboutTeacher: z.union([Id, z.literal("")]).optional(),
+  preferredTime: z.string().trim().max(120, "Keep the preferred time short.").optional(),
 });
 
 /** A student opens a Talk to Us request. */
@@ -23,13 +25,17 @@ export async function openRequest(_: Result | null, form: FormData): Promise<Res
   const p = NewRequest.safeParse({
     topic: form.get("topic"), mode: form.get("mode") ?? "written", subject: form.get("subject"),
     body: form.get("body"), aboutTeacher: form.get("aboutTeacher") ?? "",
+    preferredTime: String(form.get("preferredTime") ?? ""),
   });
   if (!p.success) return { ok: false, message: p.error.issues[0]?.message };
+  const preferred = p.data.mode === "call" ? (p.data.preferredTime ?? "") : "";
+  if (p.data.mode === "call" && preferred.length < 2) return { ok: false, message: "Tell us a good time to call, e.g. weekday evenings after 6." };
   const flagged = looksDistressed(`${p.data.subject} ${p.data.body}`);
 
   const supabase = await createClient();
   const { data, error } = await supabase.from("support_request").insert({
     student_id: me.profileId, topic: p.data.topic, mode: p.data.mode, subject: p.data.subject, flagged,
+    preferred_time: preferred || null,
     about_teacher_id: (p.data.topic === "concern" || p.data.topic === "teacher_feedback") && p.data.aboutTeacher ? p.data.aboutTeacher : null,
   }).select("id").single();
   if (error || !data) {
@@ -89,15 +95,7 @@ export async function answerFeedback(_: Result | null, form: FormData): Promise<
   const supabase = await createClient();
   const { data: f } = await supabase.from("feedback_form").select("questions").eq("id", formId.data).single();
   if (!f) return { ok: false, message: "This form isn't open any more." };
-  const answers: Record<string, string | number> = {};
-  for (const q of f.questions as { id: string; kind: "rating" | "text" }[]) {
-    const v = String(form.get(q.id) ?? "").trim();
-    if (!v) continue;
-    if (q.kind === "rating") {
-      const n = Number(v);
-      if (Number.isInteger(n) && n >= 1 && n <= 5) answers[q.id] = n;
-    } else answers[q.id] = v.slice(0, 1000);
-  }
+  const answers = cleanAnswers(f.questions as Question[], (id) => String(form.get(id) ?? ""));
   if (Object.keys(answers).length === 0) return { ok: false, message: "Answer at least one question." };
   const { error } = await supabase.from("feedback_response").insert({ form_id: formId.data, student_id: me.profileId, answers });
   if (error) return { ok: false, message: error.code === "23505" ? "You've already answered this one. Thank you!" : "Couldn't send. Please try again." };
@@ -105,33 +103,27 @@ export async function answerFeedback(_: Result | null, form: FormData): Promise<
   return { ok: true, message: "Thank you. Your teacher sees only the combined answers, never your name." };
 }
 
-const FormQuestions = z.array(z.object({
-  kind: z.enum(["rating", "text"]),
-  label: z.string().trim().min(3).max(200),
-})).min(1).max(12);
-
 /** A teacher or ops creates a feedback form for a batch. */
 export async function createFeedbackForm(_: Result | null, form: FormData): Promise<Result> {
   const me = await requireRole("teacher", "ops", "super_admin");
   const batchId = Id.safeParse(form.get("batchId"));
   const title = z.string().trim().min(3, "Give the form a title.").max(140).safeParse(form.get("title"));
   if (!batchId.success || !title.success) return { ok: false, message: title.error?.issues[0]?.message ?? "Reload and try again." };
-  const lines = String(form.get("questions") ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
-  const qs = FormQuestions.safeParse(lines.map((l) => {
-    const rating = /^\*/.test(l) ? false : true; // lines starting with * are free-text
-    return { kind: rating ? "rating" : "text", label: l.replace(/^\*\s*/, "") };
-  }));
-  if (!qs.success) return { ok: false, message: "Add 1 to 12 questions, one per line." };
+  const qs = parseQuestions(String(form.get("questions") ?? ""));
+  if (!qs.ok) return { ok: false, message: qs.message };
   const closes = String(form.get("closes_on") ?? "");
   const supabase = await createClient();
   const { error } = await supabase.from("feedback_form").insert({
     batch_id: batchId.data, title: title.data, created_by: me.profileId,
-    questions: qs.data.map((q, i) => ({ id: `q${i + 1}`, ...q })),
+    questions: qs.questions,
     closes_on: /^\d{4}-\d{2}-\d{2}$/.test(closes) ? closes : null,
   });
-  if (error) return { ok: false, message: "Couldn't create the form." };
+  if (error) {
+    console.error("feedback form failed", { code: error.code });
+    return { ok: false, message: "Couldn't create the form." };
+  }
   revalidatePath(`/batch/${batchId.data}/feedback`);
-  return { ok: true, message: "Form opened. Students in this batch see it under Talk to Us." };
+  return { ok: true, message: "Form opened. Students in this batch got an alert and see it under Talk to Us." };
 }
 
 export async function markAllRead(): Promise<Result> {

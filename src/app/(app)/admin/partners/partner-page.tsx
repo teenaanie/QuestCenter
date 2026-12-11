@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/data";
 import { showPhone } from "@/lib/phone";
 import { isStaff, managesPartner } from "@/lib/access";
 import { ActionForm } from "../../action-form";
+import { PlanTemplate } from "./plan-template";
 import {
   makePrimary, removeContact, saveBatch, saveContact, savePartner, saveStaff, setBatchArchived, setPartnerActive, setPartnerTeacher,
 } from "./actions";
@@ -415,6 +416,7 @@ export function BatchFields({ programmes, v, partners }: {
         <option value="" disabled>Choose…</option>
         {programmes.map((p) => <option key={p.id} value={p.id}>{p.code}: {p.title}</option>)}
       </select></label>
+      {!v && <PlanTemplate />}
       <div className="grid cols-2" style={{ gap: 8 }}>
         <label className="small">Starts <input type="date" name="starts_on" required defaultValue={v?.starts_on ?? ""} /></label>
         <label className="small">Ends (planned) <input type="date" name="ends_on" required defaultValue={v?.planned_ends_on ?? ""} /></label>

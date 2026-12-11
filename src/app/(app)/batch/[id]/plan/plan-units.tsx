@@ -1,4 +1,5 @@
 import type { PlanUnitView } from "@/lib/plans";
+import type { Material } from "@/lib/materials";
 import type { UnitState } from "@/lib/schedule";
 import { ActionForm } from "../../../action-form";
 import { updateUnit, setProgress } from "./actions";
@@ -20,7 +21,9 @@ export function PlanUnits({
   units,
   cadence,
   mode,
+  materials,
 }: {
+  materials?: Map<string, Material[]>;
   units: PlanUnitView[];
   cadence: "weekly" | "monthly";
   mode: "edit" | "view" | "student";
@@ -52,6 +55,19 @@ export function PlanUnits({
               </ul>
             )}
             {u.tips && <p className="small muted" style={{ margin: 0 }}>Tip: {u.tips}</p>}
+            {mode !== "edit" && u.moduleTitle && (materials?.get(u.moduleTitle)?.length ?? 0) > 0 && (
+              <details className="small">
+                <summary>TQC material for this {unitWord.toLowerCase()} ({materials!.get(u.moduleTitle)!.length})</summary>
+                <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                  {materials!.get(u.moduleTitle)!.map((m) => (
+                    <li key={`${m.kind}-${m.title}`}>
+                      {m.url ? <a href={m.url} target="_blank" rel="noopener noreferrer">{m.title}</a> : m.title}
+                      <span className="muted"> · {m.kind}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
 
             {mode === "edit" && (
               <details>

@@ -7,6 +7,7 @@ import { visibleStudents } from "@/lib/data";
 import { ActionForm } from "../../../action-form";
 import { generateBatchPlan, approvePlan, discardDraft, deleteBreak } from "./actions";
 import { PlanUnits } from "./plan-units";
+import { materialsByModule, type Material } from "@/lib/materials";
 import { BreakForm } from "./break-form";
 import { fmt } from "./fmt";
 
@@ -21,11 +22,12 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
   const batch = await getBatch(id);
   if (!batch) notFound();
 
-  const [approved, draft, breaks, students] = await Promise.all([
+  const [approved, draft, breaks, students, materials] = await Promise.all([
     loadPlan(batch, { which: "approved" }),
     loadPlan(batch, { which: "draft" }),
     breaksFor(batch),
     visibleStudents({ batchId: batch.id }),
+    materialsByModule(batch.programmeId, batch.modules.map((m) => m.title)),
   ]);
   const isOps = me.role === "ops" || me.role === "super_admin";
 
@@ -58,7 +60,7 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
       )}
 
       {draft && <PlanSection plan={draft} title="Draft for review" batchId={batch.id} />}
-      {approved && <PlanSection plan={approved} title="Approved plan (what students see)" batchId={batch.id} hasDraft={!!draft} />}
+      {approved && <PlanSection plan={approved} title="Approved plan (what students see)" batchId={batch.id} hasDraft={!!draft} materials={materials} />}
 
       <section className="card stack">
         <h2>Holidays and exam breaks</h2>
@@ -113,7 +115,7 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
   );
 }
 
-function PlanSection({ plan, title, batchId, hasDraft }: { plan: PlanView; title: string; batchId: string; hasDraft?: boolean }) {
+function PlanSection({ plan, title, batchId, hasDraft, materials }: { plan: PlanView; title: string; batchId: string; hasDraft?: boolean; materials?: Map<string, Material[]> }) {
   const draft = plan.status === "draft";
   return (
     <section className={`card stack${draft ? " accent" : ""}`}>
@@ -136,7 +138,7 @@ function PlanSection({ plan, title, batchId, hasDraft }: { plan: PlanView; title
         )}
       </div>
       {plan.summary && <p className="small" style={{ margin: 0 }}>{plan.summary}</p>}
-      <PlanUnits units={plan.units} cadence={plan.cadence} mode={draft ? "edit" : "view"} />
+      <PlanUnits units={plan.units} cadence={plan.cadence} mode={draft ? "edit" : "view"} materials={draft ? undefined : materials} />
     </section>
   );
 }

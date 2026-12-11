@@ -637,3 +637,120 @@ select pg_temp.expect('only founders were alerted',
 select pg_temp.login('ops.demo@example.org');
 select pg_temp.expect_refused('bad English level refused', $q$select public.update_setting('placement.suggest_english', '"Z9"')$q$);
 reset role;
+
+-- ---------------------------------------------------------------- 0013 student details, technical start
+-- A student fills in their own details; the plan's view of them follows.
+select pg_temp.login('student01@example.org');
+select public.save_student_details(app.me(), '{"phone":"98765 43210","degree":"BCom","year_of_study":"Final year","english_level":"B1","goals":"Data analyst job","device":"shared_phone","connectivity":"patchy","date_of_birth":"2009-05-01"}');
+select pg_temp.expect('own details saved', (select count(*) from public.student_detail where profile_id = app.me() and phone = '+919876543210' and degree = 'BCom' and device = 'shared_phone'), 1);
+select pg_temp.expect('plan background follows', (select count(*) from public.enrolment where student_id = app.me() and status = 'active' and background->>'english_level' = 'B1' and background->>'degree' = 'BCom'), 1);
+select pg_temp.expect_refused('bad phone refused', $q$select public.save_student_details(app.me(), '{"phone":"12345"}')$q$);
+select pg_temp.expect_refused('bad device refused', $q$select public.save_student_details(app.me(), '{"device":"tablet"}')$q$);
+select pg_temp.expect_refused('cannot edit another student', $q$select public.save_student_details((select id from public.profile where email = 'student02@example.org'), '{"goals":"x"}')$q$);
+select pg_temp.expect_refused('cannot record own parent consent', $q$select public.record_parent_consent(app.me(), true)$q$);
+reset role;
+select pg_temp.login('ops.demo@example.org');
+select public.record_parent_consent((select id from public.profile where email = 'student01@example.org'), true);
+select pg_temp.expect('staff record parent consent', (select count(*) from public.student_detail d join public.profile p on p.id = d.profile_id where p.email = 'student01@example.org' and d.parent_consent_on = current_date), 1);
+select public.save_student_details((select id from public.profile where email = 'student01@example.org'), '{"phone":"98765 43210","degree":"BCom","goals":"Analyst"}');
+select pg_temp.expect('staff edit keeps consent', (select count(*) from public.student_detail d join public.profile p on p.id = d.profile_id where p.email = 'student01@example.org' and d.parent_consent_on is not null and d.goals = 'Analyst'), 1);
+reset role;
+select pg_temp.login('placement.demo@example.org');
+select pg_temp.expect('placement cannot read the details table', (select count(*) from public.student_detail), 0);
+select pg_temp.expect('placement sees the phone only', (public.student_contact((select id from public.profile where email = 'student01@example.org')) = '+919876543210')::int, 1);
+select pg_temp.expect_refused('placement cannot edit details', $q$select public.save_student_details((select id from public.profile where email = 'student01@example.org'), '{"goals":"x"}')$q$);
+reset role;
+
+-- A technical attempt counts when the student presses Start; the score goes on that attempt.
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('one technical attempt used before', (select used from public.interview_allowance(app.me(), 'technical')), 1);
+select public.start_technical_interview();
+select pg_temp.expect('start counts as an attempt', (select used from public.interview_allowance(app.me(), 'technical')), 2);
+select pg_temp.expect_refused('no third start', $q$select public.start_technical_interview()$q$);
+reset role;
+select pg_temp.login('ops.demo@example.org');
+select pg_temp.expect_refused('only students start', $q$select public.start_technical_interview()$q$);
+select public.record_technical_result((select id from public.profile where email = 'student01@example.org'), 64, 'Fair', 'NG round 2', '2026-12-11');
+select pg_temp.expect('result attached to the started attempt',
+  (select count(*) from public.interview_session s join public.profile p on p.id = s.student_id
+    where p.email = 'student01@example.org' and s.kind = 'technical'), 2);
+select pg_temp.expect('no started attempt left',
+  (select count(*) from public.interview_session s join public.profile p on p.id = s.student_id
+    where p.email = 'student01@example.org' and s.kind = 'technical' and s.state = 'started'), 0);
+select pg_temp.expect('start is audited', (select count(*) from public.audit_event where action = 'start_technical_interview'), 1);
+reset role;
+
+-- ---- 0014 feedback, alerts
+reset role;
+select set_config('t.fb_s', (select id::text from public.profile where email = 'student01@example.org'), false);
+select set_config('t.fb_b', (select batch_id::text from public.enrolment where student_id = current_setting('t.fb_s')::uuid and status = 'active' limit 1), false);
+select set_config('t.fb_t', (select p.email from public.batch_teacher bt join public.profile p on p.id = bt.teacher_id
+                              where bt.batch_id = current_setting('t.fb_b')::uuid limit 1), false);
+
+-- Templates: staff read them, students don't, teachers can't change them.
+select pg_temp.login(current_setting('t.fb_t'));
+select pg_temp.expect('teacher sees the 3 templates', (select count(*) from public.feedback_template where active), 3);
+select pg_temp.expect('teacher cannot edit templates',
+  pg_temp.rows_changed($q$update public.feedback_template set title = title || '!'$q$), 0);
+-- A choice question needs 2 to 6 distinct options.
+select pg_temp.expect_refused('a choice question with one option is refused',
+  $q$insert into public.feedback_form (batch_id, title, questions) values (current_setting('t.fb_b')::uuid, 'Bad form',
+     '[{"id":"q1","kind":"choice","label":"Pick one","options":["Only"]}]')$q$);
+select pg_temp.expect_refused('repeated options are refused',
+  $q$insert into public.feedback_form (batch_id, title, questions) values (current_setting('t.fb_b')::uuid, 'Bad form',
+     '[{"id":"q1","kind":"choice","label":"Pick one","options":["Yes","yes"]}]')$q$);
+insert into public.feedback_form (batch_id, title, questions)
+values (current_setting('t.fb_b')::uuid, 'Choice check-in',
+  '[{"id":"q1","kind":"choice","label":"How is the pace?","options":["Too slow","Just right","Too fast"]},
+    {"id":"q2","kind":"rating","label":"How clear were the classes?"}]');
+reset role;
+select pg_temp.expect('students of the batch are alerted when a form opens',
+  (select count(*) from public.notification where profile_id = current_setting('t.fb_s')::uuid
+     and kind = 'feedback_open' and title = 'New feedback form: Choice check-in'), 1);
+
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('student cannot read templates', (select count(*) from public.feedback_template), 0);
+select pg_temp.expect_refused('an answer that is not an option is refused',
+  $q$insert into public.feedback_response (form_id, student_id, answers)
+     values ((select id from public.feedback_form where title = 'Choice check-in'), app.me(), '{"q1":"Whatever"}')$q$);
+insert into public.feedback_response (form_id, student_id, answers)
+values ((select id from public.feedback_form where title = 'Choice check-in'), app.me(), '{"q1":"Just right","q2":4}');
+reset role;
+select pg_temp.login(current_setting('t.fb_t'));
+select pg_temp.expect('summary counts each option',
+  (select (o->>'count')::int from jsonb_array_elements(
+     public.feedback_summary((select id from public.feedback_form where title = 'Choice check-in'))->'questions') q,
+     jsonb_array_elements(q->'options') o where o->>'label' = 'Just right'), 1);
+reset role;
+
+-- A call request keeps the preferred time.
+select pg_temp.login('student01@example.org');
+insert into public.support_request (student_id, topic, mode, subject, preferred_time)
+values (app.me(), 'placement', 'call', 'Call about placement', 'Weekday evenings after 6');
+select pg_temp.expect('preferred time is saved',
+  (select count(*) from public.support_request where preferred_time = 'Weekday evenings after 6'), 1);
+reset role;
+
+-- Plan behind: a 10-week plan that started 12 weeks ago with nothing done.
+select pg_temp.expect('units due: 2 weekly units, no breaks, 15 days in',
+  app.plan_units_due(current_date - 15, 'weekly', 10, '{}', current_date), 2);
+select pg_temp.expect('a break pushes units later',
+  app.plan_units_due(current_date - 15, 'weekly', 10, array[daterange(current_date - 15, current_date - 9, '[]')], current_date), 1);
+select pg_temp.expect('not started yet', app.plan_units_due(current_date + 3, 'weekly', 10, '{}', current_date), -1);
+insert into public.learning_plan (batch_id, student_id, cadence, starts_on, source, status, approved_at)
+values (current_setting('t.fb_b')::uuid, current_setting('t.fb_s')::uuid, 'weekly', current_date - 84, 'adjusted', 'approved', now());
+insert into public.plan_unit (plan_id, seq, title)
+select lp.id, g, 'Unit ' || g from public.learning_plan lp, generate_series(1, 10) g
+ where lp.student_id = current_setting('t.fb_s')::uuid and lp.status = 'approved';
+select app.send_plan_behind_alerts();
+select pg_temp.expect('a student behind the plan is alerted',
+  (select count(*) from public.notification where profile_id = current_setting('t.fb_s')::uuid and kind = 'plan_behind'), 1);
+select pg_temp.expect('their teacher gets a batch summary',
+  (select count(*) from public.notification n join public.profile p on p.id = n.profile_id
+    where p.email = current_setting('t.fb_t') and n.kind = 'plan_behind_batch'), 1);
+select app.send_plan_behind_alerts();
+select pg_temp.expect('at most one alert a week',
+  (select count(*) from public.notification where profile_id = current_setting('t.fb_s')::uuid and kind = 'plan_behind'), 1);
+select pg_temp.login('student01@example.org');
+select pg_temp.expect_refused('students cannot run the alert job', $q$select app.send_plan_behind_alerts()$q$);
+reset role;

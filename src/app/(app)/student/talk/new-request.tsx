@@ -1,13 +1,77 @@
 "use client";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { openRequest, type Result } from "../../talk/actions";
 
+const DRAFT_KEY = "mera-safar:talk-draft";
+type Draft = { topic?: string; mode?: string; subject?: string; body?: string; preferredTime?: string; aboutTeacher?: string };
+
+/**
+ * A new Talk to Us request. What the student types is kept in this browser tab
+ * (sessionStorage) until it is sent, so a sign-out or a failed send never costs
+ * them their message.
+ */
 export function NewRequest({ teachers }: { teachers: { id: string; name: string }[] }) {
   const [state, run, pending] = useActionState<Result | null, FormData>(openRequest, null);
   const [topic, setTopic] = useState("course");
+  const [mode, setMode] = useState("written");
+  const formRef = useRef<HTMLFormElement>(null);
+  // The draft being put back, until its topic and mode are in state.
+  const restoring = useRef<Draft | null>(null);
+
+  // Put back an unsent draft after the page loads.
+  useEffect(() => {
+    let d: Draft = {};
+    try { d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "{}") as Draft; } catch { return; }
+    const f = formRef.current;
+    if (!f || !(d.subject || d.body || d.preferredTime)) return;
+    restoring.current = d;
+    /* eslint-disable react-hooks/set-state-in-effect -- restoring a saved draft once, after mount */
+    if (d.topic) setTopic(d.topic);
+    if (d.mode) setMode(d.mode);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    for (const k of ["subject", "body", "preferredTime"] as const) {
+      const el = f.elements.namedItem(k) as HTMLInputElement | HTMLTextAreaElement | null;
+      if (el && d[k]) el.value = d[k];
+    }
+    if (d.aboutTeacher) requestAnimationFrame(() => {
+      const el = f.elements.namedItem("aboutTeacher") as HTMLSelectElement | null;
+      if (el) el.value = d.aboutTeacher!;
+    });
+  }, []);
+
+  // A successful send clears the draft and the form.
+  useEffect(() => {
+    if (state?.ok) {
+      sessionStorage.removeItem(DRAFT_KEY);
+      formRef.current?.reset();
+    }
+  }, [state]);
+
+  const save = () => {
+    const f = formRef.current;
+    if (!f) return;
+    const r = restoring.current;
+    if (r) {
+      // Don't overwrite the saved draft before its topic and mode are back.
+      if ((r.topic && r.topic !== topic) || (r.mode && r.mode !== mode)) return;
+      restoring.current = null;
+    }
+    const v = (k: string) => (f.elements.namedItem(k) as HTMLInputElement | null)?.value ?? "";
+    const d: Draft = { topic, mode, subject: v("subject"), body: v("body"), preferredTime: v("preferredTime"), aboutTeacher: v("aboutTeacher") };
+    if (d.subject || d.body || d.preferredTime) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+    else sessionStorage.removeItem(DRAFT_KEY);
+  };
+  // Topic and mode live in state, so save after they change too.
+  useEffect(save, [topic, mode]);
 
   return (
-    <form action={run} className="card stack" style={{ gap: 10 }}>
+    <form ref={formRef} onInput={save}
+      onSubmit={(e) => {
+        // Sent by hand so the fields are never cleared on a failed send.
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => run(data));
+      }} className="card stack" style={{ gap: 10 }}>
       <h2>Start a conversation</h2>
       <fieldset className="stack" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
         <legend className="small" style={{ marginBottom: 4 }}>What is it about?</legend>
@@ -48,12 +112,17 @@ export function NewRequest({ teachers }: { teachers: { id: string; name: string 
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="small" style={{ marginBottom: 4 }}>How should we reply?</legend>
         <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
-          <input type="radio" name="mode" value="written" defaultChecked style={{ width: "auto", minHeight: 0 }} /> A written reply here
+          <input type="radio" name="mode" value="written" checked={mode === "written"} onChange={() => setMode("written")} style={{ width: "auto", minHeight: 0 }} /> A written reply here
         </label>
         <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
-          <input type="radio" name="mode" value="call" style={{ width: "auto", minHeight: 0 }} /> A call or meeting
+          <input type="radio" name="mode" value="call" checked={mode === "call"} onChange={() => setMode("call")} style={{ width: "auto", minHeight: 0 }} /> A call or meeting
         </label>
       </fieldset>
+      {/* Always in the page (hidden for a written reply) so a saved draft can fill it. */}
+      <div hidden={mode !== "call"}>
+        <label htmlFor="preferredTime">When is a good time to call you?</label>
+        <input id="preferredTime" name="preferredTime" maxLength={120} required={mode === "call"} placeholder="e.g. weekday evenings after 6" />
+      </div>
       {state?.helpline && (
         <p className="notice error" role="alert" style={{ margin: 0 }}>
           You&apos;re not alone. If you feel unsafe or overwhelmed right now, please call <strong>Tele-MANAS on <a href="tel:14416">14416</a></strong>: free, any time.

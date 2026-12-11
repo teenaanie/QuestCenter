@@ -43,7 +43,7 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
   const supabase = await createClient();
   const { data: b } = await supabase
     .from("batch")
-    .select("id, name, partner_id, starts_on, ends_on, planned_ends_on, archived, plan_cadence, partner:partner_id(name), programme:programme_id(code, title, hours, modules)")
+    .select("id, name, partner_id, programme_id, starts_on, ends_on, planned_ends_on, archived, plan_cadence, partner:partner_id(name), programme:programme_id(code, title, hours, modules)")
     .eq("id", batchId)
     .maybeSingle();
   if (!b) return null;
@@ -58,7 +58,7 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
   const programme = one(b.programme) as { code: string; title: string; hours: number; modules: Module[] } | undefined;
   const all = (resources.data ?? []) as Resource[];
   const breaks = await breaksFor({
-    id: b.id, name: b.name, startsOn: b.starts_on, endsOn: b.ends_on, cadence: b.plan_cadence, partnerId: b.partner_id,
+    id: b.id, name: b.name, startsOn: b.starts_on, endsOn: b.ends_on, cadence: b.plan_cadence, partnerId: b.partner_id, programmeId: b.programme_id,
     programmeTitle: programme?.title ?? "", programmeCode: programme?.code ?? "", modules: programme?.modules ?? [],
   });
 

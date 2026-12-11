@@ -7,11 +7,12 @@ import { ActionForm } from "../../action-form";
 import { answerFeedback } from "../../talk/actions";
 import { TOPIC, STATUS, when, type RequestRow } from "../../talk/shared";
 import { NewRequest } from "./new-request";
+import type { Question } from "@/lib/feedback";
 
 export const metadata: Metadata = { title: "Talk to Us" };
 export const instant = false;
 
-type FormRow = { id: string; title: string; closes_on: string | null; questions: { id: string; kind: "rating" | "text"; label: string }[] };
+type FormRow = { id: string; title: string; closes_on: string | null; questions: Question[] };
 
 export default async function TalkPage() {
   const me = await requireRole("student");
@@ -59,6 +60,17 @@ export default async function TalkPage() {
                     </label>
                   ))}
                   <span className="small muted">1 = poor, 5 = excellent</span>
+                </div>
+              </fieldset>
+            ) : q.kind === "choice" ? (
+              <fieldset key={q.id} style={{ border: 0, padding: 0, margin: 0 }}>
+                <legend className="small" style={{ marginBottom: 4 }}>{q.label}</legend>
+                <div className="stack" style={{ gap: 4 }}>
+                  {q.options.map((o) => (
+                    <label key={o} style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
+                      <input type="radio" name={q.id} value={o} style={{ width: "auto", minHeight: 0 }} /> {o}
+                    </label>
+                  ))}
                 </div>
               </fieldset>
             ) : (

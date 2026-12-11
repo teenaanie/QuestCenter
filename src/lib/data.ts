@@ -113,8 +113,11 @@ function one<T>(v: T | T[] | null | undefined): T | undefined {
   return Array.isArray(v) ? v[0] : (v ?? undefined);
 }
 
+/** "12 Dec 2026". Takes a date ("2026-12-12") or a full timestamp, shown as the IST date. */
 export function formatDate(iso: string) {
-  return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const opts = { day: "numeric", month: "short", year: "numeric" } as const;
+  if (iso.length > 10) return new Date(iso).toLocaleDateString("en-IN", { ...opts, timeZone: "Asia/Kolkata" });
+  return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", opts);
 }
 
 /** The current time, read inside an async server step so render stays pure. */

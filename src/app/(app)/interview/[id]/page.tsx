@@ -73,7 +73,10 @@ export default async function InterviewPage({ params }: PageProps<"/interview/[i
       )}
       {s.state === "abandoned" && <section className="card"><p className="muted" style={{ margin: 0 }}>This interview was left without finishing, so there is no report.</p></section>}
 
-      {s.kind === "technical" && (
+      {s.kind === "technical" && s.state === "started" && (
+        <section className="card"><p className="muted" style={{ margin: 0 }}>Started on NG&apos;s tool. TQC will add the result here.</p></section>
+      )}
+      {s.kind === "technical" && s.state !== "started" && (
         <section className="card stack">
           <p className="stat">{s.percent ?? "–"}%</p>
           {s.band && <p style={{ margin: 0 }}>{s.band}</p>}

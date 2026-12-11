@@ -21,6 +21,17 @@ test("tutor answers a course question from TQC material, with its source", async
   console.log("Tutor answer:", (await answer.innerText()).slice(0, 400));
 });
 
+test("tutor explains its last answer more simply when asked", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page, "student");
+  await page.goto("/student/tutor");
+  const before = await page.locator(".bubble.tutor").count();
+  test.skip(before === 0, "Needs an earlier answer to follow up on.");
+  await page.getByRole("button", { name: "Explain simpler" }).click();
+  await expect(page.locator(".bubble.tutor")).toHaveCount(before + 1, { timeout: 60_000 });
+  console.log("Simpler:", (await page.locator(".bubble.tutor").last().innerText()).slice(0, 300));
+});
+
 test("tutor labels an answer that isn't in TQC material", async ({ page }) => {
   test.setTimeout(90_000);
   await signIn(page, "student");
@@ -31,4 +42,53 @@ test("tutor labels an answer that isn't in TQC material", async ({ page }) => {
   await expect(answer).toContainText(/join/i, { timeout: 60_000 });
   await expect(answer).toContainText("Not from TQC material");
   console.log("Tutor answer:", (await answer.innerText()).slice(0, 400));
+});
+
+test("teacher asks AI to adjust one student's plan, then discards it", async ({ page }) => {
+  test.setTimeout(150_000);
+  await signIn(page, "teacher.panaah");
+  await page.getByRole("link", { name: /Panaah/ }).first().click();
+  await page.getByRole("link", { name: /Learning plan/ }).first().click();
+  const adjust = page.locator("section").filter({ has: page.getByRole("heading", { name: "Adjust for one student" }) });
+  await adjust.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/plan\/student\//);
+  const discard = page.getByRole("button", { name: "Discard" });
+  if (await discard.count()) await discard.first().click();
+  await page.getByRole("button", { name: "Suggest an adjustment with AI" }).click();
+  await expect(page.getByRole("button", { name: "Discard" })).toBeVisible({ timeout: 120_000 });
+  console.log("Adjusted plan:", (await page.locator("main:visible").first().innerText()).slice(0, 500).replace(/\s+/g, " "));
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByRole("button", { name: "Suggest an adjustment with AI" })).toBeVisible({ timeout: 20_000 });
+});
+
+/** Uses one of the demo student's two English attempts: run only with AI_FINISH=1, then give the attempt back. */
+test("student finishes a typed English interview and gets a scored report", async ({ page }) => {
+  test.skip(!process.env.AI_FINISH, "Set AI_FINISH=1: this uses one English attempt.");
+  test.setTimeout(240_000);
+  await signIn(page, "student");
+  await page.goto("/student/interview");
+  const active = page.getByRole("link", { name: "Continue your interview" });
+  if (await active.count()) await active.first().click();
+  else await page.getByRole("button", { name: "Start this interview" }).first().click();
+  await page.getByRole("button", { name: /Start the interview|Continue the interview/ }).click();
+  const typeInstead = page.getByRole("button", { name: "Type instead" });
+  await page.waitForTimeout(2000);
+  if (await typeInstead.count()) await typeInstead.click();
+  const answers = [
+    "My name is Priya. I finished my BCom this year and now I am learning data analytics at The Quest Center.",
+    "I like working with numbers. Last month I made a Tableau chart of our college canteen sales and found the busiest day.",
+    "In Pandas I can clean data, group it and find averages. I am still practising joins and charts in Matplotlib.",
+    "In five years I want to work as a data analyst in a good company and help my family. I will keep improving my English too.",
+  ];
+  for (const a of answers) {
+    const before = await page.locator(".bubble.tutor").count();
+    const box = page.getByLabel("Your answer");
+    await expect(box).toBeEnabled({ timeout: 60_000 });
+    await box.fill(a);
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(page.locator(".bubble.tutor")).toHaveCount(before + 1, { timeout: 60_000 });
+  }
+  await page.getByRole("button", { name: /Finish and see my report|Finish anyway/ }).click();
+  await expect(page.getByText(/\b(A1|A2|B1|B2|C1)\b/).first()).toBeVisible({ timeout: 120_000 });
+  console.log("Report:", (await page.locator("main:visible").first().innerText()).slice(0, 600).replace(/\s+/g, " "));
 });
