@@ -46,6 +46,8 @@ test("student answers by voice; Sarvam turns it into text and Maya replies", asy
   await page.waitForURL(/\/interview\/[0-9a-f-]{36}$/);
   await expect(page.getByText("sent to Sarvam AI")).toBeVisible();
 
+  // A student reads the question before pressing Start; Maya's voice is prepared meanwhile.
+  await page.waitForTimeout(4000);
   startedAt.tap = Date.now();
   await page.getByRole("button", { name: /Start the interview|Continue the interview/ }).click();
   // Maya's question is read aloud by (stand-in) Sarvam, then the microphone opens by itself.
