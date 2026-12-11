@@ -77,7 +77,7 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
                           </td>
                           <td className="small">{l.attendance?.percent != null ? `${l.attendance.percent}%` : "–"}</td>
                           <td className="small">{l.due ? `${Math.min(l.handedIn, l.due)}/${l.due}` : "–"}{l.avgScorePct != null && ` · avg ${l.avgScorePct}%`}</td>
-                          <td className="small">{l.pace ? (l.pace.atRisk ? `${l.pace.unitsBehind} behind` : "On track") : "–"}</td>
+                          <td className="small">{l.pace ? (l.pace.unitsBehind > 0 ? <span className={l.pace.atRisk ? "chip risk" : ""}>{l.pace.unitsBehind} behind</span> : l.pace.label === "ahead" ? "Ahead" : "On track") : "–"}</td>
                           <td className="small">{l.bestEnglish != null ? `${l.bestEnglish}%${l.bestLevel ? ` · ${l.bestLevel}` : ""}` : "–"}</td>
                           <td className="small">{l.latestTechnical != null ? `${l.latestTechnical}%` : "–"}</td>
                           <td className="small">{j ? `${j.n} · ${STAGES[j.stage as keyof typeof STAGES] ?? j.stage}` : "–"}</td>

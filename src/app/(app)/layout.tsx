@@ -54,6 +54,16 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
   ],
 };
 
+// A student who has completed their course (and has no running batch) keeps
+// what still matters after the course: interviews, the certificate, help.
+const ALUMNI = [
+  { href: "/student", label: "My journey" },
+  { href: "/student/interview", label: "Interviews" },
+  { href: "/student/certificate", label: "My certificate" },
+  { href: "/student/talk", label: "Talk to Us" },
+  { href: "/student/profile", label: "My details" },
+];
+
 const ROLE_LABEL: Record<Role, string> = {
   student: "Student",
   teacher: "Teacher",
@@ -97,7 +107,13 @@ async function RoleNav() {
   const { count } = await supabase.from("notification").select("id", { count: "exact", head: true })
     .eq("profile_id", me.profileId).is("read_at", null);
   const alerts = { href: "/notifications", label: count ? `Alerts (${count})` : "Alerts" };
-  return <SideNav items={[...NAV[me.role], alerts]} />;
+  let items = NAV[me.role];
+  if (me.role === "student") {
+    const { data: places } = await supabase.from("enrolment").select("status").eq("student_id", me.profileId).limit(20);
+    const statuses = (places ?? []).map((p) => p.status);
+    if (!statuses.includes("active") && statuses.includes("completed")) items = ALUMNI;
+  }
+  return <SideNav items={[...items, alerts]} />;
 }
 
 async function SignedInFooter() {

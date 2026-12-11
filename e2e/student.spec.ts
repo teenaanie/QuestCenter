@@ -17,6 +17,9 @@ test.describe("Student", () => {
     await go(page, "My batch");
     await expect(page.getByRole("heading", { name: "My batch" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Batch content" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Google Classroom/ }).first()).toHaveAttribute("href", /^https:\/\/classroom\.google\.com\//);
+    await expect(page.getByText(/Mon.*10:00/).first()).toBeVisible();
+    await expect(page.getByText("Assignment 2 due on Saturday")).toBeVisible();
     await go(page, "Attendance");
     await expect(page.getByRole("heading", { name: "Every class" })).toBeVisible();
   });
@@ -85,7 +88,7 @@ test.describe("Alumni (completed the course)", () => {
 
   test("gets a certificate that anyone can check", async ({ page, browser }) => {
     await expect(page.getByRole("heading", { name: /You completed the course/ })).toBeVisible();
-    await page.getByRole("link", { name: "My certificate" }).click();
+    await page.getByRole("link", { name: "My certificate" }).first().click();
     await expect(page.getByText("Certificate of completion")).toBeVisible();
     const code = (await page.locator(".certificate strong").last().innerText()).trim();
     expect(code).toMatch(/^[A-Z0-9]{10}$/);
@@ -96,6 +99,14 @@ test.describe("Alumni (completed the course)", () => {
     await expect(p.getByText("Genuine certificate")).toBeVisible();
     await expect(p.getByRole("heading", { name: "Demo Alumni" })).toBeVisible();
     await anon.close();
+  });
+
+  test("has the reduced alumni menu", async ({ page }) => {
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await expect(nav.getByRole("link", { name: "My certificate" })).toBeVisible();
+    for (const gone of ["My plan", "Attendance", "Tutor", "Reports"]) {
+      await expect(nav.getByRole("link", { name: gone, exact: true })).toHaveCount(0);
+    }
   });
 
   test("job interviews show the confirmed placement", async ({ page }) => {
