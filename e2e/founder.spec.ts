@@ -9,7 +9,7 @@ test.describe("Founder", () => {
   test("menu follows the founder's journey", async ({ page }) => {
     await expect(page).toHaveURL(/\/ops/);
     const items = await menu(page);
-    for (const label of ["Dashboard", "Partners", "Teachers", "Students", "Batches", "Programmes", "Placement", "Talk to Us", "Reports", "Settings"]) {
+    for (const label of ["Dashboard", "Partners", "Teachers", "Students", "Batches", "Programmes", "Feedback templates", "Placement", "Talk to Us", "Reports", "Settings"]) {
       expect(items).toContain(label);
     }
   });
@@ -52,6 +52,20 @@ test.describe("Founder", () => {
     await row.getByText("Edit").click();
     await row.getByRole("button", { name: "Remove" }).click();
     await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
+  });
+
+  test("feedback templates: edit form is filled in, saves, and refuses a bad question", async ({ page }) => {
+    await go(page, "Feedback templates");
+    const card = page.getByRole("region", { name: "Course check-in" });
+    await card.getByText("Edit").click();
+    await expect(card.getByLabel("Questions, one per line")).toHaveValue(/^\? How is the pace\? \| Too slow \| Just right \| Too fast$/m);
+    await card.getByRole("button", { name: "Save template" }).click();
+    await expect(card.getByText("Saved. New forms will use this version.")).toBeVisible({ timeout: 20_000 });
+    const add = page.locator("section").filter({ has: page.getByRole("heading", { name: "Add a template" }) });
+    await add.getByLabel("Title").fill("Should not be saved");
+    await add.getByLabel("Questions, one per line").fill("? Pick one | Only option");
+    await add.getByRole("button", { name: "Add template" }).click();
+    await expect(add.getByText(/a choice needs 2 to 6 options/)).toBeVisible();
   });
 
   test("programmes, teachers, students and placement pages load", async ({ page }) => {

@@ -754,3 +754,27 @@ select pg_temp.expect('at most one alert a week',
 select pg_temp.login('student01@example.org');
 select pg_temp.expect_refused('students cannot run the alert job', $q$select app.send_plan_behind_alerts()$q$);
 reset role;
+
+-- ---- 0015 feedback template editing
+reset role;
+select set_config('t.ops', (select email from public.profile where role = 'ops' limit 1), false);
+select pg_temp.login(current_setting('t.fb_t'));
+select pg_temp.expect_refused('a teacher cannot save a template',
+  $q$select public.save_feedback_template(null, 'Teacher tries', null, '[{"id":"q1","kind":"rating","label":"How was it?"}]')$q$);
+reset role;
+select pg_temp.login(current_setting('t.ops'));
+select pg_temp.expect('ops cannot write the table directly',
+  pg_temp.rows_changed($q$update public.feedback_template set sort = sort + 1$q$), 0);
+select set_config('t.tpl', public.save_feedback_template(null, 'Ops test template', 'x',
+  '[{"id":"q1","kind":"choice","label":"Pace?","options":["Slow","Fine"]}]', 50, true)::text, false);
+select public.save_feedback_template(current_setting('t.tpl')::uuid, 'Ops test template', 'y',
+  '[{"id":"q1","kind":"text","label":"Anything else?"}]', 50, false);
+select pg_temp.expect('ops edits and retires a template',
+  (select count(*) from public.feedback_template where id = current_setting('t.tpl')::uuid and not active and description = 'y'), 1);
+select pg_temp.expect_refused('a template with an invalid choice is refused',
+  $q$select public.save_feedback_template(null, 'Bad one', null, '[{"id":"q1","kind":"choice","label":"Pace?","options":["Only"]}]')$q$);
+select pg_temp.expect_refused('a duplicate title is refused',
+  $q$select public.save_feedback_template(null, 'course check-in', null, '[{"id":"q1","kind":"rating","label":"How was it?"}]')$q$);
+reset role;
+select pg_temp.expect('template saves are audited',
+  (select count(*) from public.audit_event where action = 'save_feedback_template' and entity_id = current_setting('t.tpl')), 2);

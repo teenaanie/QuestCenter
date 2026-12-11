@@ -11,6 +11,7 @@ const TQC_STAFF = [
   { href: "/students", label: "Students" },
   { href: "/admin/batches", label: "Batches" },
   { href: "/programmes", label: "Programmes" },
+  { href: "/admin/feedback-templates", label: "Feedback templates" },
   { href: "/placement", label: "Placement" },
   { href: "/talk", label: "Talk to Us" },
   { href: "/report", label: "Reports" },
