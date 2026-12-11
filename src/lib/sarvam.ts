@@ -72,6 +72,34 @@ export async function textToSpeech(text: string): Promise<{ wavBase64: string; c
   return { wavBase64: pieces.length === 1 ? pieces[0] : joinWavs(pieces), characters: input.length };
 }
 
+/**
+ * Splits a reply into at most `parts` pieces at sentence ends, so each can be
+ * voiced at the same time. Short text stays whole (one request is quicker).
+ */
+export function splitForSpeech(text: string, parts = 3, minChars = 120): string[] {
+  const t = text.trim();
+  if (t.length < minChars) return [t];
+  const sentences = t.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g)?.map((x) => x.trim()).filter(Boolean) ?? [t];
+  if (sentences.length <= 1) return [t];
+  const target = t.length / Math.min(parts, sentences.length);
+  const out: string[] = [];
+  let cur = "";
+  for (const s of sentences) {
+    if (cur && cur.length + s.length / 2 > target && out.length < parts - 1) { out.push(cur); cur = s; }
+    else cur = cur ? `${cur} ${s}` : s;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+/** Reads `text` aloud with its sentences voiced in parallel, joined into one WAV in order. */
+export async function textToSpeechFast(text: string): Promise<{ wavBase64: string; characters: number }> {
+  const pieces = splitForSpeech(text.slice(0, TTS_MAX_CHARS));
+  if (pieces.length === 1) return textToSpeech(pieces[0]);
+  const done = await Promise.all(pieces.map((p) => textToSpeech(p)));
+  return { wavBase64: joinWavs(done.map((d) => d.wavBase64)), characters: done.reduce((n, d) => n + d.characters, 0) };
+}
+
 /** Joins base64 WAV files that share a format into one. Falls back to the first if they can't be read. */
 export function joinWavs(pieces: string[]): string {
   try {

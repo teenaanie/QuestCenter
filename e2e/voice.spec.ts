@@ -24,6 +24,20 @@ test("student answers by voice; Sarvam turns it into text and Maya replies", asy
   const speech: string[] = [];
   page.on("response", (r) => { if (/\/api\/interview\/.+\/(speech|transcribe)$/.test(r.url())) speech.push(`${r.url().split("/").pop()} ${r.status()}`); });
 
+  // Timing: when each answer is sent, and when Maya's voice starts playing.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __plays: number[] };
+    w.__plays = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (this.src.length > 200) w.__plays.push(Date.now());   // not the silent unlock clip
+      return play.call(this);
+    };
+  });
+  let sentAt = 0;
+  page.on("request", (r) => { if (r.method() === "POST" && r.headers()["next-action"] && !sentAt && speech.includes("transcribe 200")) sentAt = Date.now(); });
+  const startedAt = { tap: 0 };
+
   await signIn(page, "student");
   await page.goto("/student/interview");
   const active = page.getByRole("link", { name: "Continue your interview" });
@@ -32,6 +46,7 @@ test("student answers by voice; Sarvam turns it into text and Maya replies", asy
   await page.waitForURL(/\/interview\/[0-9a-f-]{36}$/);
   await expect(page.getByText("sent to Sarvam AI")).toBeVisible();
 
+  startedAt.tap = Date.now();
   await page.getByRole("button", { name: /Start the interview|Continue the interview/ }).click();
   // Maya's question is read aloud by (stand-in) Sarvam, then the microphone opens by itself.
   await expect.poll(() => speech.some((s) => s === "speech 200"), { timeout: 20_000 }).toBe(true);
@@ -43,5 +58,9 @@ test("student answers by voice; Sarvam turns it into text and Maya replies", asy
   await expect(page.locator(".bubble.me").filter({ hasText: "spoken" }).first()).toBeVisible();
   // Maya answers (a real Claude reply).
   await expect(page.locator(".bubble.tutor")).toHaveCount(2, { timeout: 45_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __plays: number[] }).__plays.length), { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
+  const plays = await page.evaluate(() => (window as unknown as { __plays: number[] }).__plays);
+  console.log(`TIMING first question: ${plays[0] - startedAt.tap} ms from Start to Maya's voice`);
+  console.log(`TIMING reply: ${plays[1] - sentAt} ms from sending the answer to Maya's voice`);
   await page.close();
 });

@@ -68,6 +68,8 @@ export function InterviewClient(props: {
   const recording = useRef<{ stop: () => void; cancel: () => void } | null>(null);
   // One player for every reply: a phone lets a player that a tap started keep playing, but blocks a new one made later.
   const player = useRef<HTMLAudioElement | null>(null);
+  // Maya's lines already voiced by Sarvam, by turn: the next question is ready before it is needed, and "Hear again" is instant.
+  const voiced = useRef(new Map<string, Promise<string | null>>());
   const heard = useRef("");
   const silence = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noSpeech = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -114,16 +116,34 @@ export function InterviewClient(props: {
     synth.speak(u);
   }), []);
 
+  /** Sarvam's voice for one of Maya's lines: the one already prepared, or asked for now. Null if it can't be had. */
+  const voiceFor = useCallback((turnId: string) => {
+    let p = voiced.current.get(turnId);
+    if (!p) {
+      p = fetch(`/api/interview/${props.sessionId}/speech`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ turn_id: turnId }),
+      }).then(async (res) => (res.ok ? String((await res.json()).audio_base64 ?? "") || null : null)).catch(() => null);
+      voiced.current.set(turnId, p);
+      // A failure isn't kept, so a later "Hear again" asks again.
+      void p.then((a) => { if (!a) voiced.current.delete(turnId); });
+    }
+    return p;
+  }, [props.sessionId]);
+
+  // Prepare the question on screen while the student reads it, so Maya speaks as soon as they press Start.
+  useEffect(() => {
+    if (!server || props.over) return;
+    const last = [...props.initialTurns].reverse().find((t) => t.speaker === "partner");
+    if (last) void voiceFor(last.id);
+  }, [server, props.over, props.initialTurns, voiceFor]);
+
   /** Maya's line read aloud: Sarvam's voice when set up, the browser's otherwise (and if Sarvam fails). */
   const say = useCallback(async (t: { id: string; text: string }, onRequest = false) => {
     if (!state.current.readAloud && !onRequest) return;
     if (server && !t.id.startsWith("local-")) {
       try {
-        const res = await fetch(`/api/interview/${props.sessionId}/speech`, {
-          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ turn_id: t.id }),
-        });
-        if (res.ok) {
-          const { audio_base64 } = await res.json();
+        const audio_base64 = await voiceFor(t.id);
+        if (audio_base64) {
           const a = (player.current ??= new Audio());
           a.src = `data:audio/wav;base64,${audio_base64}`;
           const played = await new Promise<"played" | "blocked">((resolve) => {
@@ -139,7 +159,7 @@ export function InterviewClient(props: {
       } catch { /* fall back to the browser voice */ }
     }
     await browserSay(t.text);
-  }, [server, props.sessionId, browserSay]);
+  }, [server, voiceFor, browserSay]);
 
   const submit = useCallback(async (text: string, inputMode: "voice" | "text", timing?: Timing, reuseId?: string) => {
     const clean = text.trim();
@@ -150,7 +170,7 @@ export function InterviewClient(props: {
     setTurns((x) => [...x.filter((t) => t.id !== temp.id), temp]);
     let reply: TurnView | null = null;
     try {
-      const r = await sendTurn({ sessionId: props.sessionId, clientId: id, text: clean, inputMode, timing });
+      const r = await sendTurn({ sessionId: props.sessionId, clientId: id, text: clean, inputMode, timing, voice: server && state.current.readAloud });
       if (!r.ok) {
         setTurns((x) => x.filter((t) => t.id !== temp.id));
         if (r.code === "NOT_ACTIVE") { router.refresh(); return; }
@@ -162,6 +182,7 @@ export function InterviewClient(props: {
       if (r.over) setOver(true);
       if (r.note) setNotice(r.note);
       reply = r.partner;
+      if (r.partner && r.audio) voiced.current.set(r.partner.id, Promise.resolve(r.audio));
     } catch {
       setTurns((x) => x.filter((t) => t.id !== temp.id));
       setRetry({ id, text: clean, inputMode, timing });

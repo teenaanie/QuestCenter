@@ -8,7 +8,7 @@
 import { getMe } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { getSetting } from "@/lib/data";
-import { sarvamConfigured } from "@/lib/sarvam";
+import { sarvamConfigured, textToSpeechFast, TTS_MODEL } from "@/lib/sarvam";
 
 export type VoiceCaps = { server: boolean; notice: string };
 
@@ -58,6 +58,25 @@ export async function logVoice(row: { profileId: string; sessionId: string; mode
     prompt_version: "voice-v1", audio_ms: row.audioMs ?? 0, characters: row.characters ?? 0, latency_ms: row.latencyMs, status: row.status,
   });
   if (error) console.error("ai_usage insert failed", { code: error.code, job: "interview_voice" });
+}
+
+/**
+ * Maya's line in Sarvam's voice, for the reply a student is waiting on. Never
+ * throws: null means "no server voice", and the screen falls back to fetching
+ * it again or to the browser voice. `allowed` is the cap check, started early.
+ */
+export async function speakReply(args: { profileId: string; sessionId: string; text: string; allowed: Promise<boolean> }): Promise<string | null> {
+  if (!(await args.allowed)) return null;
+  const started = Date.now();
+  try {
+    const { wavBase64, characters } = await textToSpeechFast(args.text);
+    await logVoice({ profileId: args.profileId, sessionId: args.sessionId, model: TTS_MODEL(), characters, latencyMs: Date.now() - started, status: "ok" });
+    return wavBase64;
+  } catch (e) {
+    console.error("interview voice failed", { error: e instanceof Error ? e.message : "unknown" });
+    await logVoice({ profileId: args.profileId, sessionId: args.sessionId, model: TTS_MODEL(), latencyMs: Date.now() - started, status: "error:tts" });
+    return null;
+  }
 }
 
 export function voiceErrorResponse(e: unknown) {

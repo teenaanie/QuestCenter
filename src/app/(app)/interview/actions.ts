@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { AiUnavailable } from "@/lib/ai";
+import { checkVoiceCap, speakReply } from "@/lib/interview/voice";
+import { sarvamConfigured } from "@/lib/sarvam";
 import { topicById } from "@/lib/interview/content";
 import { HARD_STOP_MS, TARGET_END_MS } from "@/lib/interview/director";
 import { evaluateInterview, partnerTurn, type StoredTurn } from "@/lib/interview/run";
@@ -30,7 +32,9 @@ export type TurnView = {
 };
 
 export type SendResult =
-  | { ok: true; learner: TurnView; partner: TurnView | null; remainingMs: number; over: boolean; note?: string }
+  | { ok: true; learner: TurnView; partner: TurnView | null; remainingMs: number; over: boolean; note?: string;
+      /** Maya's reply already voiced by Sarvam (base64 WAV), when the screen asked for it. */
+      audio?: string | null }
   | { ok: false; code: "TIME_UP" | "NOT_ACTIVE" | "TOO_MANY" | "INVALID" | "FAILED"; message: string };
 
 const Send = z.object({
@@ -39,6 +43,8 @@ const Send = z.object({
   text: z.string().trim().min(1, "Say or type something first.").max(1200, "Please keep each answer under 1,200 characters."),
   inputMode: z.enum(["voice", "text"]),
   timing: z.object({ delay_ms: z.number().int().min(0).max(600_000), speak_ms: z.number().int().min(0).max(600_000).nullable() }).optional(),
+  /** Voice the reply on the server in this same request (Sarvam read-aloud is on). */
+  voice: z.boolean().optional(),
 });
 
 const TURN_COLUMNS = "id, seq, speaker, text, input_mode, disputed, elapsed_ms, generation, timing";
@@ -56,7 +62,7 @@ export async function sendTurn(input: z.input<typeof Send>): Promise<SendResult>
   const me = await requireRole("student");
   const parsed = Send.safeParse(input);
   if (!parsed.success) return { ok: false, code: "INVALID", message: parsed.error.issues[0]?.message ?? "That answer could not be sent." };
-  const { sessionId, clientId, text, inputMode, timing } = parsed.data;
+  const { sessionId, clientId, text, inputMode, timing, voice } = parsed.data;
 
   const { supabase, s } = await loadOwnActive(sessionId, me.profileId);
   if (!s || s.state !== "active") return { ok: false, code: "NOT_ACTIVE", message: "This interview has ended." };
@@ -87,7 +93,11 @@ export async function sendTurn(input: z.input<typeof Send>): Promise<SendResult>
   if (e1 || !learner) return { ok: false, code: "FAILED", message: "Your answer couldn't be saved. Check your connection and send it again." };
 
   const turns: StoredTurn[] = [...all, learner as unknown as StoredTurn];
+  // The voice budget is checked while Claude writes the reply.
+  const voiceAllowed = voice && sarvamConfigured() ? checkVoiceCap().then(() => true, () => false) : Promise.resolve(false);
   const reply = await partnerTurn({ profileId: me.profileId, sessionId, bundle, turns, elapsedMs: elapsed, latest: text });
+  // Sarvam voices the reply while it is being saved.
+  const audioP = speakReply({ profileId: me.profileId, sessionId, text: reply.text, allowed: voiceAllowed });
   const { data: partner } = await supabase.from("interview_turn").insert({
     session_id: sessionId, seq: seq + 1, speaker: "partner", text: reply.text, elapsed_ms: Date.now() - new Date(s.started_at).getTime(),
     input_mode: "system",
@@ -98,6 +108,7 @@ export async function sendTurn(input: z.input<typeof Send>): Promise<SendResult>
     ok: true, learner: view(learner as unknown as TurnView), partner: partner ? view(partner as unknown as TurnView) : null,
     remainingMs: Math.max(0, TARGET_END_MS - elapsed), over: reply.direction.conversation_over,
     note: reply.origin === "fallback" ? "The AI was slow, so a standard question was used." : undefined,
+    audio: partner ? await audioP : null,
   };
 }
 
