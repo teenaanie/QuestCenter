@@ -235,3 +235,64 @@ reset role;
 select pg_temp.login(current_setting('t.ot'));
 select pg_temp.expect_refused('other teacher cannot summarise', $q$select public.feedback_summary((select id from public.feedback_form))$q$);
 reset role;
+
+-- ---------------------------------------------------------------- 0005 interviews
+select pg_temp.login('teacher.two@example.org');
+select pg_temp.expect_refused('teacher cannot start an interview', $q$select public.start_interview('X','X','Hello there?','a')$q$);
+reset role;
+
+select pg_temp.login('student01@example.org');
+select set_config('t.s1', public.start_interview('TQC_DA_ROLE', 'Mock', 'Hello, tell me about yourself?', 'about')::text, false);
+select pg_temp.expect('starting again resumes the same interview',
+  (public.start_interview('TQC_DA_ROLE', 'Mock', 'Hello?', 'about') = current_setting('t.s1')::uuid)::int, 1);
+select pg_temp.expect('opening line written', (select count(*) from public.interview_turn), 1);
+insert into public.interview_turn (session_id, seq, speaker, text, elapsed_ms, input_mode)
+  values (current_setting('t.s1')::uuid, 1, 'learner', 'I am a student of data analytics from Pune', 5000, 'text');
+select pg_temp.expect('answer counts as attempt 1', (select used from public.interview_allowance(app.me(), 'english')), 1);
+select pg_temp.expect('two attempts allowed', (select allowed from public.interview_allowance(app.me(), 'english')), 2);
+select pg_temp.expect('student cannot write a score directly', pg_temp.rows_changed($q$update public.interview_session set percent = 100$q$), 0);
+select pg_temp.expect_refused('cannot save a report before scoring',
+  $q$select public.save_interview_report(current_setting('t.s1')::uuid, 'scored', 90, 'B2', '{}')$q$);
+select pg_temp.expect('scoring begins', public.begin_interview_scoring(current_setting('t.s1')::uuid)::int, 1);
+select pg_temp.expect_refused('no turns once scoring',
+  $q$insert into public.interview_turn (session_id, seq, speaker, text, elapsed_ms) values (current_setting('t.s1')::uuid, 2, 'learner', 'more words', 9000)$q$);
+select public.save_interview_report(current_setting('t.s1')::uuid, 'scored', 55, 'Intermediate (B1)', '{"next_goal":"x"}');
+select pg_temp.expect('unverified from own session', (select count(*) from public.interview_session where verified = false and state = 'scored'), 1);
+select pg_temp.expect_refused('cannot overwrite a saved report',
+  $q$select public.save_interview_report(current_setting('t.s1')::uuid, 'scored', 99, 'C1', '{}')$q$);
+select pg_temp.expect_refused('student cannot grant themselves attempts',
+  $q$select public.grant_interview_attempt(app.me(), 'english', 'please')$q$);
+-- second attempt, then the cap
+select set_config('t.s2', public.start_interview('CV_INTRO', 'Intro', 'Hi?', 'name')::text, false);
+insert into public.interview_turn (session_id, seq, speaker, text, elapsed_ms) values (current_setting('t.s2')::uuid, 1, 'learner', 'hello', 1000);
+select public.begin_interview_scoring(current_setting('t.s2')::uuid);
+select pg_temp.expect_refused('third attempt refused', $q$select public.start_interview('CV_JOB', 'Job', 'Hi?', 'interest')$q$);
+reset role;
+
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('student reads own transcript', (select count(*) from public.interview_turn), 4);
+reset role;
+select pg_temp.login(current_setting('t.bt'));
+select pg_temp.expect('their teacher reads the transcript', (select count(*) from public.interview_turn), 4);
+select public.grant_interview_attempt((select id from public.profile where email = 'student01@example.org'), 'english', 'Was unwell during attempt 2');
+reset role;
+select pg_temp.login(current_setting('t.ot'));
+select pg_temp.expect('other teacher sees no transcript', (select count(*) from public.interview_turn), 0);
+select pg_temp.expect_refused('other teacher cannot grant',
+  $q$select public.grant_interview_attempt((select id from public.profile where email = 'student01@example.org'), 'english', 'x y z')$q$);
+reset role;
+select pg_temp.login('partner.panaah@example.org');
+select pg_temp.expect('partner never reads transcripts', (select count(*) from public.interview_turn), 0);
+reset role;
+select pg_temp.login('placement.demo@example.org');
+select pg_temp.expect('placement sees scores', (select count(*) from public.interview_session), 2);
+select pg_temp.expect('placement does not read transcripts', (select count(*) from public.interview_turn), 0);
+select public.record_technical_result((select id from public.profile where email = 'student01@example.org'), 72, 'Good', 'NG round 1', '2026-12-10');
+reset role;
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('grant allows a third attempt', (select allowed from public.interview_allowance(app.me(), 'english')), 3);
+select pg_temp.expect('student told about the grant', (select count(*) from public.notification where kind = 'interview'), 1);
+select pg_temp.expect('student sees technical result', (select count(*) from public.interview_session where kind = 'technical' and percent = 72), 1);
+reset role;
+select pg_temp.expect('grant and result audited',
+  (select count(*) from public.audit_event where action in ('grant_interview_attempt','record_technical_result')), 2);

@@ -1,0 +1,110 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { formatDate, getSetting } from "@/lib/data";
+import { TOPICS } from "@/lib/interview/content";
+import { ActionForm } from "../../action-form";
+import { startInterview } from "../../interview/actions";
+
+export const metadata: Metadata = { title: "Mock interviews" };
+export const instant = false;
+
+type Session = {
+  id: string; kind: "english" | "technical"; topic_title: string | null; attempt_no: number; state: string;
+  started_at: string; ended_at: string | null; percent: number | null; band: string | null;
+};
+
+const STATE: Record<string, string> = {
+  active: "In progress", scoring: "Report not ready", scored: "Scored", unscored: "No score (too short)", abandoned: "Left early",
+};
+
+export default async function StudentInterviewPage() {
+  const me = await requireRole("student");
+  const supabase = await createClient();
+  const [{ data: sessions }, { data: english }, technicalUrl] = await Promise.all([
+    supabase.from("interview_session").select("id, kind, topic_title, attempt_no, state, started_at, ended_at, percent, band")
+      .eq("student_id", me.profileId).order("created_at", { ascending: false }),
+    supabase.rpc("interview_allowance", { p_student: me.profileId, p_kind: "english" }),
+    getSetting<string>("interview.technical_url", ""),
+  ]);
+  const rows = (sessions ?? []) as Session[];
+  const allowance = (english as { used: number; allowed: number }[] | null)?.[0] ?? { used: 0, allowed: 2 };
+  const left = Math.max(0, allowance.allowed - allowance.used);
+  const active = rows.find((r) => r.kind === "english" && r.state === "active");
+  const englishRows = rows.filter((r) => r.kind === "english" && r.state !== "active");
+  const technicalRows = rows.filter((r) => r.kind === "technical");
+
+  return (
+    <>
+      <div>
+        <p className="small muted"><Link href="/student">← My journey</Link></p>
+        <h1>Mock interviews</h1>
+        <p className="muted">Practise before the real thing. Each report shows what went well and what to say differently.</p>
+      </div>
+
+      <section className="card accent stack">
+        <h2>English interview</h2>
+        <p style={{ margin: 0 }}>
+          A spoken practice interview with an AI partner, about 15 minutes. You can speak or type.{" "}
+          <strong>{left} of {allowance.allowed} attempts left.</strong>
+        </p>
+        <p className="small muted" style={{ margin: 0 }}>An attempt counts once you give your first answer. If you need another, ask your teacher.</p>
+        {active ? (
+          <div><Link className="btn primary" href={`/interview/${active.id}`}>Continue your interview</Link></div>
+        ) : left > 0 ? (
+          <div className="stack" style={{ gap: 12 }}>
+            {TOPICS.map((t) => (
+              <div key={t.topic.id} className="stack" style={{ gap: 4, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+                <strong>{t.topic.title}</strong>
+                <span className="small muted">{t.topic.summary}</span>
+                <ActionForm action={startInterview} hidden={{ topic: t.topic.id }} label="Start this interview" pendingLabel="Starting…"
+                  variant={t.topic.id === TOPICS[0].topic.id ? "primary" : "secondary"} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="notice info" style={{ margin: 0 }}>You&apos;ve used all your attempts. Your teacher can give you another one.</p>
+        )}
+      </section>
+
+      {englishRows.length > 0 && (
+        <section className="card stack">
+          <h2>Your English interviews</h2>
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Attempt</th><th>Topic</th><th>Date</th><th>Result</th></tr></thead>
+              <tbody>
+                {englishRows.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.attempt_no}</td>
+                    <td><Link href={`/interview/${r.id}`}>{r.topic_title}</Link></td>
+                    <td>{formatDate(r.ended_at ?? r.started_at)}</td>
+                    <td>{r.percent !== null ? `${r.percent}% · ${r.band}` : STATE[r.state]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <section className="card stack">
+        <h2>Technical interview</h2>
+        <p style={{ margin: 0 }}>The technical interview runs on NG&apos;s tool. It opens in a new tab; TQC adds your result here afterwards.</p>
+        {technicalUrl && (
+          <div><a className="btn secondary" href={technicalUrl} target="_blank" rel="noopener noreferrer">Open the technical interview ↗</a></div>
+        )}
+        {technicalRows.length > 0 ? (
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {technicalRows.map((r) => (
+              <li key={r.id}><Link href={`/interview/${r.id}`}>{formatDate(r.started_at)}: {r.percent}%{r.band ? ` · ${r.band}` : ""}</Link></li>
+            ))}
+          </ul>
+        ) : (
+          <p className="small muted" style={{ margin: 0 }}>No technical result yet.</p>
+        )}
+      </section>
+    </>
+  );
+}

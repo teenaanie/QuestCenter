@@ -15,12 +15,13 @@ export default async function StudentHome() {
   const me = await requireRole("student");
   const supabase = await createClient();
 
-  const [batches, teachers, technicalUrl, maxAttempts] = await Promise.all([
+  const [batches, teachers, technicalUrl, allowance] = await Promise.all([
     visibleBatches(),
     supabase.from("profile").select("full_name").eq("role", "teacher").limit(10),
     getSetting<string>("interview.technical_url", ""),
-    getSetting<number>("interview.max_attempts", 2),
+    supabase.rpc("interview_allowance", { p_student: me.profileId, p_kind: "english" }),
   ]);
+  const english = (allowance.data as { used: number; allowed: number }[] | null)?.[0] ?? { used: 0, allowed: 2 };
   const batch = batches[0];
   const firstName = me.name.split(" ")[0];
   const full = batch ? await getBatch(batch.id) : null;
@@ -70,7 +71,7 @@ export default async function StudentHome() {
         </div>
         <div className="card stack">
           <h2>Practice interviews</h2>
-          <p className="small">English conversation: 0 of {maxAttempts} attempts used.</p>
+          <p className="small">English interview: {english.used} of {english.allowed} attempts used.</p>
           <p className="small">
             Technical interview:{" "}
             {technicalUrl ? (
@@ -79,6 +80,7 @@ export default async function StudentHome() {
               "link not set yet"
             )}
           </p>
+          <p style={{ margin: 0 }}><Link className="btn secondary" href="/student/interview">Practise an interview</Link></p>
         </div>
         <div className="card stack">
           <h2>Talk to Us</h2>

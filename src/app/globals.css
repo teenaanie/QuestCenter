@@ -158,3 +158,6 @@ input, select, textarea {
 .md code { background: var(--teal-50); padding: 1px 5px; border-radius: 4px; font-size: 0.92em; }
 pre.code { background: #0f2326; color: #e6f3f4; padding: 10px 12px; border-radius: 8px; overflow-x: auto; margin: 0 0 8px; font-size: 0.88rem; }
 pre.code code { background: none; padding: 0; color: inherit; }
+
+/* A button that reads as a link, for small actions inside text. */
+.linkish { background: none; border: 0; padding: 0; color: var(--teal-700); text-decoration: underline; cursor: pointer; font: inherit; }
