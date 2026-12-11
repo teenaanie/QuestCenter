@@ -69,6 +69,14 @@ select b.id, t.id from (values
 join public.batch b on b.name = v.batch
 join public.profile t on t.email = v.email;
 
+-- TQC teachers serving partners' batches are linked to those partners (0010).
+insert into public.partner_teacher (partner_id, teacher_id)
+select distinct b.partner_id, bt.teacher_id from public.batch_teacher bt join public.batch b on b.id = bt.batch_id
+ join public.partner_org p on p.id = b.partner_id where p.kind <> 'tqc'
+on conflict do nothing;
+update public.batch_teacher bt set is_lead = true
+ where (bt.batch_id, bt.teacher_id) in (select distinct on (batch_id) batch_id, teacher_id from public.batch_teacher order by batch_id, teacher_id);
+
 -- 60 made-up students, 20 per batch, with varied backgrounds for the AI plan.
 with names as (
   select n,

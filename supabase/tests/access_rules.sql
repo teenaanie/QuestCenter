@@ -49,7 +49,7 @@ begin
     ('placement.demo@example.org',  61, 60, 3),  -- every student, plus self
     ('teacher.one@example.org',     41, 40, 2),  -- two batches
     ('teacher.two@example.org',     21, 20, 1),
-    ('partner.panaah@example.org',  21, 20, 1),  -- own organisation only
+    ('partner.panaah@example.org',  22, 20, 1),  -- own organisation: students, self, linked TQC teacher
     ('student01@example.org',        2,  1, 1),  -- self and their teacher
     ('stranger@example.org',         0,  0, 0)   -- signed in, never invited
   ) as t(email, profiles, enrolments, batches) loop
@@ -312,6 +312,8 @@ select pg_temp.expect_refused('duplicate email refused',
 select pg_temp.expect_refused('ops cannot change a role',
   $q$select public.update_person((select id from public.profile where email = 'new.teacher@example.org'), 'New Teacher', 'placement', null, true)$q$);
 select public.update_person((select id from public.profile where email = 'new.teacher@example.org'), 'Asha Teacher', 'teacher', null, true);
+select public.set_partner_teacher((select b.partner_id from public.enrolment e join public.batch b on b.id = e.batch_id join public.profile p on p.id = e.student_id where p.email = 'student01@example.org'),
+  (select id from public.profile where email = 'new.teacher@example.org'), true);
 select public.set_batch_teacher((select batch_id from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student01@example.org'),
   (select id from public.profile where email = 'new.teacher@example.org'), true);
 reset role;
@@ -430,3 +432,96 @@ select pg_temp.expect('check_setting accepts a good model id', (app.check_settin
 select pg_temp.expect('check_setting refuses a bad link with a message',
   (app.check_setting('interview.technical_url', '"javascript:alert(1)"') = 'Enter a full https:// web address.')::int, 1);
 reset role;
+
+-- ---------------------------------------------------------------- 0010 partner journey
+-- Ops: a new partner with two contacts, a partner teacher, a batch.
+select pg_temp.login('ops.demo@example.org');
+create temp table t_ids (k text primary key, id uuid);
+grant all on t_ids to authenticated;
+insert into t_ids values ('np', public.save_partner(null, 'New Partner Trust', 'nonprofit', '12 MG Road', 'Pune', 'Maharashtra', '411001'));
+insert into t_ids values ('c1', public.save_partner_contact(null, (select id from t_ids where k='np'), 'First Contact', 'Lead', '+919000000001', null, false, null, null, null, null, null));
+select pg_temp.expect('first contact becomes primary', (select is_primary::int from public.partner_contact where id = (select id from t_ids where k='c1')), 1);
+insert into t_ids values ('c2', public.save_partner_contact(null, (select id from t_ids where k='np'), 'Second Contact', null, null, 'second@example.org', true, 'Prefers calls', null, 'Pune', null, null));
+select pg_temp.expect('making another primary leaves exactly one',
+  (select count(*) from public.partner_contact where partner_id = (select id from t_ids where k='np') and is_primary), 1);
+select pg_temp.expect('the new one is primary', (select is_primary::int from public.partner_contact where id = (select id from t_ids where k='c2')), 1);
+select pg_temp.expect_refused('bad phone refused',
+  $q$select public.save_partner_contact(null, (select id from t_ids where k='np'), 'X', null, '12345', null, false, null, null, null, null, null)$q$);
+select pg_temp.expect_refused('contact needs phone or email',
+  $q$select public.save_partner_contact(null, (select id from t_ids where k='np'), 'X', null, null, null, false, null, null, null, null, null)$q$);
+select public.remove_partner_contact((select id from t_ids where k='c2'));
+select pg_temp.expect('removing the primary passes it on', (select is_primary::int from public.partner_contact where id = (select id from t_ids where k='c1')), 1);
+insert into t_ids values ('pa', public.save_staff(null, 'partner', 'np.admin@example.org', 'NP Admin', (select id from t_ids where k='np'), 'admin', true, null, null, null, null, null, null, null));
+insert into t_ids values ('pt', public.save_staff(null, 'teacher', 'np.teacher@example.org', 'NP Teacher', (select id from t_ids where k='np'), null, true, '9876543210', 'MCA', 'Strong in SQL', null, 'Pune', null, null));
+reset role;
+select pg_temp.expect_refused('phone must be stored normalised', $q$update public.staff_detail set phone = '9876543210'$q$);
+insert into auth.users(email) values ('np.admin@example.org');
+
+-- Partner admin of the new partner manages only their own organisation.
+select pg_temp.login('np.admin@example.org');
+select pg_temp.expect('partner admin edits own partner',
+  (public.save_partner((select id from t_ids where k='np'), 'New Partner Trust (Pune)', 'nonprofit', null, 'Pune', null, null) is not null)::int, 1);
+select pg_temp.expect_refused('partner admin cannot change own type',
+  $q$select public.save_partner((select id from t_ids where k='np'), 'New Partner Trust', 'college', null, null, null, null)$q$);
+select pg_temp.expect_refused('partner admin cannot edit another partner',
+  $q$select public.save_partner((select id from public.partner_org where name = 'Panaah'), 'Hacked', 'nonprofit', null, null, null, null)$q$);
+select pg_temp.expect_refused('partner admin cannot archive',
+  $q$select public.set_partner_active((select id from t_ids where k='np'), false)$q$);
+insert into t_ids values ('nb', public.save_batch(null, (select id from t_ids where k='np'), (select id from public.programme where code = 'TQDA-01'),
+  'NP Batch 1', current_date - 10, current_date + 80, 'weekly', 'https://classroom.google.com/c/ODkwNTcwNDgyMTU1', '[{"weekday":1,"start":"10:00","end":"12:00"}]'));
+select pg_temp.expect('classroom id decoded from the link', (select (classroom_course_id = '890570482155')::int from public.batch where id = (select id from t_ids where k='nb')), 1);
+select pg_temp.expect('classroom link stored as content', (select count(*) from public.batch_resource where batch_id = (select id from t_ids where k='nb') and kind = 'classroom'), 1);
+select pg_temp.expect('timetable stored', (select count(*) from public.batch_class_slot where batch_id = (select id from t_ids where k='nb')), 1);
+select pg_temp.expect_refused('batch on another partner refused',
+  $q$select public.save_batch(null, (select id from public.partner_org where name = 'Panaah'), (select id from public.programme limit 1), 'X', current_date, current_date + 10, 'weekly', null, null)$q$);
+select pg_temp.expect_refused('class must end after it starts',
+  $q$select public.save_batch((select id from t_ids where k='nb'), (select id from t_ids where k='np'), (select id from public.programme where code = 'TQDA-01'), 'NP Batch 1', current_date - 10, current_date + 80, 'weekly', null, '[{"weekday":2,"start":"12:00","end":"11:00"}]')$q$);
+select public.set_batch_teacher((select id from t_ids where k='nb'), (select id from t_ids where k='pt'), true);
+select pg_temp.expect('first teacher becomes lead', (select is_lead::int from public.batch_teacher where batch_id = (select id from t_ids where k='nb')), 1);
+select pg_temp.expect_refused('TQC teacher not linked to this partner is refused',
+  $q$select public.set_batch_teacher((select id from t_ids where k='nb'), (select id from public.profile where email = 'teacher.two@example.org'), true)$q$);
+select pg_temp.expect('partner admin adds a student', (public.add_student_to_batch((select id from t_ids where k='nb'), 'np.student@example.org', 'NP Student', '{}') = 'added')::int, 1);
+select pg_temp.expect('partner admin posts an announcement', (public.post_announcement((select id from t_ids where k='nb'), 'Class moved to room 4', 'From Monday.') is not null)::int, 1);
+select pg_temp.expect('partner sees own teacher details, without notes',
+  (select count(*) from public.staff_details(array[(select id from t_ids where k='pt')]) where phone = '+919876543210' and notes is null), 1);
+select pg_temp.expect('partner admin reads own contacts only', (select count(*) from public.partner_contact where active), 1);
+select pg_temp.expect_refused('partner cannot edit a TQC teacher',
+  $q$select public.save_staff((select id from public.profile where email = 'teacher.one@example.org'), 'teacher', 'teacher.one@example.org', 'X', (select id from t_ids where k='np'), null, true, null, null, null, null, null, null, null)$q$);
+select pg_temp.expect_refused('last partner admin cannot step down',
+  $q$select public.save_staff(app.me(), 'partner', 'np.admin@example.org', 'NP Admin', (select id from t_ids where k='np'), 'viewer', true, null, null, null, null, null, null, null)$q$);
+insert into t_ids values ('pv', public.save_staff(null, 'partner', 'np.viewer@example.org', 'NP Viewer', (select id from t_ids where k='np'), 'viewer', true, null, null, null, null, null, null, null));
+select pg_temp.expect('partner admin sees no Panaah data', (select count(*) from public.batch where partner_id = (select id from public.partner_org where name = 'Panaah')), 0);
+reset role;
+
+insert into auth.users(email) values ('np.viewer@example.org');
+select pg_temp.login('np.viewer@example.org');
+select pg_temp.expect('viewer sees the batch', (select count(*) from public.batch), 1);
+select pg_temp.expect_refused('viewer cannot post', $q$select public.post_announcement((select id from public.batch limit 1), 'Hello all', null)$q$);
+select pg_temp.expect_refused('viewer cannot add contacts',
+  $q$select public.save_partner_contact(null, app.my_partner(), 'X', null, '+919000000002', null, false, null, null, null, null, null)$q$);
+reset role;
+
+-- Students never read staff details; teachers read none beyond their own.
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('student reads no staff details', (select count(*) from public.staff_detail) + (select count(*) from public.staff_details(array(select id from public.profile))), 0);
+select pg_temp.expect('student reads no partner contacts', (select count(*) from public.partner_contact), 0);
+reset role;
+
+-- Holidays move the batch end date, and removing them moves it back.
+select pg_temp.login('ops.demo@example.org');
+insert into public.plan_break (batch_id, kind, label, starts_on, ends_on, created_by)
+values ((select id from t_ids where k='nb'), 'holiday', 'Two weeks off', current_date + 20, current_date + 33, app.me());
+select pg_temp.expect('a 14-day break moves the end 14 days',
+  (select (ends_on - planned_ends_on) from public.batch where id = (select id from t_ids where k='nb')), 14);
+delete from public.plan_break where label = 'Two weeks off';
+select pg_temp.expect('removing it moves the end back',
+  (select (ends_on - planned_ends_on) from public.batch where id = (select id from t_ids where k='nb')), 0);
+select pg_temp.expect_refused('cannot archive a batch with active students',
+  $q$select public.set_batch_archived((select id from t_ids where k='nb'), true)$q$);
+select pg_temp.expect_refused('cannot archive a partner with running batches',
+  $q$select public.set_partner_active((select id from t_ids where k='np'), false)$q$);
+reset role;
+select pg_temp.expect('students alerted to the date change',
+  ((select count(*) from public.notification n join public.profile p on p.id = n.profile_id where p.email = 'np.student@example.org' and n.kind = 'batch_dates') >= 1)::int, 1);
+select pg_temp.expect('0010 changes audited',
+  (select count(distinct action) from public.audit_event where action in ('save_partner','save_partner_contact','remove_partner_contact','save_staff','save_batch','set_batch_teacher','post_announcement')), 7);

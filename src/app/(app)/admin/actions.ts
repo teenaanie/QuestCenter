@@ -27,7 +27,10 @@ export async function addPartner(_: Result | null, form: FormData): Promise<Resu
   const p = Partner.safeParse(Object.fromEntries(form));
   if (!p.success) return { ok: false, message: p.error.issues[0]?.message };
   const supabase = await createClient();
-  const { error } = await supabase.from("partner_org").insert({ name: p.data.name, kind: p.data.kind });
+  if (p.data.kind === "tqc") return { ok: false, message: "Choose non-profit or college." };
+  const { error } = await supabase.rpc("save_partner", {
+    p_partner: null, p_name: p.data.name, p_kind: p.data.kind, p_address_line: null, p_city: null, p_state: null, p_pin: null,
+  } as never);
   const r = say(error, "The partner couldn't be added.");
   if (r.ok) { revalidatePath("/admin"); return { ok: true, message: `${p.data.name} added.` }; }
   return r;
@@ -48,11 +51,14 @@ export async function addBatch(_: Result | null, form: FormData): Promise<Result
   const p = Batch.safeParse(Object.fromEntries(form));
   if (!p.success) return { ok: false, message: p.error.issues[0]?.message };
   const supabase = await createClient();
-  const { error } = await supabase.from("batch").insert({
-    name: p.data.name, partner_id: p.data.partner, programme_id: p.data.programme,
-    starts_on: p.data.starts_on, ends_on: p.data.ends_on, plan_cadence: p.data.cadence,
-    classroom_course_id: p.data.classroom || null,
-  });
+  // A Classroom class link is /c/ followed by the course id in base64.
+  const classroomUrl = p.data.classroom
+    ? `https://classroom.google.com/c/${Buffer.from(p.data.classroom).toString("base64").replace(/=+$/, "")}`
+    : null;
+  const { error } = await supabase.rpc("save_batch", {
+    p_batch: null, p_partner: p.data.partner, p_programme: p.data.programme, p_name: p.data.name,
+    p_starts: p.data.starts_on, p_ends: p.data.ends_on, p_cadence: p.data.cadence, p_classroom_url: classroomUrl, p_slots: null,
+  } as never);
   const r = say(error, "The batch couldn't be added.");
   if (r.ok) { revalidatePath("/admin"); revalidatePath("/ops"); return { ok: true, message: `${p.data.name} added. Open it to add a teacher and students.` }; }
   return r;
