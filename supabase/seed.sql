@@ -102,8 +102,8 @@ join public.batch b on b.id = bk.id;
 
 insert into public.app_setting (key, value) values
   ('interview.technical_url', '"https://example.org/ng-technical-interview-placeholder"'),
-  ('interview.max_attempts', '2'),
-  ('tutor.daily_question_cap', '30');
+  ('interview.max_attempts', '2')
+on conflict (key) do nothing;
 
 -- Claude prices (USD per million tokens), from Anthropic's price list.
 insert into public.ai_price (provider, model, input_per_mtok, output_per_mtok, cache_read_per_mtok, currency, effective_from) values

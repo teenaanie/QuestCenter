@@ -1,20 +1,37 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireRole, type Role } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
 import { NavLinks } from "./nav-links";
 
 const NAV: Record<Role, { href: string; label: string }[]> = {
-  student: [{ href: "/student", label: "My journey" }],
-  teacher: [{ href: "/teacher", label: "My batches" }],
+  student: [
+    { href: "/student", label: "My journey" },
+    { href: "/student/plan", label: "My plan" },
+    { href: "/student/tutor", label: "Tutor" },
+    { href: "/student/talk", label: "Talk to Us" },
+  ],
+  teacher: [
+    { href: "/teacher", label: "My batches" },
+    { href: "/talk", label: "Talk to Us" },
+    { href: "/ops/tutor", label: "Try the tutor" },
+  ],
   ops: [
     { href: "/ops", label: "Overview" },
     { href: "/placement", label: "Placement" },
+    { href: "/talk", label: "Talk to Us" },
+    { href: "/ops/tutor", label: "Try the tutor" },
   ],
   super_admin: [
     { href: "/ops", label: "Overview" },
     { href: "/placement", label: "Placement" },
+    { href: "/talk", label: "Talk to Us" },
+    { href: "/ops/tutor", label: "Try the tutor" },
   ],
-  placement: [{ href: "/placement", label: "Students" }],
+  placement: [
+    { href: "/placement", label: "Students" },
+    { href: "/talk", label: "Talk to Us" },
+  ],
   partner: [{ href: "/partner", label: "Our students" }],
 };
 
@@ -55,7 +72,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 async function RoleNav() {
   const me = await requireRole();
-  return <NavLinks items={NAV[me.role]} />;
+  const supabase = await createClient();
+  const { count } = await supabase.from("notification").select("id", { count: "exact", head: true })
+    .eq("profile_id", me.profileId).is("read_at", null);
+  const alerts = { href: "/notifications", label: count ? `Alerts (${count})` : "Alerts" };
+  return <NavLinks items={[...NAV[me.role], alerts]} />;
 }
 
 async function SignedInFooter() {

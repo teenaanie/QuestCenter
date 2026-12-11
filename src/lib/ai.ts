@@ -95,11 +95,14 @@ export async function structured<S extends z.ZodType>(args: StructuredArgs<S>): 
   let usage = { input: 0, output: 0, cached: 0 };
   let servedBy = model;
   try {
+    // Haiku has no server-side refusal fallback; the larger models do.
+    const fallback = model.startsWith("claude-haiku")
+      ? {}
+      : { betas: ["server-side-fallback-2026-07-01"] as ["server-side-fallback-2026-07-01"], fallbacks: "default" as const };
     const res = await anthropic().beta.messages.parse({
       model,
       max_tokens: args.maxTokens ?? 8000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      ...fallback,
       // The fixed instructions are cached; only the per-request part is new each time.
       system: [{ type: "text", text: args.system, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: args.user }],

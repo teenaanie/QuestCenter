@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { visibleBatches, visibleStudents, formatDate } from "@/lib/data";
@@ -27,7 +28,10 @@ export default async function TeacherHome() {
                 {b.partnerName} · {b.programmeTitle} · {formatDate(b.startsOn)} to {formatDate(b.endsOn)} · {rows.length} students
               </p>
             </div>
-            <p style={{ margin: 0 }}><a className="btn secondary" href={`/batch/${b.id}/plan`}>Learning plan and breaks</a></p>
+            <p style={{ margin: 0, display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Link className="btn secondary" href={`/batch/${b.id}/plan`}>Learning plan and breaks</Link>
+              <Link className="btn secondary" href={`/batch/${b.id}/feedback`}>Feedback</Link>
+            </p>
             <StudentsTable rows={rows} />
           </section>
         );

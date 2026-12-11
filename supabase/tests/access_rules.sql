@@ -132,3 +132,106 @@ select pg_temp.expect('approval audited', (select count(*) from public.audit_eve
 select pg_temp.login('student01@example.org');
 select pg_temp.expect('student calls today', public.my_ai_calls_today('tutor'), 1);
 reset role;
+
+-- ---------------------------------------------------------------- 0003 tutor
+reset role;
+insert into public.content_chunk (programme_id, source_title, source_kind, heading, body)
+select id, 'Mean, Median and Mode', 'slides', 'Mean', 'The mean is the average: add all values and divide by how many there are.'
+from public.programme limit 1;
+
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('student finds content by plain words',
+  (select count(*) from public.search_content((select programme_id from public.content_chunk limit 1), 'how do I find the average?')), 1);
+insert into public.tutor_message (student_id, question, answer) values (app.me(), 'q', 'a');
+select pg_temp.expect('student cannot write content',
+  pg_temp.rows_changed($q$update public.content_chunk set body = 'x'$q$), 0);
+reset role;
+
+select set_config('t.s1', (select id::text from public.profile where email = 'student01@example.org'), false);
+select pg_temp.login('student02@example.org');
+select pg_temp.expect('other student cannot read tutor questions', (select count(*) from public.tutor_message), 0);
+select pg_temp.expect_refused('student cannot write as another',
+  $q$insert into public.tutor_message (student_id, question, answer) values (current_setting('t.s1')::uuid, 'q', 'a')$q$);
+reset role;
+
+select pg_temp.login('teacher.one@example.org');
+select pg_temp.expect('teacher cannot read tutor questions', (select count(*) from public.tutor_message), 0);
+reset role;
+
+-- ---------------------------------------------------------------- 0004 talk to us
+reset role;
+select set_config('t.t1', (select id::text from public.profile where email = 'teacher.one@example.org'), false);
+select set_config('t.t2', (select id::text from public.profile where email = 'teacher.two@example.org'), false);
+
+select pg_temp.login('student01@example.org');
+insert into public.support_request (student_id, topic, subject) values (app.me(), 'course', 'Falling behind on Pandas');
+insert into public.support_request (student_id, topic, subject, about_teacher_id)
+  values (app.me(), 'concern', 'Concern about a class', current_setting('t.t1')::uuid);
+select pg_temp.expect_refused('student cannot open a request already assigned',
+  $q$insert into public.support_request (student_id, topic, subject, assigned_to) values (app.me(), 'other', 'xyz', current_setting('t.t2')::uuid)$q$);
+select pg_temp.expect_refused('student cannot change status', $q$select public.support_update((select id from public.support_request limit 1), 'closed')$q$);
+reset role;
+select pg_temp.expect('ops notified of new requests',
+  (select count(*) from public.notification n join public.profile p on p.id = n.profile_id where p.email = 'ops.demo@example.org' and n.kind = 'support_new'), 2);
+
+select pg_temp.login('student02@example.org');
+select pg_temp.expect('other student sees no requests', (select count(*) from public.support_request), 0);
+reset role;
+
+select pg_temp.login('partner.panaah@example.org');
+select pg_temp.expect('partner sees no requests', (select count(*) from public.support_request), 0);
+reset role;
+
+select pg_temp.login('ops.demo@example.org');
+select pg_temp.expect('ops sees both requests', (select count(*) from public.support_request), 2);
+select pg_temp.expect_refused('ops cannot assign a concern to the teacher it is about',
+  $q$select public.support_update((select id from public.support_request where topic = 'concern'), null, current_setting('t.t1')::uuid)$q$);
+select public.support_update((select id from public.support_request where topic = 'course'), 'seen', current_setting('t.t1')::uuid);
+select public.support_update((select id from public.support_request where topic = 'concern'), 'seen', current_setting('t.t2')::uuid);
+reset role;
+
+select pg_temp.login('teacher.one@example.org');
+select pg_temp.expect('assigned teacher sees only their request', (select count(*) from public.support_request), 1);
+insert into public.support_message (request_id, author_id, body)
+  select id, app.me(), 'Let us meet after class.' from public.support_request;
+reset role;
+select pg_temp.expect('reply marks request replied',
+  (select count(*) from public.support_request where topic = 'course' and status = 'replied'), 1);
+select pg_temp.expect('student told about reply',
+  (select count(*) from public.notification n join public.profile p on p.id = n.profile_id where p.email = 'student01@example.org'), 1);
+
+select pg_temp.login('teacher.two@example.org');
+select pg_temp.expect('other teacher sees the concern assigned to them only', (select count(*) from public.support_request), 1);
+reset role;
+
+-- feedback: anonymous to teachers, comments hidden under 3 answers
+reset role;
+select set_config('t.bt', (select t.email from public.enrolment e
+  join public.profile p on p.id = e.student_id
+  join public.batch_teacher bt on bt.batch_id = e.batch_id
+  join public.profile t on t.id = bt.teacher_id
+  where p.email = 'student01@example.org' order by t.email limit 1), false);
+select set_config('t.ot', (select email from public.profile where role = 'teacher' and not exists (
+  select 1 from public.batch_teacher bt join public.enrolment e on e.batch_id = bt.batch_id
+  join public.profile p on p.id = e.student_id
+  where bt.teacher_id = profile.id and p.email = 'student01@example.org') order by email limit 1), false);
+
+select pg_temp.login(current_setting('t.bt'));
+insert into public.feedback_form (batch_id, title, questions)
+select e.batch_id, 'Week 4 check-in', '[{"id":"q1","kind":"rating","label":"Pace"},{"id":"q2","kind":"text","label":"Anything else?"}]'
+from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student01@example.org';
+reset role;
+
+select pg_temp.login('student01@example.org');
+insert into public.feedback_response (form_id, student_id, answers) select id, app.me(), '{"q1":4,"q2":"More examples please"}' from public.feedback_form;
+reset role;
+
+select pg_temp.login(current_setting('t.bt'));
+select pg_temp.expect('teacher cannot read raw responses', (select count(*) from public.feedback_response), 0);
+select pg_temp.expect('teacher sees average', ((public.feedback_summary((select id from public.feedback_form))->'questions'->0->>'average') = '4.00')::int, 1);
+select pg_temp.expect('comments hidden below 3 answers', ((public.feedback_summary((select id from public.feedback_form))->>'comments_hidden') = 'true')::int, 1);
+reset role;
+
+select pg_temp.login(current_setting('t.ot'));
+select pg_temp.expect_refused('other teacher cannot summarise', $q$select public.feedback_summary((select id from public.feedback_form))$q$);
+reset role;

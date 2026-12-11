@@ -68,6 +68,7 @@ export type BatchRow = {
   endsOn: string;
   cadence: "weekly" | "monthly";
   partnerName: string;
+  programmeId: string;
   programmeCode: string;
   programmeTitle: string;
   modules: Module[];
@@ -77,7 +78,7 @@ export async function visibleBatches(): Promise<BatchRow[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("batch")
-    .select("id, name, starts_on, ends_on, plan_cadence, partner:partner_id(name), programme:programme_id(code, title, modules)")
+    .select("id, name, starts_on, ends_on, plan_cadence, partner:partner_id(name), programme:programme_id(id, code, title, modules)")
     .order("name")
     .limit(LIST_LIMIT);
   if (error) throw new Error(`Couldn't load batches (${error.code})`);
@@ -92,6 +93,7 @@ export async function visibleBatches(): Promise<BatchRow[]> {
       endsOn: b.ends_on,
       cadence: b.plan_cadence as "weekly" | "monthly",
       partnerName: partner?.name ?? "",
+      programmeId: programme?.id ?? "",
       programmeCode: programme?.code ?? "",
       programmeTitle: programme?.title ?? "",
       modules: (programme?.modules ?? []) as Module[],

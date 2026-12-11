@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -60,12 +61,12 @@ export default async function StudentHome() {
           ) : (
             <p className="muted small">Your teacher is preparing your {batch.cadence} plan.</p>
           )}
-          <p style={{ margin: 0 }}><a className="btn secondary" href="/student/plan">Open my plan</a></p>
+          <p style={{ margin: 0 }}><Link className="btn secondary" href="/student/plan">Open my plan</Link></p>
         </div>
         <div className="card stack">
           <h2>Ask the tutor</h2>
           <p className="muted small">Questions about your course, answered from TQC&apos;s own classes and slides.</p>
-          <p className="chip warn">Coming in the next build step</p>
+          <p style={{ margin: 0 }}><Link className="btn secondary" href="/student/tutor">Ask a question</Link></p>
         </div>
         <div className="card stack">
           <h2>Practice interviews</h2>
@@ -78,6 +79,11 @@ export default async function StudentHome() {
               "link not set yet"
             )}
           </p>
+        </div>
+        <div className="card stack">
+          <h2>Talk to Us</h2>
+          <p className="muted small">Stuck, worried about finishing or about placement? The TQC team is here to help.</p>
+          <p style={{ margin: 0 }}><Link className="btn secondary" href="/student/talk">Talk to Us</Link></p>
         </div>
         <div className="card stack">
           <h2>Assignments</h2>

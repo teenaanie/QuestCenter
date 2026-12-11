@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { ActionForm } from "../action-form";
+import { markAllRead } from "../talk/actions";
+import { when } from "../talk/shared";
+
+export const metadata: Metadata = { title: "Notifications" };
+export const instant = false;
+
+export default async function Notifications() {
+  const me = await requireRole();
+  const supabase = await createClient();
+  const { data } = await supabase.from("notification").select("id, title, body, link, read_at, created_at")
+    .eq("profile_id", me.profileId).order("created_at", { ascending: false }).limit(50);
+  const rows = data ?? [];
+  const unread = rows.filter((n) => !n.read_at).length;
+
+  return (
+    <>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <h1>Notifications</h1>
+        {unread > 0 && <ActionForm action={markAllRead} label="Mark all as read" pendingLabel="Saving…" />}
+      </div>
+      {rows.length === 0 ? <p className="card">Nothing yet.</p> : (
+        <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }}>
+          {rows.map((n) => (
+            <li key={n.id} className={`card${n.read_at ? "" : " accent"}`} style={{ padding: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                <strong>{n.link ? <Link href={n.link}>{n.title}</Link> : n.title}</strong>
+                <span className="small muted">{when(n.created_at)}</span>
+              </div>
+              {n.body && <p className="small" style={{ margin: "4px 0 0" }}>{n.body}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
