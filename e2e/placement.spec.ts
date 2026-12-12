@@ -5,26 +5,60 @@ import { signIn, menu } from "./helpers";
 test.describe("Placement team", () => {
   test.beforeEach(async ({ page }) => signIn(page, "placement"));
 
-  test("students grouped by partner and batch", async ({ page }) => {
+  test("dashboard tiles and only ready students, by partner and batch", async ({ page }) => {
     await expect(page).toHaveURL(/\/placement/);
-    expect(await menu(page)).toEqual(expect.arrayContaining(["Students", "Reports", "Talk to Us"]));
-    await expect(page.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: "Attendance" }).first()).toBeVisible();
+    expect(await menu(page)).toEqual(expect.arrayContaining(["Reports", "Talk to Us"]));
+    const main = page.locator("main:visible").first();
+    await expect(main.getByRole("heading", { name: "Ready students", level: 1 })).toBeVisible();
+    for (const t of ["Ready for placement", "Suggested, not yet ready", "Job interviews this month", "Offers to confirm", "Placed (confirmed)", "Average monthly salary"]) {
+      await expect(main.locator(".stat-tile", { hasText: t })).toBeVisible();
+    }
+    await expect(main.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
+    await expect(main.getByRole("columnheader", { name: "Attendance" }).first()).toBeVisible();
+    // Every student listed carries the ready badge; not-ready students aren't here.
+    const rows = main.locator("section.card tbody tr");
+    const n = await rows.count();
+    expect(n).toBeGreaterThan(0);
+    await expect(main.locator("section.card tbody tr", { hasText: "Ready for placement" })).toHaveCount(n);
+    await expect(main.getByRole("link", { name: "Demo Student" })).toHaveCount(0);
     // Teachers and founders mark readiness; placement only reads it.
     await expect(page.getByRole("button", { name: /^Mark ready/ })).toHaveCount(0);
   });
 
-  test("student detail page has the full picture", async ({ page }) => {
-    await page.getByRole("link", { name: "Demo Student" }).first().click();
-    await expect(page.getByRole("heading", { name: "Demo Student" })).toBeVisible();
-    for (const h of ["Placement readiness", "Attendance", "Interview scores", "Assignments", "Job interviews"]) {
-      await expect(page.getByRole("heading", { name: h })).toBeVisible();
-    }
+  test("not-ready students are on a read-only view, suggested first", async ({ page }) => {
+    const main = page.locator("main:visible").first();
+    await main.getByRole("link", { name: /^Not yet ready/ }).click();
+    await expect(page).toHaveURL(/view=not-ready/);
+    await expect(main.getByRole("heading", { name: "Students not yet marked ready" })).toBeVisible();
+    await expect(main.getByRole("link", { name: "Demo Student" })).toBeVisible();
+    await expect(main.getByRole("button", { name: /^Mark ready/ })).toHaveCount(0);
   });
 
-  test("ready-only filter", async ({ page }) => {
-    await page.getByRole("link", { name: "Ready only" }).click();
-    await expect(page).toHaveURL(/show=ready/);
+  test("student page shows English practice and mock interviews", async ({ page }) => {
+    await page.goto("/placement?view=not-ready");
+    await page.locator("main:visible").first().getByRole("link", { name: "Demo Student" }).first().click();
+    const main = page.locator("main:visible").first();
+    await expect(main.getByRole("heading", { name: "Demo Student" })).toBeVisible();
+    for (const h of ["Placement readiness", "Attendance", "Interview scores", "English practice and mock interviews", "Assignments", "Job interviews"]) {
+      await expect(main.getByRole("heading", { name: h, exact: true })).toBeVisible();
+    }
+    const practice = main.locator("section", { has: page.getByRole("heading", { name: "English practice and mock interviews" }) });
+    await expect(practice.getByText(/\d+ of \d+ attempts used/).first()).toBeVisible();
+    // The demo student's scored attempt, with its report.
+    await expect(practice.getByText("Finished").first()).toBeVisible();
+    await expect(practice.getByRole("link", { name: "Report" }).first()).toBeVisible();
+  });
+
+  test("job interviews and offers page", async ({ page }) => {
+    const main = page.locator("main:visible").first();
+    await main.getByRole("link", { name: "Job interviews and offers" }).first().click();
+    await expect(page).toHaveURL(/\/placement\/interviews/);
+    await expect(main.getByRole("heading", { name: "Job interviews and offers", level: 1 })).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Pipeline" })).toBeVisible();
+    await expect(main.getByRole("button", { name: "+ Add job interview" })).toBeVisible();
+    await main.getByRole("link", { name: /^Offers to confirm/ }).click();
+    await expect(page).toHaveURL(/show=unconfirmed/);
+    await expect(main.getByRole("heading", { name: "Offers to confirm" })).toBeVisible();
   });
 
   test("partner, programme and batch filters", async ({ page }) => {
@@ -34,15 +68,14 @@ test.describe("Placement team", () => {
     await expect(page).toHaveURL(/partner=Panaah/);
     await expect(main.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
     await expect(main.getByRole("heading", { name: /Sample Arts and Science College ›/ })).toHaveCount(0);
-    // "Ready only" keeps the chosen partner.
-    await main.getByRole("link", { name: "Ready only" }).click();
-    await expect(page).toHaveURL(/partner=Panaah.*show=ready|show=ready.*partner=Panaah/);
-    await expect(main.getByRole("columnheader", { name: /furthest stage/ }).first()).toBeVisible();
+    // The interviews page keeps the chosen partner.
+    await main.getByRole("link", { name: "Job interviews and offers" }).first().click();
+    await expect(page).toHaveURL(/\/placement\/interviews\?.*partner=Panaah/);
   });
 
   test("students who finished the course stay visible", async ({ page }) => {
+    await page.goto("/placement?view=not-ready");
     const main = page.locator("main:visible").first();
-    // The first match is the batch table; the job-interview list below also names them.
     const row = main.getByRole("row", { name: /Demo Alumni/ }).first();
     await expect(row).toBeVisible();
     await expect(row.getByText("Completed", { exact: true })).toBeVisible();

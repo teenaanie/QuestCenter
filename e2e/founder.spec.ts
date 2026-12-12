@@ -9,7 +9,7 @@ test.describe("Founder", () => {
   test("menu follows the founder's journey", async ({ page }) => {
     await expect(page).toHaveURL(/\/ops/);
     const items = await menu(page);
-    for (const label of ["Dashboard", "Partners", "Teachers", "Students", "Batches", "Programmes", "Feedback templates", "Placement", "Talk to Us", "Reports", "Settings"]) {
+    for (const label of ["Dashboard", "All partners", "All batches", "Teachers", "Students", "Talk to Us", "Ready students", "Job interviews and offers", "Reports", "Programmes", "Feedback templates", "TQC staff", "Settings"]) {
       expect(items).toContain(label);
     }
   });
@@ -20,14 +20,19 @@ test.describe("Founder", () => {
     await expect(page.getByText("average monthly salary")).toBeVisible();
   });
 
-  test("partner page walks details, contacts, teachers, people and batches", async ({ page }) => {
-    await go(page, "Partners");
+  test("partner page walks details, contacts (with portal access), teachers and batches", async ({ page }) => {
+    await page.goto("/admin/partners");
     await page.getByRole("link", { name: "Panaah", exact: true }).first().click();
     await page.waitForURL(/\/admin\/partners\/[0-9a-f-]{36}/);
-    for (const h of ["1. Details", "2. Contacts", "3. Teachers"]) {
+    for (const h of ["1. Details", "2. Contacts", "3. Teachers", "4. Batches"]) {
       await expect(page.getByRole("heading", { name: h })).toBeVisible();
     }
-    await expect(page.getByRole("heading", { name: /People who sign in/ })).toBeVisible();
+    // People who sign in for the partner are contacts with portal access; there's no separate list.
+    await expect(page.getByRole("heading", { name: /People who sign in/ })).toHaveCount(0);
+    await expect(page.getByRole("columnheader", { name: "Portal access" })).toBeVisible();
+    const admin = page.getByRole("row").filter({ hasText: "Demo Panaah Admin" });
+    await expect(admin).toContainText("Admin");
+    await expect(admin).toContainText("Signed in");
     await expect(page.getByText("Panaah Data Analytics 2026-27").first()).toBeVisible();
   });
 
@@ -51,6 +56,31 @@ test.describe("Founder", () => {
     await expect(row).toContainText("90000 00099");
     await expect(form).toBeHidden();
     page.once("dialog", (d) => d.accept());
+    await row.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("dialog", { name: "Edit contact" }).getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
+  });
+
+  test("gives a contact viewer access, then removes them and their sign-in", async ({ page }) => {
+    const name = `${stamp()} access`;
+    const email = `e2e-access-${Date.now()}@example.org`;
+    await page.goto("/admin/partners");
+    await page.getByRole("link", { name: "Panaah", exact: true }).first().click();
+    await page.getByRole("button", { name: "+ Add contact" }).click();
+    const form = page.getByRole("dialog", { name: "Add a contact" });
+    await form.getByLabel("Name").fill(name);
+    // Access without an email is explained.
+    await form.getByLabel(/^Portal access/).selectOption("viewer");
+    await form.getByLabel("Mobile").fill("90000 00097");
+    await form.getByRole("button", { name: "Add contact" }).click();
+    await expect(form.getByRole("alert")).toContainText(/email/);
+    await form.getByLabel("Email", { exact: true }).fill(email);
+    await form.getByRole("button", { name: "Add contact" }).click();
+    const row = page.getByRole("row").filter({ hasText: name });
+    await expect(row).toContainText("Viewer");
+    await expect(row).toContainText("Not signed in yet");
+    // Removing them also takes away their sign-in.
+    page.once("dialog", (d) => { expect(d.message()).toContain("no longer be able to sign in"); void d.accept(); });
     await row.getByRole("button", { name: "Edit" }).click();
     await page.getByRole("dialog", { name: "Edit contact" }).getByRole("button", { name: "Remove" }).click();
     await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
@@ -96,7 +126,7 @@ test.describe("Founder", () => {
     await page.getByLabel("Name or email").fill("Demo Student");
     await page.getByRole("button", { name: "Search" }).click();
     await expect(page.getByRole("link", { name: "Demo Student" })).toBeVisible();
-    await go(page, "Placement");
+    await page.goto("/placement");
     await expect(page.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
   });
 

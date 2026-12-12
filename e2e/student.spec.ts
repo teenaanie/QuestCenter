@@ -19,7 +19,7 @@ test.describe("Student", () => {
     await expect(page.getByRole("heading", { name: "Batch content" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Google Classroom/ }).first()).toHaveAttribute("href", /^https:\/\/classroom\.google\.com\//);
     await expect(page.getByText(/Mon.*10:00/).first()).toBeVisible();
-    await expect(page.getByText("Assignment 2 due on Saturday")).toBeVisible();
+    await expect(page.getByText("Assignment 2 due on Saturday").first()).toBeVisible();
     await go(page, "Attendance");
     await expect(page.getByRole("heading", { name: "Every class" })).toBeVisible();
   });

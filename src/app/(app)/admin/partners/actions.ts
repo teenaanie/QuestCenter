@@ -86,6 +86,7 @@ const ContactForm = z.object({
   email: optionalEmail,
   primary: checkbox,
   notes: optText(1000),
+  access: z.enum(["none", "admin", "viewer", "keep"], { error: "Choose no access, admin or viewer." }).optional().default("keep"),
   ...address,
 });
 
@@ -98,10 +99,13 @@ export async function saveContact(_: Result | null, form: FormData): Promise<Res
   const supabase = await createClient();
   const fresh = await stillUnchanged(supabase, "contact", d.contact, String(form.get("seen_at") ?? ""));
   if (!fresh.ok) return fresh;
-  const { error } = await supabase.rpc("save_partner_contact", {
+  if ((d.access === "admin" || d.access === "viewer") && !d.email) {
+    return { ok: false, message: "Give an email address (the Google account they'll use) to give portal access." };
+  }
+  const { error } = await supabase.rpc("save_contact", {
     p_contact: d.contact ?? null, p_partner: d.partner, p_name: d.name, p_role_title: d.role_title,
     p_phone: d.phone, p_email: d.email, p_primary: d.primary, p_notes: d.notes,
-    p_address_line: d.address_line, p_city: d.city, p_state: d.state, p_pin: d.pin,
+    p_address_line: d.address_line, p_city: d.city, p_state: d.state, p_pin: d.pin, p_access: d.access,
   } as never);
   const r = say(error, "The contact couldn't be saved.");
   if (r.ok) refresh(d.partner);

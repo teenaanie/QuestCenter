@@ -5,8 +5,10 @@ import { myPartnerLevel } from "@/lib/access";
 import { placementInterviews } from "@/lib/tracking";
 import { StudentsTable } from "../students-table";
 import { InterviewLog } from "../placement/interview-log";
+import { StatTiles } from "../stat-tiles";
+import { batchSummary } from "@/lib/dashboard";
 
-export const metadata: Metadata = { title: "Our students" };
+export const metadata: Metadata = { title: "Dashboard" };
 
 // Everything here depends on who is signed in, so there is no shared shell to
 // prefetch; the page renders per request (loading.tsx covers the wait).
@@ -14,19 +16,31 @@ export const instant = false;
 
 export default async function PartnerHome() {
   const me = await requireRole("partner");
-  const [batches, students, alumni, jobs, level] = await Promise.all([
+  const [batches, students, alumni, jobs, level, summary] = await Promise.all([
     visibleBatches(), visibleStudents(), visibleStudents({ includeCompleted: true }), placementInterviews(), myPartnerLevel(me.profileId),
+    batchSummary(),
   ]);
   const ready = students.filter((s) => s.placementReady).length;
+  const completed = alumni.filter((s) => s.completed).length;
+  const latest = new Map<string, string>();
+  for (const j of [...jobs].sort((a, b) => (a.heldOn ?? "").localeCompare(b.heldOn ?? ""))) latest.set(j.studentId, j.stage);
+  const placed = [...latest.values()].filter((s) => s === "placed").length;
 
   return (
     <>
-      <h1>Our students</h1>
-      <section className="grid cols-3">
-        <div className="card"><div className="stat">{students.length}</div><p className="small muted">students in TQC programmes</p></div>
-        <div className="card"><div className="stat">{batches.length}</div><p className="small muted">batches</p></div>
-        <div className="card"><div className="stat">{ready}</div><p className="small muted">ready for placement</p></div>
-      </section>
+      <h1>Dashboard</h1>
+      <StatTiles tiles={[
+        { label: "students learning now", value: students.length, hint: `${batches.length} ${batches.length === 1 ? "batch" : "batches"}` },
+        { label: "average attendance", value: summary.avgAttendance == null ? "–" : `${summary.avgAttendance}%`, hint: "last 4 weeks", href: "/report",
+          tone: summary.avgAttendance != null && summary.avgAttendance < 75 ? "warn" : undefined },
+        { label: "students at risk", value: summary.atRisk, hint: "low attendance or missing work", href: "/report", tone: summary.atRisk ? "risk" : undefined },
+        { label: "took an English mock interview", value: summary.englishTaken, hint: `of ${summary.students}` },
+        { label: "ready for placement", value: ready, tone: "ok" },
+        { label: "completed the course", value: completed },
+        { label: "job interviews logged", value: jobs.length, href: "#jobs" },
+        { label: "placed", value: placed, hint: "latest stage", tone: placed ? "ok" : undefined },
+      ]} />
+      <h2 style={{ margin: "8px 0 0" }}>Our students</h2>
       {batches.map((b) => (
         <section key={b.id} className="card stack">
           <div>

@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
  * A list's "Add" (or "Edit") button. The form opens in a dialog on top of the
  * list, a full-screen sheet on phones, instead of sitting under the list.
  * It closes by itself when the form inside saves (ActionForm sends
- * "action-done"), and the saved message stays next to the button.
+ * "action-done"), and the saved message shows as a short notice at the foot of
+ * the screen, so it never pushes the list's buttons around.
  */
 export function FormDialog({ label, title, children, variant = "primary", small = false }: {
   label: string;
@@ -28,13 +29,23 @@ export function FormDialog({ label, title, children, variant = "primary", small 
     d.addEventListener("dialog-open", onOpen);
     return () => { d.removeEventListener("action-done", onDone); d.removeEventListener("dialog-open", onOpen); };
   }, []);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(null), 6000);
+    return () => clearTimeout(t);
+  }, [done]);
   return (
     <span className="form-dialog">
       <button type="button" className={`btn ${variant}${small ? " small-btn" : ""}`}
         onClick={() => { setDone(null); ref.current?.showModal(); }}>
         {label}
       </button>
-      {done && <span className="small" role="status" style={{ marginLeft: 8, color: "var(--teal-700)" }}>{done}</span>}
+      {done && (
+        <span className="toast" role="status">
+          {done}
+          <button type="button" className="toast-close" aria-label="Dismiss" onClick={() => setDone(null)}>×</button>
+        </span>
+      )}
       <dialog ref={ref} className="sheet" aria-label={title}
         onClick={(e) => { if (e.target === e.currentTarget) ref.current?.close(); }}>
         <div className="sheet-body stack">

@@ -35,12 +35,29 @@ export async function signIn(page: Page, who: Who) {
 export async function menu(page: Page): Promise<string[]> {
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav).toBeAttached();
-  return (await nav.getByRole("link").allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+  // textContent, so links inside a folded group count too.
+  return (await nav.getByRole("link", { includeHidden: true }).allTextContents()).map((t) => t.trim()).filter(Boolean);
 }
 
 /** Open a menu item by its label. */
+/** Menu labels renamed when the menu was grouped (12 Dec); older tests still use the short names. */
+const RENAMED: Record<string, string> = {
+  Partners: "All partners",
+  Batches: "All batches",
+  Placement: "Ready students",
+  "Our students": "Dashboard and students",
+  "My batches": "Dashboard and batches",
+};
+
 export async function go(page: Page, label: string) {
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: label, exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const name = RENAMED[label] ?? label;
+  const link = nav.getByRole("link", { name, exact: true, includeHidden: true });
+  await link.waitFor({ state: "attached" });
+  // Links in a folded group (Setup) need the group opened first.
+  const folded = nav.locator("details:not([open])").filter({ has: page.getByRole("link", { name, exact: true, includeHidden: true }) });
+  if (await folded.count()) await folded.locator("summary").click();
+  await link.click();
 }
 
 export const stamp = () => `E2E ${new Date().toISOString().slice(11, 19)}-${Math.random().toString(36).slice(2, 6)}`;

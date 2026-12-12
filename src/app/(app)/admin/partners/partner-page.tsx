@@ -14,8 +14,8 @@ import {
 } from "./actions";
 
 /**
- * One partner, in the order the journey runs: details, contacts, teachers,
- * partner users, batches. Used by TQC (/admin/partners/[id]) and by the
+ * One partner, in the order the journey runs: details, contacts (with portal
+ * access), teachers, batches. Used by TQC (/admin/partners/[id]) and by the
  * partner's own users (/partner/organisation). Viewers see it read-only.
  */
 
@@ -53,11 +53,10 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
     .select("id, name, kind, active, address_line, city, state, pin, updated_at").eq("id", partnerId).maybeSingle();
   if (!partner) notFound();
 
-  const [contacts, homeTeachers, links, users, batches, programmes, tqcTeachers] = await Promise.all([
-    supabase.from("partner_contact").select("*").eq("partner_id", partnerId).eq("active", true).order("is_primary", { ascending: false }).order("name"),
+  const [contacts, homeTeachers, links, batches, programmes, tqcTeachers] = await Promise.all([
+    supabase.rpc("partner_contacts", { p_partner: partnerId } as never),
     supabase.from("profile").select("id, full_name, email, active, auth_user_id, updated_at").eq("role", "teacher").eq("partner_id", partnerId).order("full_name"),
     supabase.from("partner_teacher").select("teacher:teacher_id(id, full_name, email, active, auth_user_id, updated_at)").eq("partner_id", partnerId),
-    supabase.from("profile").select("id, full_name, email, active, partner_level, auth_user_id, updated_at").eq("role", "partner").eq("partner_id", partnerId).order("full_name"),
     supabase.from("batch").select("id, name, starts_on, ends_on, planned_ends_on, plan_cadence, archived, updated_at, programme_id, programme:programme_id(code, title), enrolment(count), batch_class_slot(weekday, start_time, end_time), batch_resource(kind, url, active)")
       .eq("partner_id", partnerId).eq("enrolment.status", "active").order("starts_on", { ascending: false }),
     supabase.from("programme").select("id, code, title").order("code"),
@@ -68,9 +67,8 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
   const own = (homeTeachers.data ?? []) as T[];
   const linked = (links.data ?? []).map((l) => one(l.teacher as unknown as T | T[])).filter(Boolean) as T[];
   const teacherIds = [...own, ...linked].map((t) => t.id);
-  const userIds = (users.data ?? []).map((u) => u.id);
-  const { data: detailRows } = teacherIds.length + userIds.length
-    ? await supabase.rpc("staff_details", { p_ids: [...teacherIds, ...userIds] })
+  const { data: detailRows } = teacherIds.length
+    ? await supabase.rpc("staff_details", { p_ids: teacherIds })
     : { data: [] };
   const details = new Map(((detailRows ?? []) as Detail[]).map((d) => [d.profile_id, d]));
 
@@ -85,7 +83,8 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
   }
   const running = (batches.data ?? []).filter((b) => !b.archived).length;
   const linkable = (tqcTeachers.data ?? []).filter((t) => t.partner_id !== partnerId && !linked.some((l) => l.id === t.id) && !own.some((o) => o.id === t.id));
-  const contactRows = contacts.data ?? [];
+  const contactRows = (contacts.data ?? []) as Contact[];
+  const access = partner.kind !== "tqc";
 
   return (
     <>
@@ -128,14 +127,15 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
       <section className="card stack">
         <ListHead title={<>2. Contacts</>}>{canEdit && <UploadDialog kind="contact" context={partner.id} />}{canEdit && (<FormDialog label="+ Add contact" title={"Add a contact"}>
               <ActionForm action={saveContact} hidden={{ partner: partner.id }} label="Add contact" variant="primary">
-                <ContactFields />
+                <ContactFields access={access} />
               </ActionForm>
             
 </FormDialog>)}</ListHead>
+        {access && <p className="small muted" style={{ margin: 0 }}>Portal access lets a contact sign in to Mera Safar with their email. An admin can change everything on this page; a viewer can only look.</p>}
         {contactRows.length ? (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>City</th><th></th></tr></thead>
+              <thead><tr><th>Name</th><th>Phone</th><th>Email</th>{access && <th>Portal access</th>}<th>City</th><th></th></tr></thead>
               <tbody>
                 {contactRows.map((c) => (
                   <tr key={c.id}>
@@ -144,15 +144,16 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                       {c.notes && <div className="small muted">{c.notes}</div>}</td>
                     <td className="small">{c.phone ? <a href={`tel:${c.phone}`}>{showPhone(c.phone)}</a> : "—"}</td>
                     <td className="small">{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : "—"}</td>
+                    {access && <td className="small"><AccessCell c={c} /></td>}
                     <td className="small">{c.city ?? ""}</td>
                     <td>
                       {canEdit && (
                         <FormDialog label="Edit" title="Edit contact" variant="secondary" small>
                             <ActionForm action={saveContact} hidden={{ partner: partner.id, contact: c.id, seen_at: c.updated_at }} label="Save contact">
-                              <ContactFields v={c} />
+                              <ContactFields v={c} access={access} self={c.profile_id === me.profileId} />
                             </ActionForm>
                             {!c.is_primary && <ActionForm action={makePrimary} hidden={{ partner: partner.id, contact: c.id }} label="Make primary" />}
-                            <ActionForm action={removeContact} hidden={{ partner: partner.id, contact: c.id }} label="Remove" confirm={`Remove ${c.name} from the contacts?`} />
+                            {c.profile_id !== me.profileId && <ActionForm action={removeContact} hidden={{ partner: partner.id, contact: c.id }} label="Remove" confirm={c.access ? `Remove ${c.name}? They will no longer be able to sign in.` : `Remove ${c.name} from the contacts?`} />}
                           </FormDialog>
                       )}
                     </td>
@@ -161,7 +162,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
               </tbody>
             </table>
           </div>
-        ) : <p className="notice info" style={{ margin: 0 }}>No contacts yet.{canEdit && " Add the main person TQC should call."}</p>}
+        ) : <p className="notice info" style={{ margin: 0 }}>No contacts yet.{canEdit && " Add the main person TQC should call. Give portal access to anyone who should sign in."}</p>}
       </section>
 
       {/* 3. Teachers */}
@@ -220,54 +221,9 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
         ) : <p className="notice info" style={{ margin: 0 }}>No teachers yet.</p>}
       </section>
 
-      {/* 4. Partner users */}
-      {partner.kind !== "tqc" && (
-        <section className="card stack">
-          <ListHead title={<>4. People who sign in for {partner.name}</>}>{canEdit && <UploadDialog kind="partner_person" context={partner.id} />}{canEdit && (<FormDialog label="+ Add person" title={"Add a person who signs in"}>
-                <ActionForm action={saveStaff} hidden={{ role: "partner", home: partner.id }} label="Add person" variant="primary">
-                  <PersonFields showNotes={staff} noQualification />
-                  <LevelSelect />
-                </ActionForm>
-              
-</FormDialog>)}</ListHead>
-          <p className="small muted" style={{ margin: 0 }}>An admin can change everything on this page. A viewer can only look.</p>
-          {(users.data ?? []).length ? (
-            <div className="table-wrap">
-              <table className="table">
-                <thead><tr><th>Name</th><th>Access</th><th>Phone</th><th>Status</th><th></th></tr></thead>
-                <tbody>
-                  {(users.data ?? []).map((u) => {
-                    const d = details.get(u.id);
-                    return (
-                      <tr key={u.id}>
-                        <td>{u.full_name}<div className="small muted">{u.email}</div></td>
-                        <td>{u.partner_level === "viewer" ? "Viewer" : "Admin"}</td>
-                        <td className="small">{d?.phone ? <a href={`tel:${d.phone}`}>{showPhone(d.phone)}</a> : "—"}</td>
-                        <td className="small">{!u.active ? <span className="chip risk">switched off</span> : u.auth_user_id ? "Signed in" : <span className="muted">Not signed in yet</span>}</td>
-                        <td>
-                          {canEdit && u.id !== me.profileId && (
-                            <FormDialog label="Edit" title="Edit person" variant="secondary" small>
-                                <ActionForm action={saveStaff} hidden={{ profile: u.id, role: "partner", home: partner.id, seen_at: u.updated_at }} label="Save">
-                                  <PersonFields v={{ ...u, ...d }} showNotes={staff} noQualification />
-                                  <LevelSelect v={u.partner_level} />
-                                  <label className="small"><input type="checkbox" name="active" defaultChecked={u.active} /> Can sign in</label>
-                                </ActionForm>
-                              </FormDialog>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : <p className="notice info" style={{ margin: 0 }}>No one from {partner.name} can sign in yet.</p>}
-        </section>
-      )}
-
-      {/* 5. Batches */}
+      {/* 4. Batches */}
       <section className="card stack">
-        <ListHead title={<>{partner.kind === "tqc" ? "4" : "5"}. Batches</>}>{canEdit && partner.active && <UploadDialog kind="batch" context={partner.id} title={`Upload a list of batches for ${partner.name}`} />}{canEdit && partner.active && (<FormDialog label="+ Add batch" title={"Add a batch"}>
+        <ListHead title={<>4. Batches</>}>{canEdit && partner.active && <UploadDialog kind="batch" context={partner.id} title={`Upload a list of batches for ${partner.name}`} />}{canEdit && partner.active && (<FormDialog label="+ Add batch" title={"Add a batch"}>
               <ActionForm action={saveBatch} hidden={{ partner: partner.id }} label="Add batch" variant="primary">
                 <BatchFields programmes={programmes.data ?? []} />
               </ActionForm>
@@ -317,7 +273,22 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
   );
 }
 
-function ContactFields({ v }: { v?: { name: string; role_title: string | null; phone: string | null; email: string | null; is_primary: boolean; notes: string | null } & Partial<Address> }) {
+type Contact = Address & {
+  id: string; name: string; role_title: string | null; phone: string | null; email: string | null; is_primary: boolean;
+  notes: string | null; updated_at: string; profile_id: string | null; access: "admin" | "viewer" | null; signed_in: boolean | null;
+};
+
+function AccessCell({ c }: { c: Contact }) {
+  if (!c.access) return <span className="muted">No access</span>;
+  return (
+    <>
+      {c.access === "admin" ? "Admin" : "Viewer"}
+      <div>{c.signed_in ? <span className="chip ok">Signed in</span> : <span className="chip warn">Not signed in yet</span>}</div>
+    </>
+  );
+}
+
+function ContactFields({ v, access, self }: { v?: Contact; access?: boolean; self?: boolean }) {
   return (
     <>
       <label className="small">Name <input name="name" required maxLength={120} defaultValue={v?.name ?? ""} /></label>
@@ -326,6 +297,16 @@ function ContactFields({ v }: { v?: { name: string; role_title: string | null; p
       <label className="small">Email <input name="email" type="email" maxLength={254} defaultValue={v?.email ?? ""} /></label>
       <p className="small muted" style={{ margin: 0 }}>Give a mobile number, an email, or both.</p>
       <label className="small"><input type="checkbox" name="primary" defaultChecked={v?.is_primary ?? false} /> Primary contact</label>
+      {access && (self ? (
+        <p className="small muted" style={{ margin: 0 }}>Portal access: {v?.access === "viewer" ? "Viewer" : "Admin"} (you can&apos;t change your own).</p>
+      ) : (
+        <label className="small">Portal access <select name="access" defaultValue={v?.access ?? "none"}>
+          <option value="none">No access</option>
+          <option value="admin">Admin: can change everything for this partner</option>
+          <option value="viewer">Viewer: can only look</option>
+        </select>
+          <span className="small muted"> Needs an email: the Google account they&apos;ll sign in with.</span></label>
+      ))}
       <label className="small">Notes (optional) <textarea name="notes" rows={2} maxLength={1000} defaultValue={v?.notes ?? ""} /></label>
       <AddressFields v={v} />
     </>
@@ -345,15 +326,6 @@ function PersonFields({ v, showNotes, noQualification, notesLabel }: {
       {showNotes && <label className="small">{notesLabel ?? "Notes, seen by TQC and the teacher's own organisation (optional)"} <textarea name="notes" rows={2} maxLength={1000} defaultValue={v?.notes ?? ""} /></label>}
       <AddressFields v={v} />
     </>
-  );
-}
-
-function LevelSelect({ v }: { v?: string | null }) {
-  return (
-    <label className="small">Access <select name="level" defaultValue={v ?? "admin"}>
-      <option value="admin">Admin: can change everything for this partner</option>
-      <option value="viewer">Viewer: can only look</option>
-    </select></label>
   );
 }
 

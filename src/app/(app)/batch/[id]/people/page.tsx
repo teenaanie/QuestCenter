@@ -56,7 +56,7 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
         <ListHead title="Teachers">
           {canManage && (
             <FormDialog label="+ Assign teacher" title="Assign a teacher to this batch">
-          choices.length ? (
+          {choices.length ? (
             <ActionForm action={setBatchTeacher} hidden={{ batch: batch.id, on: "1" }} label="Assign teacher">
               <label className="small">Teacher <select name="teacher" required defaultValue="">
                 <option value="" disabled>Choose…</option>
@@ -69,8 +69,7 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
             <p className="small muted" style={{ margin: 0 }}>
               No other teachers are available to this partner. Add a partner teacher, or link a TQC teacher to the partner, first.
             </p>
-          )
-
+          )}
             </FormDialog>
           )}
         </ListHead>
@@ -149,6 +148,9 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
               <option value="">Not assessed yet</option>
               {["A1", "A2", "B1", "B2", "C1"].map((l) => <option key={l} value={l}>{l}</option>)}
             </select></label>
+            {(me.role === "ops" || me.role === "super_admin") && (
+              <label className="small"><input type="checkbox" name="move" /> If they&apos;re already in another batch, move them here</label>
+            )}
           </ActionForm>
             </FormDialog>
           )}

@@ -28,7 +28,7 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
     <>
       <div>
         <h1>Partners</h1>
-        <p className="muted">Open a partner to manage its contacts, teachers, people who sign in, and batches.</p>
+        <p className="muted">Open a partner to manage its contacts (and who can sign in), teachers and batches.</p>
       </div>
 
       <section className="card stack">

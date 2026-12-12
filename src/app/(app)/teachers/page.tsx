@@ -21,13 +21,15 @@ export default async function TeachersPage() {
   const partnerAdmin = me.role === "partner" && !!me.partnerId && (await myPartnerLevel(me.profileId)) === "admin";
   const supabase = await createClient();
   const [teachers, bt, tqc] = await Promise.all([
-    supabase.from("profile").select("id, full_name, email, active, partner_id, home:partner_id(name, kind)").eq("role", "teacher").order("full_name"),
+    supabase.from("profile").select("id, full_name, email, active, partner_id, updated_at, home:partner_id(name, kind)").eq("role", "teacher").order("full_name"),
     supabase.from("batch_teacher").select("teacher_id, is_lead, batch:batch_id(id, name, archived)"),
     supabase.from("partner_org").select("id").eq("kind", "tqc").maybeSingle(),
   ]);
   const ids = (teachers.data ?? []).map((t) => t.id);
   const { data: det } = ids.length ? await supabase.rpc("staff_details", { p_ids: ids }) : { data: [] };
-  const details = new Map(((det ?? []) as { profile_id: string; phone: string | null; qualification: string | null }[]).map((d) => [d.profile_id, d]));
+  type Detail = { profile_id: string; phone: string | null; qualification: string | null; notes: string | null;
+    address_line: string | null; city: string | null; state: string | null; pin: string | null };
+  const details = new Map(((det ?? []) as Detail[]).map((d) => [d.profile_id, d]));
   const batchesOf = new Map<string, { id: string; name: string; lead: boolean }[]>();
   for (const r of bt.data ?? []) {
     const b = one(r.batch as unknown as { id: string; name: string; archived: boolean } | null);
@@ -76,7 +78,7 @@ export default async function TeachersPage() {
         {(teachers.data ?? []).length ? (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Teacher</th><th>Kind</th><th>Home</th><th>Batches</th><th>Phone</th><th>Qualification</th></tr></thead>
+              <thead><tr><th>Teacher</th><th>Kind</th><th>Home</th><th>Batches</th><th>Phone</th><th>Qualification</th><th></th></tr></thead>
               <tbody>
                 {(teachers.data ?? []).map((t) => {
                   const home = one(t.home as unknown as { name: string; kind: string } | null);
@@ -92,6 +94,24 @@ export default async function TeachersPage() {
                       )) ?? <span className="muted">none</span>}</td>
                       <td className="small">{d?.phone ? <a href={`tel:${d.phone}`}>{showPhone(d.phone)}</a> : "—"}</td>
                       <td className="small">{d?.qualification ?? "—"}</td>
+                      <td>
+                        {(staff || (partnerAdmin && !isTqc && t.partner_id === me.partnerId)) && (
+                          <FormDialog label="Edit" title={`Edit ${t.full_name}`} variant="secondary" small>
+                            <ActionForm action={saveStaff} hidden={{ profile: t.id, role: "teacher", home: t.partner_id ?? tqc.data?.id ?? "", seen_at: t.updated_at }} label="Save teacher">
+                              <label className="small">Name <input name="name" required maxLength={120} defaultValue={t.full_name} /></label>
+                              <label className="small">Email (the one they&apos;ll sign in with) <input name="email" type="email" required maxLength={254} defaultValue={t.email} /></label>
+                              <label className="small">Mobile (optional) <input name="phone" type="tel" inputMode="tel" placeholder="98765 43210" defaultValue={showPhone(d?.phone)} /></label>
+                              <label className="small">Qualification (optional) <input name="qualification" maxLength={200} defaultValue={d?.qualification ?? ""} /></label>
+                              {(staff || !isTqc) && <label className="small">Notes (optional) <textarea name="notes" rows={2} maxLength={1000} defaultValue={d?.notes ?? ""} /></label>}
+                              <label className="small">Address (optional) <input name="address_line" maxLength={200} defaultValue={d?.address_line ?? ""} /></label>
+                              <label className="small">City (optional) <input name="city" maxLength={80} defaultValue={d?.city ?? ""} /></label>
+                              <label className="small">State (optional) <input name="state" maxLength={80} defaultValue={d?.state ?? ""} /></label>
+                              <label className="small">PIN code (optional) <input name="pin" inputMode="numeric" maxLength={6} defaultValue={d?.pin ?? ""} /></label>
+                              <label className="small"><input type="checkbox" name="active" defaultChecked={t.active} /> Can sign in</label>
+                            </ActionForm>
+                          </FormDialog>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}

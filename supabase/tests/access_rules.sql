@@ -1015,3 +1015,59 @@ reset role;
 select pg_temp.expect('changing class times alerts every active student',
   ((select count(*) from public.notification where kind = 'batch_times') - current_setting('t.ct_n')::int
     = (select count(*) from public.enrolment where batch_id = current_setting('t.ct_b')::uuid and status = 'active'))::int, 1);
+reset role;
+
+-- ---- 0021 contact access
+-- A partner's sign-in people are contacts with portal access; the list shows access and sign-in.
+select set_config('t.ca_p', (select partner_id::text from public.profile where email = 'partner.panaah@example.org'), false);
+select pg_temp.login('partner.panaah@example.org');
+select set_config('t.ca_v', public.save_contact(null, current_setting('t.ca_p')::uuid, 'Meera Viewer', 'Principal',
+  null, 'meera.contact@example.org', false, null, null, null, null, null, 'viewer')::text, false);
+reset role;
+select pg_temp.expect('giving a contact viewer access creates a partner viewer sign-in',
+  (select count(*) from public.profile p join public.partner_contact c on c.profile_id = p.id
+    where c.id = current_setting('t.ca_v')::uuid and p.role = 'partner' and p.partner_level = 'viewer' and p.active
+      and p.partner_id = current_setting('t.ca_p')::uuid), 1);
+select pg_temp.login('partner.panaah@example.org');
+select pg_temp.expect('the contact list shows viewer access, not signed in yet',
+  (select count(*) from public.partner_contacts(current_setting('t.ca_p')::uuid)
+    where id = current_setting('t.ca_v')::uuid and access = 'viewer' and not signed_in), 1);
+select set_config('t.ca_n', public.save_partner_contact(null, current_setting('t.ca_p')::uuid, 'No Email', null,
+  '9876543210', null, false, null, null, null, null, null)::text, false);
+select pg_temp.expect_refused('access without an email', $$select public.set_contact_access(current_setting('t.ca_n')::uuid, 'viewer')$$);
+select set_config('t.ca_t', public.save_partner_contact(null, current_setting('t.ca_p')::uuid, 'Teacher Email', null,
+  null, 'teacher.one@example.org', false, null, null, null, null, null)::text, false);
+select pg_temp.expect_refused('access for an email that belongs to a teacher', $$select public.set_contact_access(current_setting('t.ca_t')::uuid, 'admin')$$);
+select set_config('t.ca_me', public.save_contact(null, current_setting('t.ca_p')::uuid, 'Panaah Admin', null,
+  null, 'partner.panaah@example.org', false, null, null, null, null, null, 'admin')::text, false);
+reset role;
+select pg_temp.expect('a contact with an existing partner user''s email is linked, not duplicated',
+  (select count(*) from public.profile where lower(email) = 'partner.panaah@example.org'), 1);
+select pg_temp.login('partner.panaah@example.org');
+select pg_temp.expect('the linked contact shows admin and signed in',
+  (select count(*) from public.partner_contacts(current_setting('t.ca_p')::uuid)
+    where id = current_setting('t.ca_me')::uuid and access = 'admin' and signed_in), 1);
+select pg_temp.expect_refused('a partner admin taking away their own access', $$select public.set_contact_access(current_setting('t.ca_me')::uuid, null)$$);
+reset role;
+select pg_temp.login(current_setting('t.ops'));
+select pg_temp.expect_refused('taking access from the last partner admin', $$select public.set_contact_access(current_setting('t.ca_me')::uuid, null)$$);
+reset role;
+select pg_temp.login('partner.college@example.org');
+select pg_temp.expect('another partner sees none of these contacts',
+  (select count(*) from public.partner_contacts(current_setting('t.ca_p')::uuid)), 0);
+select pg_temp.expect_refused('another partner changing access', $$select public.set_contact_access(current_setting('t.ca_v')::uuid, 'admin')$$);
+reset role;
+select pg_temp.login('partner.panaah@example.org');
+select public.save_contact(current_setting('t.ca_v')::uuid, current_setting('t.ca_p')::uuid, 'Meera Viewer', 'Principal',
+  null, 'meera.contact@example.org', false, null, null, null, null, null, 'none');
+reset role;
+select pg_temp.expect('setting no access switches the sign-in off',
+  (select count(*) from public.profile where lower(email) = 'meera.contact@example.org' and active), 0);
+select pg_temp.login('partner.panaah@example.org');
+select public.set_contact_access(current_setting('t.ca_v')::uuid, 'viewer');
+select public.remove_partner_contact(current_setting('t.ca_v')::uuid);
+reset role;
+select pg_temp.expect('removing a contact takes away their sign-in',
+  (select count(*) from public.profile where lower(email) = 'meera.contact@example.org' and active), 0);
+select pg_temp.expect('access changes are audited',
+  (select (count(*) >= 3)::int from public.audit_event where action = 'set_contact_access'), 1);

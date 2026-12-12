@@ -1,5 +1,5 @@
 /** What each "Upload list" accepts: the template's columns, an example row and a line of help. */
-export type UploadKind = "partner" | "contact" | "teacher" | "partner_person" | "staff" | "batch" | "student";
+export type UploadKind = "partner" | "contact" | "teacher" | "staff" | "batch" | "student";
 
 export const UPLOADS: Record<UploadKind, { noun: string; columns: readonly string[]; example: readonly string[]; help: string }> = {
   partner: {
@@ -10,21 +10,15 @@ export const UPLOADS: Record<UploadKind, { noun: string; columns: readonly strin
   },
   contact: {
     noun: "contacts",
-    columns: ["name", "role", "phone", "email"],
-    example: ["Asha Patil", "Programme lead", "98765 43210", "asha@example.org"],
-    help: "Give a phone or an email for each contact. The first contact of a partner becomes the primary one.",
+    columns: ["name", "role", "phone", "email", "access"],
+    example: ["Asha Patil", "Programme lead", "98765 43210", "asha@example.org", "viewer"],
+    help: "Give a phone or an email for each contact. access is blank (no sign-in), admin (can change things) or viewer (can only look); admin and viewer need an email. The first contact of a partner becomes the primary one.",
   },
   teacher: {
     noun: "teachers",
     columns: ["name", "email", "phone", "qualification", "city", "notes"],
     example: ["Ravi Kumar", "ravi@example.org", "98765 43210", "MCA", "Nagpur", ""],
     help: "email is the Google account they will sign in with. The rest is optional.",
-  },
-  partner_person: {
-    noun: "people who sign in",
-    columns: ["name", "email", "phone", "access"],
-    example: ["Meera Joshi", "meera@example.org", "", "viewer"],
-    help: "access is admin (can change things) or viewer (can only look).",
   },
   staff: {
     noun: "TQC staff",

@@ -34,16 +34,33 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
   const readyBy = one(enrolment?.ready_by ?? null) as { full_name: string } | null;
   const now = await nowMs();
 
-  const [report, assignments, jobs, interviews, phone, att] = await Promise.all([
+  const [report, assignments, jobs, interviews, phone, att, grants, engAllow, techAllow] = await Promise.all([
     batch ? batchReport({ id: batch.id, partnerName }, now, { includeCompleted: true }) : Promise.resolve(null),
     batch ? myAssignments(batch.id, id) : Promise.resolve([]),
     placementInterviews({ studentId: id }),
-    supabase.from("interview_session").select("id, kind, attempt_no, percent, band, created_at, verified")
-      .eq("student_id", id).eq("state", "scored").order("created_at", { ascending: false }).limit(20),
+    supabase.from("interview_session").select("id, kind, topic_title, attempt_no, state, started_at, ended_at, percent, band, created_at, verified, notes")
+      .eq("student_id", id).order("created_at", { ascending: false }).limit(40),
     supabase.rpc("student_contact", { p_student: id }),
     batch ? supabase.from("attendance_session").select("held_on, topic, attendance_mark(student_id, status)")
       .eq("batch_id", batch.id).eq("attendance_mark.student_id", id).order("held_on", { ascending: false }).limit(60) : Promise.resolve({ data: [] }),
+    supabase.from("interview_grant").select("id, kind, extra, reason, created_at, granted_by:granted_by(full_name)")
+      .eq("student_id", id).order("created_at", { ascending: false }),
+    supabase.rpc("interview_allowance", { p_student: id, p_kind: "english" }),
+    supabase.rpc("interview_allowance", { p_student: id, p_kind: "technical" }),
   ]);
+  const sessions = interviews.data ?? [];
+  const scored = sessions.filter((s) => s.state === "scored");
+  const english = sessions.filter((s) => s.kind === "english");
+  const technical = sessions.filter((s) => s.kind === "technical");
+  const allowance = (r: { data: unknown }) => {
+    const row = (Array.isArray(r.data) ? r.data[0] : r.data) as { used: number; allowed: number } | null;
+    return row ? `${row.used} of ${row.allowed} attempts used` : null;
+  };
+  const englishState = (s: (typeof sessions)[number]) =>
+    s.state === "scored" ? <><span className="chip ok">Finished</span> {s.percent}%{s.band && ` · ${s.band}`}</>
+      : s.state === "abandoned" ? <span className="chip">Abandoned</span>
+        : s.state === "active" ? <span className="chip warn">In progress</span>
+          : <span className="chip">Not finished</span>;
   const line = report?.lines.find((l) => l.student.studentId === id) ?? null;
   const founder = me.role === "super_admin";
 
@@ -80,9 +97,9 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
         </section>
         <section className="card stack">
           <h2 style={{ margin: 0 }}>Interview scores</h2>
-          {(interviews.data ?? []).length === 0 ? <p className="muted" style={{ margin: 0 }}>No scored interviews yet.</p> : (
+          {scored.length === 0 ? <p className="muted" style={{ margin: 0 }}>No scored interviews yet.</p> : (
             <ul style={{ margin: 0, paddingLeft: 18 }}>
-              {(interviews.data ?? []).map((s) => (
+              {scored.map((s) => (
                 <li key={s.id}>
                   {s.kind === "english" ? <a href={`/interview/${s.id}`}>English attempt {s.attempt_no}</a> : `Technical attempt ${s.attempt_no}`}: {s.percent}%{s.band && ` · ${s.band}`}
                   {!s.verified && <span className="small muted"> (unverified)</span>}
@@ -92,6 +109,46 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
           )}
         </section>
       </div>
+
+      <section className="card stack" aria-labelledby="practice-h">
+        <h2 id="practice-h" style={{ margin: 0 }}>English practice and mock interviews</h2>
+        <h3 style={{ margin: 0 }}>English practice</h3>
+        <p className="small muted" style={{ margin: 0 }}>{allowance(engAllow) ?? "–"}. Short sessions that dropped in the first 3 minutes don&apos;t count.</p>
+        {english.length === 0 ? <p className="muted" style={{ margin: 0 }}>No English practice yet.</p> : (
+          <div className="table-wrap"><table className="table">
+            <thead><tr><th>Date</th><th>Topic</th><th>Attempt</th><th>Result</th><th></th></tr></thead>
+            <tbody>{english.map((s) => (
+              <tr key={s.id}>
+                <td className="small">{formatDate(s.started_at.slice(0, 10))}</td>
+                <td className="small">{s.topic_title ?? "–"}</td>
+                <td className="small">{s.attempt_no}</td>
+                <td className="small">{englishState(s)}{s.state === "scored" && !s.verified && <span className="muted"> (unverified)</span>}</td>
+                <td className="small">{s.state === "scored" ? <a href={`/interview/${s.id}`}>Report</a> : ""}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+        <h3 style={{ margin: 0 }}>Technical mock interviews</h3>
+        <p className="small muted" style={{ margin: 0 }}>{allowance(techAllow) ?? "–"}.</p>
+        {technical.length === 0 ? <p className="muted" style={{ margin: 0 }}>No technical interviews yet.</p> : (
+          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+            {technical.map((s) => (
+              <li key={s.id}>{formatDate(s.started_at.slice(0, 10))}, attempt {s.attempt_no}: {s.percent != null ? `${s.percent}%` : "started, no result yet"}{s.notes && ` · ${s.notes}`}</li>
+            ))}
+          </ul>
+        )}
+        {(grants.data ?? []).length > 0 && (
+          <>
+            <h3 style={{ margin: 0 }}>Extra attempts granted</h3>
+            <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+              {(grants.data ?? []).map((g) => {
+                const by = one(g.granted_by as { full_name: string } | { full_name: string }[] | null);
+                return <li key={g.id}>{g.extra} extra {g.kind} on {formatDate(g.created_at.slice(0, 10))}{by && ` by ${by.full_name}`}: “{g.reason}”</li>;
+              })}
+            </ul>
+          </>
+        )}
+      </section>
 
       <section className="card stack">
         <h2 style={{ margin: 0 }}>Assignments</h2>

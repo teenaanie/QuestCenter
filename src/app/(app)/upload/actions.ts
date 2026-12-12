@@ -54,6 +54,7 @@ export async function uploadList(_: Result | null, form: FormData): Promise<Resu
   }
 
   const saved: number[] = [];
+  const already: number[] = [];
   const problems: string[] = [];
   for (const [i, r] of rows.entries()) {
     const n = i + 1;
@@ -66,21 +67,17 @@ export async function uploadList(_: Result | null, form: FormData): Promise<Resu
         values = { name: r.name, kind: k, city: r.city, contact_name: r.contact_name, contact_phone: r.contact_phone, contact_email: r.contact_email };
         break;
       }
-      case "contact":
+      case "contact": {
+        const access = norm(r.access ?? "") || "none";
+        if (!["none", "noaccess", "admin", "viewer"].includes(access)) { problems.push(`Row ${n}: access must be blank, admin or viewer.`); continue; }
         action = saveContact;
-        values = { partner: context, name: r.name, role_title: r.role, phone: r.phone, email: r.email };
+        values = { partner: context, name: r.name, role_title: r.role, phone: r.phone, email: r.email, access: access === "noaccess" ? "none" : access };
         break;
+      }
       case "teacher":
         action = saveStaff;
         values = { role: "teacher", home: context, name: r.name, email: r.email, phone: r.phone, qualification: r.qualification, city: r.city, notes: r.notes };
         break;
-      case "partner_person": {
-        const level = norm(r.access ?? "") || "viewer";
-        if (level !== "admin" && level !== "viewer") { problems.push(`Row ${n}: access must be admin or viewer.`); continue; }
-        action = saveStaff;
-        values = { role: "partner", home: context, level, name: r.name, email: r.email, phone: r.phone };
-        break;
-      }
       case "staff": {
         const role = STAFF_ROLE[norm(r.role ?? "")];
         if (!role) { problems.push(`Row ${n}: role must be placement, ops or founder.`); continue; }
@@ -105,13 +102,14 @@ export async function uploadList(_: Result | null, form: FormData): Promise<Resu
     }
     try {
       const res = await action(null, fd(values));
-      if (res.ok) saved.push(n);
+      if (res.ok && / is already in this batch/.test(res.message ?? "")) already.push(n);
+      else if (res.ok) saved.push(n);
       else problems.push(`Row ${n}${r.name ? ` (${r.name})` : ""}: ${res.message ?? "not saved"}`);
     } catch {
       problems.push(`Row ${n}: couldn't be saved just now.`);
     }
   }
-  const head = `${saved.length} of ${rows.length} ${spec.noun} added.`;
+  const head = `${saved.length} of ${rows.length} ${spec.noun} added.${already.length ? ` ${already.length} already in this batch, left as they were.` : ""}`;
   if (!problems.length) return { ok: true, message: head };
   return { ok: false, message: `${head} ${problems.length} not added: ${problems.slice(0, 15).join(" · ")}${problems.length > 15 ? ` · and ${problems.length - 15} more` : ""}` };
 }

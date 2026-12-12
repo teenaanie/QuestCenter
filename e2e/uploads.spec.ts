@@ -6,14 +6,14 @@ test.describe("Upload a list", () => {
   test("founder uploads contacts: good rows are added, bad rows are listed", async ({ page }) => {
     const name = `${stamp()} upload`;
     await signIn(page, "founder");
-    await go(page, "Partners");
+    await page.goto("/admin/partners");
     await page.getByRole("link", { name: "Panaah", exact: true }).first().click();
     const contacts = page.locator("section").filter({ has: page.getByRole("heading", { name: "2. Contacts" }) });
     await contacts.getByRole("button", { name: "Upload list" }).click();
     const dlg = page.getByRole("dialog", { name: "Upload a list of contacts" });
     await expect(dlg.getByRole("link", { name: "Download the template (CSV)" })).toHaveAttribute("download", "mera-safar-contact-template.csv");
     // Columns in a different order, with a header, one good row and one without a phone or email.
-    await dlg.getByLabel(/Or paste rows here/).fill(`email,name,phone,role\nup@example.org,${name},+91 90000 00098,Test\n,No Way To Reach,,`);
+    await dlg.getByLabel(/Or paste rows here/).fill(`email,name,phone,role,access\nup@example.org,${name},+91 90000 00098,Test,\n,No Way To Reach,,,`);
     await dlg.getByRole("button", { name: "Upload" }).click();
     await expect(dlg.getByRole("alert")).toContainText("1 of 2 contacts added. 1 not added: Row 2 (No Way To Reach)");
     await dlg.getByRole("button", { name: "Close" }).click();

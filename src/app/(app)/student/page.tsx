@@ -9,6 +9,7 @@ import { batchDetail } from "@/lib/batch";
 import { describeSlots } from "@/lib/schedule";
 import { ClassroomButton } from "../batch/[id]/batch-parts";
 import { NoBatch } from "./no-batch";
+import { StatTiles } from "../stat-tiles";
 
 // Furthest a job interview got, from least to most advanced.
 const STAGE_ORDER: Stage[] = ["not_selected", "offer_withdrawn", "declined", "applied", "interviewed", "next_round", "offer", "left_job", "placed"];
@@ -64,6 +65,17 @@ export default async function StudentHome() {
         </p>
         {detail?.classroomUrl && <p style={{ margin: 0 }}><ClassroomButton url={detail.classroomUrl} /></p>}
       </section>
+
+      <StatTiles tiles={[
+        { label: "my attendance", value: att?.percent == null ? "–" : `${att.percent}%`, hint: "last 4 weeks", href: "/student/attendance",
+          tone: att?.percent != null && att.percent < threshold ? "risk" : att?.percent != null ? "ok" : undefined },
+        { label: "plan done", value: plan ? `${plan.doneCount} of ${plan.units.length}` : "–", hint: plan?.pace.label, href: "/student/plan" },
+        { label: "assignments to hand in", value: missing.length, hint: upcoming.length ? `${upcoming.length} due soon` : undefined, tone: missing.length ? "risk" : undefined },
+        { label: "English interview", value: latestEnglish.data?.percent != null ? `${latestEnglish.data.percent}%` : "–",
+          hint: `${english.used} of ${english.allowed} attempts used`, href: "/student/interview" },
+        { label: "job interviews", value: jobs.length, hint: furthest ? `furthest: ${STAGES[furthest]}` : undefined, href: "/student/interview" },
+        { label: "placement", value: place.placement_ready ? "Ready" : "Not yet", tone: place.placement_ready ? "ok" : undefined },
+      ]} />
 
       {completed && (
         <section className="card accent stack">

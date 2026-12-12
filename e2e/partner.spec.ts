@@ -6,13 +6,25 @@ test.describe("Partner admin (Panaah)", () => {
   test.beforeEach(async ({ page }) => signIn(page, "partner.panaah"));
 
   test("menu and own organisation", async ({ page }) => {
-    expect(await menu(page)).toEqual(expect.arrayContaining(["Our organisation", "Our teachers", "Our students", "Reports"]));
+    expect(await menu(page)).toEqual(expect.arrayContaining(["Dashboard and students", "Our organisation", "Our teachers", "Reports"]));
     await go(page, "Our organisation");
     await expect(page.getByRole("heading", { name: "Panaah", level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Add contact" })).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Add batch" })).toBeVisible();
     // Only TQC changes the partner type or archives it.
     await expect(page.getByRole("button", { name: "Archive partner" })).toHaveCount(0);
+  });
+
+  test("contacts show who can sign in; an admin can't change their own access", async ({ page }) => {
+    await go(page, "Our organisation");
+    await expect(page.getByRole("columnheader", { name: "Portal access" })).toBeVisible();
+    const viewer = page.getByRole("row").filter({ hasText: "Demo Panaah Viewer" });
+    await expect(viewer).toContainText("Viewer");
+    const self = page.getByRole("row").filter({ hasText: "Demo Panaah Admin" });
+    await self.getByRole("button", { name: "Edit" }).click();
+    const dlg = page.getByRole("dialog", { name: "Edit contact" });
+    await expect(dlg.getByText("you can't change your own")).toBeVisible();
+    await expect(dlg.getByRole("button", { name: "Remove" })).toHaveCount(0);
   });
 
   test("sees only Panaah students", async ({ page }) => {
@@ -43,6 +55,7 @@ test.describe("Partner viewer (Panaah)", () => {
     await expect(page.getByRole("heading", { name: "Panaah", level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Add contact" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "+ Add batch" })).toHaveCount(0);
+    await expect(page.getByRole("row").filter({ hasText: "Demo Panaah Admin" })).toContainText("Signed in");
   });
 
   test("sees a student's details read-only", async ({ page }) => {
