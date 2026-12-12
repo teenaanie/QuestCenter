@@ -26,7 +26,11 @@ export async function GET(request: NextRequest) {
   let g;
   try { g = await exchangeCode(code, origin); } catch { return fail("google"); }
   const needed = SCOPES.filter((s) => s.startsWith("https://"));
-  if (!needed.every((s) => g.scopes.includes(s))) return fail("scopes");
+  const missing = needed.filter((s) => !g.scopes.split(" ").includes(s));
+  if (missing.length) {
+    back.searchParams.set("missing", missing.map((s) => s.split("/").pop()).join(","));
+    return fail("scopes");
+  }
 
   const db = createAdminClient();
   if (g.refreshToken) {

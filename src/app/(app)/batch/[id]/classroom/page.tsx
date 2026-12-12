@@ -17,7 +17,7 @@ const ERRORS: Record<string, string> = {
   denied: "You can't manage this batch's Classroom.",
   cancelled: "Google access wasn't given, so nothing was connected.",
   google: "Google didn't confirm the sign-in. Try again.",
-  scopes: "Some Classroom permissions were unticked on Google's screen. Connect again and leave all of them ticked.",
+  scopes: "Google didn't give all the read-only Classroom permissions. Connect again, and on Google's screen tick \"Select all\" (or every box) before Continue.",
   norefresh: "Google didn't give lasting access. Connect again.",
   save: "The connection couldn't be saved. Try again.",
 };
@@ -45,6 +45,13 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
   const env = classroomEnv();
   const l = link as Link_ | null;
   const error = typeof sp.error === "string" ? ERRORS[sp.error] ?? "Something went wrong. Try again." : null;
+  const PERM: Record<string, string> = {
+    "classroom.courses.readonly": "see your classes",
+    "classroom.rosters.readonly": "see class members",
+    "classroom.coursework.students.readonly": "see coursework and marks",
+    "classroom.profile.emails": "see class members' email addresses",
+  };
+  const missing = typeof sp.missing === "string" ? sp.missing.split(",").map((m) => PERM[m]).filter(Boolean) : [];
 
   let classes: { id: string; name: string }[] = [];
   let classesError = false;
@@ -62,7 +69,7 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
         </p>
       </div>
 
-      {error && <p className="notice error" role="alert">{error}</p>}
+      {error && <p className="notice error" role="alert">{error}{missing.length > 0 && <> Missing: {missing.join("; ")}.</>}</p>}
       {sp.connected === "1" && !error && <p className="notice success" role="status">Google account connected.</p>}
 
       {!env.ready ? (
