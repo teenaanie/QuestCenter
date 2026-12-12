@@ -1,0 +1,144 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { getBatch } from "@/lib/plans";
+import { classroomEnv } from "@/lib/env";
+import { coursesForBatch } from "@/lib/classroom/sync";
+import { ActionForm } from "../../../action-form";
+import { chooseCourse, syncNow, disconnect } from "./actions";
+
+export const metadata: Metadata = { title: "Google Classroom" };
+export const instant = false;
+
+const ERRORS: Record<string, string> = {
+  notready: "The Classroom connection isn't set up on this site yet (Google keys missing).",
+  denied: "You can't manage this batch's Classroom.",
+  cancelled: "Google access wasn't given, so nothing was connected.",
+  google: "Google didn't confirm the sign-in. Try again.",
+  scopes: "Some Classroom permissions were unticked on Google's screen. Connect again and leave all of them ticked.",
+  norefresh: "Google didn't give lasting access. Connect again.",
+  save: "The connection couldn't be saved. Try again.",
+};
+
+function when(iso: string | null) {
+  if (!iso) return "never";
+  return new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) + " IST";
+}
+
+type Link_ = { google_email: string; course_id: string | null; course_name: string | null; last_synced_at: string | null; last_status: string | null; last_message: string | null };
+
+export default async function ClassroomPage({ params, searchParams }: PageProps<"/batch/[id]/classroom">) {
+  await requireRole("teacher", "ops", "super_admin", "partner");
+  const { id } = await params;
+  const sp = await searchParams;
+  const batch = await getBatch(id);
+  if (!batch) notFound();
+  const supabase = await createClient();
+  const [{ data: canManage }, { data: link }, { data: unmatched }] = await Promise.all([
+    supabase.rpc("can_manage_classroom", { p_batch: id }),
+    supabase.from("classroom_sync").select("google_email, course_id, course_name, last_synced_at, last_status, last_message").eq("batch_id", id).maybeSingle(),
+    supabase.from("classroom_unmatched").select("email, name").eq("batch_id", id).order("email"),
+  ]);
+  if (!canManage) notFound();
+  const env = classroomEnv();
+  const l = link as Link_ | null;
+  const error = typeof sp.error === "string" ? ERRORS[sp.error] ?? "Something went wrong. Try again." : null;
+
+  let classes: { id: string; name: string }[] = [];
+  let classesError = false;
+  if (env.ready && l && !l.course_id) {
+    try { classes = await coursesForBatch(id); } catch { classesError = true; }
+  }
+
+  return (
+    <>
+      <div className="stack" style={{ gap: 8 }}>
+        <p className="small muted" style={{ margin: 0 }}><Link href={`/batch/${id}`}>← {batch.name}</Link></p>
+        <h1 style={{ margin: 0 }}>Google Classroom</h1>
+        <p className="muted" style={{ margin: 0 }}>
+          Mera Safar copies this batch&apos;s class list, assignments, due dates, hand-ins and marks from Classroom. It only reads; nothing is changed in Classroom.
+        </p>
+      </div>
+
+      {error && <p className="notice error" role="alert">{error}</p>}
+      {sp.connected === "1" && !error && <p className="notice success" role="status">Google account connected.</p>}
+
+      {!env.ready ? (
+        <section className="card stack">
+          <h2 style={{ margin: 0 }}>Not set up yet</h2>
+          <p style={{ margin: 0 }}>
+            The Classroom connection needs the Google Classroom API switched on and its keys added to this site. Until then, the Assignments page shows sample data.
+          </p>
+        </section>
+      ) : !l ? (
+        <section className="card stack">
+          <h2 style={{ margin: 0 }}>Connect</h2>
+          <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
+            <li>Sign in with the Google account that teaches the class (a co-teacher account is fine).</li>
+            <li>Allow the read-only Classroom permissions Google lists.</li>
+            <li>Choose which class belongs to this batch. The first sync runs straight away, then every day.</li>
+          </ol>
+          <form action="/api/classroom/start" method="post">
+            <input type="hidden" name="batch" value={id} />
+            <button className="btn primary" type="submit">Connect Google Classroom</button>
+          </form>
+        </section>
+      ) : (
+        <>
+          <section className="card stack">
+            <h2 style={{ margin: 0 }}>Connection</h2>
+            <dl className="facts">
+              <div><dt>Google account</dt><dd>{l.google_email}</dd></div>
+              <div><dt>Class</dt><dd>{l.course_name ?? (l.course_id ? `Class ${l.course_id}` : "Not chosen yet")}</dd></div>
+              <div><dt>Last sync</dt><dd>{when(l.last_synced_at)}{l.last_status === "error" && <span className="chip warn" style={{ marginLeft: 8 }}>Failed</span>}</dd></div>
+            </dl>
+            {l.last_message && <p className={`notice ${l.last_status === "error" ? "error" : "info"}`} style={{ margin: 0 }}>{l.last_message}</p>}
+
+            {!l.course_id ? (
+              classesError ? (
+                <p className="notice error" style={{ margin: 0 }}>Couldn&apos;t read your classes from Google. Disconnect and connect again.</p>
+              ) : classes.length === 0 ? (
+                <p className="notice info" style={{ margin: 0 }}>This Google account doesn&apos;t teach any active class. Ask the class&apos;s teacher to add it as a co-teacher, then reload.</p>
+              ) : (
+                <ActionForm action={chooseCourse} hidden={{ batch: id }} label="Link class and sync" variant="primary" pendingLabel="Syncing…">
+                  <label>Which class is this batch?
+                    <select name="course" required defaultValue="">
+                      <option value="" disabled>Choose a class</option>
+                      {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </label>
+                </ActionForm>
+              )
+            ) : (
+              <div className="form-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <ActionForm action={syncNow} hidden={{ batch: id }} label="Sync now" variant="primary" pendingLabel="Syncing…" />
+                <Link className="btn secondary" href={`/batch/${id}/assignments`}>See assignments</Link>
+              </div>
+            )}
+            <ActionForm action={disconnect} hidden={{ batch: id }} label="Disconnect Classroom"
+              confirm="Stop syncing this batch from Classroom? Assignments and marks already copied stay." />
+          </section>
+
+          {(unmatched ?? []).length > 0 && (
+            <section className="card stack">
+              <h2 style={{ margin: 0 }}>Needs linking ({unmatched!.length})</h2>
+              <p className="small muted" style={{ margin: 0 }}>
+                These Classroom students don&apos;t match any student in this batch by email, so their work isn&apos;t shown. Add the student to the batch with this email, or add it as their second sign-in email on their details page, then sync again.
+              </p>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th>Name in Classroom</th><th>Email in Classroom</th></tr></thead>
+                  <tbody>
+                    {unmatched!.map((u) => <tr key={u.email}><td>{u.name ?? "–"}</td><td className="small">{u.email}</td></tr>)}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </>
+  );
+}

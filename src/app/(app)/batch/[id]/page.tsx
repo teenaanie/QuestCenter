@@ -42,9 +42,10 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
         { href: `/batch/${b.id}/plan`, label: "Learning plan and breaks" },
         { href: `/batch/${b.id}/feedback`, label: "Feedback" },
         { href: `/batch/${b.id}/interviews`, label: "Interviews" },
+        ...(canEdit ? [{ href: `/batch/${b.id}/classroom`, label: "Google Classroom sync" }] : []),
       ]
     : [];
-  const actions = me.role === "partner" ? all.filter((a) => /attendance|people/.test(a.href)) : all;
+  const actions = me.role === "partner" ? all.filter((a) => /attendance|people/.test(a.href) || (canEdit && /classroom/.test(a.href))) : all;
 
   return (
     <>

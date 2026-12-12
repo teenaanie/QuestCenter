@@ -1153,3 +1153,36 @@ select pg_temp.expect('notes limit is 20000', (select count(*) from pg_constrain
 
 -- ---- 0027 own Maps link
 select pg_temp.expect('set_staff_maps allows self', (select count(*) from pg_proc where proname = 'set_staff_maps' and prosrc like '%p.id = app.me()%'), 1);
+
+-- ---- 0028 Classroom sync
+reset role;
+insert into private.google_grant (profile_id, google_email, refresh_token, scopes)
+  select id, 'teacher.one@example.org', 'test-token', 'x' from public.profile where email = 'teacher.one@example.org';
+insert into public.classroom_sync (batch_id, connected_by, google_email, course_id, course_name)
+  select b.id, p.id, 'teacher.one@example.org', '123456789', 'Test class'
+  from public.batch b, public.profile p where b.name = 'Panaah Data Analytics 2026-27' and p.email = 'teacher.one@example.org';
+insert into public.classroom_unmatched (batch_id, email, name)
+  select id, 'someone@school.org', 'Someone' from public.batch where name = 'Panaah Data Analytics 2026-27';
+
+select pg_temp.login('teacher.one@example.org');
+select pg_temp.expect_refused('teacher cannot read Google tokens', 'select * from private.google_grant');
+select pg_temp.expect('teacher sees their batch''s Classroom link', (select count(*) from public.classroom_sync), 1);
+select pg_temp.expect('teacher sees the needs-linking list', (select count(*) from public.classroom_unmatched), 1);
+select pg_temp.expect('teacher may manage Classroom for their batch',
+  (select public.can_manage_classroom(id)::int from public.batch where name = 'Panaah Data Analytics 2026-27'), 1);
+select pg_temp.expect_refused('teacher cannot change the Classroom link directly', 'update public.classroom_sync set course_id = ''999999999''');
+reset role;
+
+select pg_temp.login('student01@example.org');
+select pg_temp.expect_refused('student cannot read Google tokens', 'select * from private.google_grant');
+select pg_temp.expect('student sees no Classroom link', (select count(*) from public.classroom_sync), 0);
+select pg_temp.expect('student sees no needs-linking list', (select count(*) from public.classroom_unmatched), 0);
+reset role;
+
+select pg_temp.login('placement.demo@example.org');
+select pg_temp.expect('placement may not manage Classroom',
+  (select public.can_manage_classroom(id)::int from public.batch where name = 'Panaah Data Analytics 2026-27'), 0);
+reset role;
+select pg_temp.login('teacher.one@example.org');
+select pg_temp.expect_refused('teacher cannot call the token reader', 'select * from public.classroom_get_grant(app.me())');
+reset role;

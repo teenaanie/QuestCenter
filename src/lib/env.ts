@@ -35,6 +35,22 @@ export const publicEnv = check(publicSchema, {
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
 });
 
+/**
+ * Optional values for the Google Classroom connection (PRD §6.6). Until all
+ * four are set, the batch's Classroom page says the connection isn't set up
+ * yet, and nothing else changes.
+ */
+export function classroomEnv() {
+  const v = {
+    clientId: process.env.GOOGLE_CLIENT_ID?.trim() ?? "",
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET?.trim() ?? "",
+    supabaseSecret: process.env.SUPABASE_SECRET_KEY?.trim() ?? "",
+    stateSecret: process.env.CLASSROOM_STATE_SECRET?.trim() || process.env.GOOGLE_CLIENT_SECRET?.trim() || "",
+  };
+  const ready = Boolean(v.clientId.endsWith(".apps.googleusercontent.com") && v.clientSecret && v.supabaseSecret.startsWith("sb_secret_"));
+  return { ...v, ready };
+}
+
 /** Server-only values. Call from server code; never import into a client component. */
 export function serverEnv() {
   return check(serverSchema, { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY });

@@ -52,7 +52,7 @@ export default async function AssignmentsPage({ params }: PageProps<"/batch/[id]
         <p className="small muted"><Link href={HOME[me.role]}>← Back</Link></p>
         <h1>Assignments</h1>
         <p className="muted">{batch.name}. Copied from Google Classroom; Mera Safar never changes anything in Classroom.</p>
-        {sample && <p className="notice info">These are sample assignments. Real ones appear here once the batch&apos;s Google Classroom is connected.</p>}
+        {sample && <p className="notice info">These are sample assignments. Real ones appear here once the batch&apos;s Google Classroom is connected (<Link href={`/batch/${batch.id}/classroom`}>Google Classroom sync</Link>).</p>}
       </div>
       {items.length === 0 ? <p className="card muted">No assignments yet.</p> : (
         <section className="card stack" aria-labelledby="term">

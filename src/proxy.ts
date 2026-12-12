@@ -8,7 +8,8 @@ import { publicEnv } from "@/lib/env";
  * the real access checks are the database's row-level security rules and the
  * role checks on each page.
  */
-const PUBLIC_PATHS = ["/login", "/auth", "/not-invited", "/join", "/verify"];
+// /api/classroom/cron checks its own CRON_SECRET.
+const PUBLIC_PATHS = ["/login", "/auth", "/not-invited", "/join", "/verify", "/api/classroom/cron"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
