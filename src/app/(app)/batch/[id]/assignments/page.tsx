@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireRole, HOME } from "@/lib/session";
 import { visibleStudents, nowMs } from "@/lib/data";
 import { getBatch } from "@/lib/plans";
+import { createClient } from "@/lib/supabase/server";
 import { courseworkForBatch, submissionLabel } from "@/lib/tracking";
 
 export const metadata: Metadata = { title: "Assignments" };
@@ -21,6 +22,11 @@ export default async function AssignmentsPage({ params }: PageProps<"/batch/[id]
   if (!batch) notFound();
   const [students, { items, subs }, now] = await Promise.all([visibleStudents({ batchId: batch.id }), courseworkForBatch(batch.id), nowMs()]);
   const sample = items.some((i) => i.source === "sample");
+  const fromClassroom = items.some((i) => i.source === "classroom");
+  const { data: cs } = fromClassroom
+    ? await (await createClient()).from("classroom_sync").select("last_synced_at, counts").eq("batch_id", batch.id).maybeSingle()
+    : { data: null };
+  const counts = (cs?.counts ?? {}) as { matched?: number; students?: number; unmatched?: number };
   // One row per student, one cell per assignment, worked out once.
   const grid = students.map((st) => {
     const cells = items.map((c) => {
@@ -52,6 +58,14 @@ export default async function AssignmentsPage({ params }: PageProps<"/batch/[id]
         <p className="small muted"><Link href={HOME[me.role]}>← Back</Link></p>
         <h1>Assignments</h1>
         <p className="muted">{batch.name}. Copied from Google Classroom; Mera Safar never changes anything in Classroom.</p>
+        {fromClassroom && cs && (
+          <p className="notice info">
+            From Google Classroom, last synced {cs.last_synced_at ? new Date(cs.last_synced_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) + " IST" : "never"}.
+            {" "}{counts.matched ?? 0} of {counts.students ?? 0} Classroom students are matched to this batch; hand-ins and marks show only for them.
+            {counts.unmatched ? <> {counts.unmatched} need linking: <Link href={`/batch/${batch.id}/classroom`}>add them from Classroom</Link>.</> : null}
+            {" "}Marks appear once the teacher returns the work in Classroom.
+          </p>
+        )}
         {sample && <p className="notice info">These are sample assignments. Real ones appear here once the batch&apos;s Google Classroom is connected (<Link href={`/batch/${batch.id}/classroom`}>Google Classroom sync</Link>).</p>}
       </div>
       {items.length === 0 ? <p className="card muted">No assignments yet.</p> : (
