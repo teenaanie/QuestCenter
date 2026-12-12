@@ -26,9 +26,12 @@ export async function GET(request: NextRequest) {
   let g;
   try { g = await exchangeCode(code, origin); } catch { return fail("google"); }
   const needed = SCOPES.filter((s) => s.startsWith("https://"));
-  const missing = needed.filter((s) => !g.scopes.split(" ").includes(s));
+  const granted = g.scopes.split(" ");
+  // A broader permission (same name without ".readonly") also allows reading.
+  const missing = needed.filter((s) => !granted.includes(s) && !granted.includes(s.replace(/\.readonly$/, "")));
   if (missing.length) {
     back.searchParams.set("missing", missing.map((s) => s.split("/").pop()).join(","));
+    back.searchParams.set("granted", granted.filter((s) => s.includes("/auth/classroom")).map((s) => s.split("/").pop()).join(","));
     return fail("scopes");
   }
 

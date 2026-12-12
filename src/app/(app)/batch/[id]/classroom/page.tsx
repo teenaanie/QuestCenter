@@ -51,6 +51,7 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
     "classroom.coursework.students.readonly": "see coursework and marks",
     "classroom.profile.emails": "see class members' email addresses",
   };
+  const granted = typeof sp.granted === "string" && sp.granted ? sp.granted.split(",").filter((g) => /^classroom\.[a-z.]+$/.test(g)) : [];
   const missing = typeof sp.missing === "string" ? sp.missing.split(",").map((m) => PERM[m]).filter(Boolean) : [];
 
   let classes: { id: string; name: string }[] = [];
@@ -69,7 +70,7 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
         </p>
       </div>
 
-      {error && <p className="notice error" role="alert">{error}{missing.length > 0 && <> Missing: {missing.join("; ")}.</>}</p>}
+      {error && <p className="notice error" role="alert">{error}{missing.length > 0 && <> Missing: {missing.join("; ")}.</>}{error && sp.error === "scopes" && <> Google gave: {granted.length ? granted.join(", ") : "no Classroom permissions"}.</>}</p>}
       {sp.connected === "1" && !error && <p className="notice success" role="status">Google account connected.</p>}
 
       {!env.ready ? (
