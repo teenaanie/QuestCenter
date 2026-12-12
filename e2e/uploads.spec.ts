@@ -29,7 +29,9 @@ test.describe("Upload a list", () => {
   test("a student list with only bad rows adds nobody and says why", async ({ page }) => {
     await signIn(page, "teacher.panaah");
     await page.getByRole("link", { name: "Open batch" }).first().click();
-    await page.getByRole("link", { name: /Students/ }).first().click();
+    await page.waitForURL(/\/batch\/[0-9a-f-]{36}$/);
+    await page.getByRole("navigation", { name: "Batch actions" }).getByRole("link", { name: "Students", exact: true }).click();
+    await page.waitForURL(/\/people$/);
     await page.getByRole("button", { name: "Upload list" }).click();
     const dlg = page.getByRole("dialog", { name: /Upload a list of students/ });
     await dlg.getByLabel(/Or paste rows here/).fill("name,email\nAsha Patil,not-an-email\n,");
