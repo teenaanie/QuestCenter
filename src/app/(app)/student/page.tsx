@@ -6,7 +6,6 @@ import { visibleBatches, getSetting, formatDate, nowMs } from "@/lib/data";
 import { attendanceByStudent, attendanceThreshold, myAssignments, submissionLabel, placementInterviews, STAGES, type Stage } from "@/lib/tracking";
 import { getBatch, planForStudent } from "@/lib/plans";
 import { batchDetail } from "@/lib/batch";
-import { describeSlots } from "@/lib/schedule";
 import { ClassroomButton } from "../batch/[id]/batch-parts";
 import { NoBatch } from "./no-batch";
 import { StatTiles } from "../stat-tiles";
@@ -46,7 +45,6 @@ export default async function StudentHome() {
   const att = attendance.get(me.profileId);
   const upcoming = assignments.filter((a) => a.dueAt && Date.parse(a.dueAt) >= now && a.sub?.state !== "turned_in" && a.sub?.state !== "returned").slice(0, 3);
   const missing = assignments.filter((a) => submissionLabel(a.sub, a.dueAt, now).tone === "risk");
-  const scored = assignments.filter((a) => a.sub?.grade != null).slice(-3).reverse();
   const current = plan?.units.find((u) => u.state === "current" || u.state === "in_progress" || u.state === "overdue")
     ?? plan?.units.find((u) => u.state === "upcoming");
 
@@ -56,14 +54,46 @@ export default async function StudentHome() {
   }
   const completed = place.status === "completed";
 
+  // My history: every place the student has had, and their reports so far.
+  const [{ data: places }, { count: reports }] = await Promise.all([
+    supabase.from("enrolment").select("id, status, created_at, ended_on, batch:batch_id(name, starts_on, ends_on)")
+      .eq("student_id", me.profileId).order("created_at", { ascending: false }).limit(20),
+    supabase.from("interview_session").select("id", { count: "exact", head: true }).eq("student_id", me.profileId).eq("state", "scored"),
+  ]);
+  const history = (places ?? []).map((p) => {
+    const b = (Array.isArray(p.batch) ? p.batch[0] : p.batch) as { name: string; starts_on: string; ends_on: string } | null;
+    return { id: p.id, status: p.status as string, name: b?.name ?? "", from: b?.starts_on ?? p.created_at, to: p.ended_on ?? b?.ends_on ?? null };
+  });
+
+  // The single most useful thing to do next.
+  const next: { title: string; body: string; href: string; cta: string; external?: boolean } =
+    completed ? { title: "Your certificate is ready", body: "Congratulations on completing the course. Keep logging job interviews here so TQC can help.", href: "/student/certificate", cta: "My certificates" }
+    : missing.length ? { title: `Hand in ${missing[0].title.split(":")[0]}`, body: missing.length > 1 ? `${missing.length} assignments are missing. Hand them in as soon as you can.` : "This assignment is past its due date. Hand it in as soon as you can.", href: detail?.classroomUrl ?? "/student/batch", cta: detail?.classroomUrl ? "Open Google Classroom" : "Open my batch", external: !!detail?.classroomUrl }
+    : att?.percent != null && att.percent < threshold ? { title: "Come to every class this week", body: `Your attendance is ${att.percent}% over the last 4 weeks. If something is stopping you, tell us.`, href: "/student/talk", cta: "Talk to Us" }
+    : current && plan ? { title: `This ${plan.cadence === "weekly" ? "week" : "month"}: ${current.title}`, body: `${plan.doneCount} of ${plan.units.length} done · ${plan.pace.label}. Mark it done when you finish.`, href: "/student/plan", cta: "Open my plan" }
+    : english.used < english.allowed && !latestEnglish.data ? { title: "Try a practice English interview", body: "About 15 minutes with an AI partner. You get a report on what went well and what to say differently.", href: "/student/interview", cta: "Start practising" }
+    : { title: "Ask the tutor", body: "Questions about your course, answered from TQC's own classes and slides.", href: "/student/tutor", cta: "Ask a question" };
+
+  const STATUS_LABEL: Record<string, string> = { active: "Learning now", completed: "Completed", transferred: "Moved", dropped: "Left", pending: "Waiting for approval" };
+
   return (
     <>
-      <section className="stack">
-        <h1>Welcome, {firstName}</h1>
-        <p className="muted">
+      <section className="stack" style={{ gap: 6 }}>
+        <h1 style={{ margin: 0 }}>Welcome, {firstName}</h1>
+        <p className="muted" style={{ margin: 0 }}>
           {batch.programmeTitle} · {batch.name} · {formatDate(batch.startsOn)} to {formatDate(batch.endsOn)}
         </p>
-        {detail?.classroomUrl && <p style={{ margin: 0 }}><ClassroomButton url={detail.classroomUrl} /></p>}
+      </section>
+
+      <section className="card accent stack next-step" aria-labelledby="next-step">
+        <p className="small muted" style={{ margin: 0 }}>Your next step</p>
+        <h2 id="next-step" style={{ margin: 0 }}>{next.title}</h2>
+        <p style={{ margin: 0 }}>{next.body}</p>
+        <p style={{ margin: 0 }}>
+          {next.external
+            ? <a className="btn primary" href={next.href} target="_blank" rel="noopener noreferrer">{next.cta} ↗</a>
+            : <Link className="btn primary" href={next.href}>{next.cta}</Link>}
+        </p>
       </section>
 
       <StatTiles tiles={[
@@ -77,138 +107,36 @@ export default async function StudentHome() {
         { label: "placement", value: place.placement_ready ? "Ready" : "Not yet", tone: place.placement_ready ? "ok" : undefined },
       ]} />
 
-      {completed && (
-        <section className="card accent stack">
-          <h2 style={{ margin: 0 }}>🎓 You completed the course</h2>
-          <p style={{ margin: 0 }}>Congratulations{place.ended_on && ` (${formatDate(place.ended_on)})`}! Your certificate is ready, and you can keep logging job interviews here.</p>
-          <p style={{ margin: 0, display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Link className="btn primary" href="/student/certificate">My certificate</Link>
-            <Link className="btn secondary" href="/student/talk">Tell us how the course went</Link>
-          </p>
-        </section>
-      )}
+      <nav className="shortcuts" aria-label="Shortcuts">
+        {detail?.classroomUrl && <ClassroomButton url={detail.classroomUrl} />}
+        <Link className="btn secondary" href="/student/batch">Batch and content</Link>
+        <Link className="btn secondary" href="/student/tutor">Ask the tutor</Link>
+        <Link className="btn secondary" href="/student/interview">Practise an interview</Link>
+        {technicalUrl && <a className="btn secondary" href={technicalUrl} target="_blank" rel="noopener noreferrer">Technical interview ↗</a>}
+        <Link className="btn secondary" href="/student/talk">Talk to Us</Link>
+      </nav>
 
-      <section className="grid cols-2">
-        <div className="card accent stack">
-          <h2>My batch</h2>
-          <p className="small" style={{ margin: 0 }}>{batch.name}</p>
-          {detail && (
-            <>
-              <p className="small muted" style={{ margin: 0 }}>{detail.slots.length ? describeSlots(detail.slots) : "Class times not set yet"}</p>
-              {detail.teachers.length > 0 && (
-                <p className="small muted" style={{ margin: 0 }}>Teacher{detail.teachers.length > 1 ? "s" : ""}: {detail.teachers.map((t) => t.name).join(", ")}</p>
-              )}
-              {detail.announcements[0] && <p className="small" style={{ margin: 0 }}>Latest: <strong>{detail.announcements[0].title}</strong></p>}
-            </>
-          )}
-          <p style={{ margin: 0, display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Link className="btn secondary" href="/student/batch">Batch details and content</Link>
-            <Link className="btn secondary" href="/student/attendance">My attendance</Link>
-          </p>
+      <section className="card stack" aria-labelledby="history">
+        <h2 id="history" style={{ margin: 0 }}>My history</h2>
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Batch</th><th>Status</th><th>Dates</th><th></th></tr></thead>
+            <tbody>
+              {history.map((h) => (
+                <tr key={h.id}>
+                  <td>{h.name}</td>
+                  <td><span className={`chip${h.status === "completed" || h.status === "active" ? " ok" : ""}`}>{STATUS_LABEL[h.status] ?? h.status}</span></td>
+                  <td className="small">{formatDate(h.from)}{h.to ? ` to ${formatDate(h.to)}` : ""}</td>
+                  <td className="actions">{h.status === "completed" && <Link className="btn secondary small-btn" href={`/student/certificate/${h.id}`}>Certificate</Link>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <div className="card stack">
-          <h2>My plan</h2>
-          {current ? (
-            <>
-              <p className="small muted" style={{ margin: 0 }}>This {plan?.cadence === "weekly" ? "week" : "month"}</p>
-              <p style={{ margin: 0 }}><strong>{current.title}</strong></p>
-              <p className="small" style={{ margin: 0 }}>{plan?.doneCount} of {plan?.units.length} done · {plan?.pace.label}</p>
-            </>
-          ) : (
-            <p className="muted small">Your teacher is preparing your {batch.cadence} plan.</p>
-          )}
-          <p style={{ margin: 0 }}><Link className="btn secondary" href="/student/plan">Open my plan</Link></p>
-        </div>
-        <div className="card stack">
-          <h2>Ask the tutor</h2>
-          <p className="muted small">Questions about your course, answered from TQC&apos;s own classes and slides.</p>
-          <p style={{ margin: 0 }}><Link className="btn secondary" href="/student/tutor">Ask a question</Link></p>
-        </div>
-        <div className="card stack">
-          <h2>Practice interviews</h2>
-          <p className="small">English interview: {english.used} of {english.allowed} attempts used.</p>
-          {latestEnglish.data && (
-            <p className="small" style={{ margin: 0 }}>
-              Latest score: <strong>{latestEnglish.data.percent ?? "–"}%</strong>{latestEnglish.data.band && ` · ${latestEnglish.data.band}`}{" "}
-              <Link href={`/interview/${latestEnglish.data.id}`}>View report</Link>
-            </p>
-          )}
-          <p className="small">
-            Technical interview:{" "}
-            {technicalUrl ? (
-              <a href={technicalUrl} target="_blank" rel="noopener noreferrer">open the technical interview</a>
-            ) : (
-              "link not set yet"
-            )}
-          </p>
-          <p style={{ margin: 0 }}><Link className="btn secondary" href="/student/interview">Practise an interview</Link></p>
-        </div>
-        <div className="card stack">
-          <h2>My placement</h2>
-          <p style={{ margin: 0 }}>
-            {enrolment.data?.placement_ready
-              ? <span className="chip ok">Ready for placement</span>
-              : <span className="chip">Not marked placement-ready yet</span>}
-          </p>
-          <p className="small" style={{ margin: 0 }}>
-            {jobs.length
-              ? <>{jobs.length} job interview{jobs.length === 1 ? "" : "s"} logged · furthest: <strong>{furthest ? STAGES[furthest] : "–"}</strong></>
-              : "No job interviews logged yet. Add each one you attend, so TQC can help."}
-          </p>
-          <p style={{ margin: 0 }}><Link className="btn secondary" href="/student/interview">My job interviews</Link></p>
-        </div>
-        <div className="card stack">
-          <h2>Talk to Us</h2>
-          <p className="muted small">Stuck, worried about finishing or about placement? The TQC team is here to help.</p>
-          <p style={{ margin: 0 }}><Link className="btn secondary" href="/student/talk">Talk to Us</Link></p>
-        </div>
-        <div className="card stack">
-          <h2>Attendance</h2>
-          {att?.percent != null ? (
-            <>
-              <p style={{ margin: 0 }}>
-                <span className={`chip ${att.percent < threshold ? "risk" : "ok"}`} style={{ fontSize: "1.1rem" }}>{att.percent}%</span>
-                <span className="small muted"> · {att.attended} of {att.sessions} classes in the last 4 weeks</span>
-              </p>
-              {att.percent < threshold && <p className="small" style={{ margin: 0 }}>Try to come to every class this week. If something is stopping you, use Talk to Us.</p>}
-            </>
-          ) : <p className="muted small" style={{ margin: 0 }}>No classes recorded yet.</p>}
-          <p style={{ margin: 0 }}><Link className="btn secondary" href="/student/attendance">See every class</Link></p>
-        </div>
-        <div className="card stack">
-          <h2>Assignments</h2>
-          {assignments.length === 0 ? <p className="muted small" style={{ margin: 0 }}>No assignments yet.</p> : (
-            <>
-              {missing.length > 0 && <p className="notice error small" style={{ margin: 0 }}>{missing.length} missing: {missing.map((m) => m.title.split(":")[0]).join(", ")}. Hand {missing.length > 1 ? "them" : "it"} in as soon as you can.</p>}
-              <p className="small" style={{ margin: 0 }}><strong>Coming up</strong></p>
-              {upcoming.length ? (
-                <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-                  {upcoming.map((a) => <li key={a.id}>{a.title} · due {new Date(a.dueAt!).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}</li>)}
-                </ul>
-              ) : <p className="small muted" style={{ margin: 0 }}>Nothing due right now.</p>}
-              {scored.length > 0 && (
-                <>
-                  <p className="small" style={{ margin: 0 }}><strong>Latest scores</strong></p>
-                  <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-                    {scored.map((a) => <li key={a.id}>{a.title.split(":")[0]}: {a.sub!.grade}/{a.maxPoints}</li>)}
-                  </ul>
-                </>
-              )}
-            </>
-          )}
-        </div>
-      </section>
-
-      <section className="card stack">
-        <h2>What you&apos;ll learn</h2>
-        <ol className="stack" style={{ paddingLeft: 20, margin: 0 }}>
-          {batch.modules.map((m) => (
-            <li key={m.title}>
-              <strong>{m.title}</strong> <span className="muted small">· about {m.hours} hours</span>
-              <div className="small muted">{m.topics.join(" · ")}</div>
-            </li>
-          ))}
-        </ol>
+        <p className="small" style={{ margin: 0 }}>
+          <Link href="/student/interview">{reports ?? 0} interview report{reports === 1 ? "" : "s"}</Link> ·{" "}
+          <Link href="/student/interview">{jobs.length} job interview{jobs.length === 1 ? "" : "s"} logged</Link>
+        </p>
       </section>
     </>
   );

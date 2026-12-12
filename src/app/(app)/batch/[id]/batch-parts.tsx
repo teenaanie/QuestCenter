@@ -37,6 +37,9 @@ export function ScheduleFacts({ b, nextDates }: { b: BatchDetail; nextDates: str
       <li><RunsLine b={b} /></li>
       <li>Classes: {b.slots.length ? describeSlots(b.slots) : <span className="muted">timetable not set yet</span>}</li>
       {nextDates.length > 0 && <li>Next classes: {nextDates.map((d) => formatDate(d)).join(" · ")}</li>}
+      {(b.location || b.locationMapsLink) && (
+        <li>Where: {b.location ?? "class location"}{b.locationMapsLink && <> · <a className="maps-link" href={b.locationMapsLink} target="_blank" rel="noopener noreferrer">Open in Maps ↗</a></>}</li>
+      )}
       <li>
         Teacher{b.teachers.length === 1 ? "" : "s"}:{" "}
         {b.teachers.length
@@ -44,6 +47,17 @@ export function ScheduleFacts({ b, nextDates }: { b: BatchDetail; nextDates: str
           : <span className="muted">not assigned yet</span>}
       </li>
     </ul>
+  );
+}
+
+/** The programme's About text and web page, for the batch page and My batch. */
+export function ProgrammeAbout({ b }: { b: BatchDetail }) {
+  if (!b.programme.about && !b.programme.website) return null;
+  return (
+    <>
+      {b.programme.about && <p className="programme-about" style={{ margin: 0, whiteSpace: "pre-line" }}>{b.programme.about}</p>}
+      {b.programme.website && <p className="small" style={{ margin: 0 }}><a href={b.programme.website} target="_blank" rel="noopener noreferrer">Course page ↗</a></p>}
+    </>
   );
 }
 

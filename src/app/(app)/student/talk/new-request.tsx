@@ -14,6 +14,11 @@ export function NewRequest({ teachers }: { teachers: { id: string; name: string 
   const [state, run, pending] = useActionState<Result | null, FormData>(openRequest, null);
   const [topic, setTopic] = useState("course");
   const [mode, setMode] = useState("written");
+  // Step 1 picks what it's about; step 2 is the message.
+  const [step, setStep] = useState<1 | 2>(1);
+  // After a successful send, the next conversation starts at step 1 again.
+  const [seen, setSeen] = useState(state);
+  if (state !== seen) { setSeen(state); if (state?.ok) setStep(1); }
   const formRef = useRef<HTMLFormElement>(null);
   // The draft being put back, until its topic and mode are in state.
   const restoring = useRef<Draft | null>(null);
@@ -30,6 +35,7 @@ export function NewRequest({ teachers }: { teachers: { id: string; name: string 
     /* eslint-disable react-hooks/set-state-in-effect -- restoring a saved draft once, after mount */
     if (d.topic) setTopic(d.topic);
     if (d.mode) setMode(d.mode);
+    setStep(2);
     /* eslint-enable react-hooks/set-state-in-effect */
     for (const k of ["subject", "body", "preferredTime"] as const) {
       const el = f.elements.namedItem(k) as HTMLInputElement | HTMLTextAreaElement | null;
@@ -74,6 +80,8 @@ export function NewRequest({ teachers }: { teachers: { id: string; name: string 
         const data = new FormData(e.currentTarget);
         startTransition(() => run(data));
       }} className="stack" style={{ gap: 10 }}>
+      <p className="small muted" style={{ margin: 0 }}>Step {step} of 2: {step === 1 ? "what is it about?" : "your message"}</p>
+      <div hidden={step !== 1} className="stack" style={{ gap: 10 }}>
       <fieldset className="stack" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
         <legend className="small" style={{ marginBottom: 4 }}>What is it about?</legend>
         {[
@@ -89,6 +97,14 @@ export function NewRequest({ teachers }: { teachers: { id: string; name: string 
           </label>
         ))}
       </fieldset>
+      <div><button type="button" className="btn primary" onClick={() => setStep(2)}>Next</button></div>
+      </div>
+      <div hidden={step !== 2} className="stack" style={{ gap: 10 }}>
+      {topic === "concern" && (
+        <p className="notice info" style={{ margin: 0 }}>
+          If you feel unsafe or overwhelmed right now, please call <strong>Tele-MANAS on <a href="tel:14416">14416</a></strong>: free, any time.
+        </p>
+      )}
       {(topic === "concern" || topic === "teacher_feedback") && (
         <p className="notice info" style={{ margin: 0 }}>This goes only to the TQC founder. Your teacher will not see it.</p>
       )}
@@ -133,8 +149,10 @@ export function NewRequest({ teachers }: { teachers: { id: string; name: string 
       {state?.message && !state.helpline && (
         <p className={`notice ${state.ok ? "info" : "error"}`} role={state.ok ? "status" : "alert"} style={{ margin: 0 }}>{state.message}</p>
       )}
-      <div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button className="btn secondary" type="button" onClick={() => setStep(1)}>Back</button>
         <button className="btn primary" type="submit" disabled={pending}>{pending ? "Sending…" : "Send to TQC"}</button>
+      </div>
       </div>
       <p className="small muted" style={{ margin: 0 }}>
         Only you, the TQC team and the person they ask to help can read this. Your college or organisation never sees it.

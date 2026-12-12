@@ -9,7 +9,7 @@ for (const who of ["teacher.panaah", "teacher.tqc"] as const) {
 
     test("home lists the Panaah batch", async ({ page }) => {
       await expect(page).toHaveURL(/\/teacher/);
-      expect(await menu(page)).toEqual(expect.arrayContaining(["Dashboard and batches", "Reports", "Talk to Us"]));
+      expect(await menu(page)).toEqual(expect.arrayContaining(["Dashboard", "Reports", "Talk to Us"]));
       await expect(page.getByText("students at risk")).toBeVisible();
       await expect(page.getByRole("heading", { name: "Panaah Data Analytics 2026-27" })).toBeVisible();
     });

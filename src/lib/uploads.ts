@@ -4,9 +4,9 @@ export type UploadKind = "partner" | "contact" | "teacher" | "staff" | "batch" |
 export const UPLOADS: Record<UploadKind, { noun: string; columns: readonly string[]; example: readonly string[]; help: string }> = {
   partner: {
     noun: "partners",
-    columns: ["name", "type", "city", "contact_name", "contact_phone", "contact_email"],
-    example: ["Sample Trust", "non-profit", "Pune", "Asha Patil", "98765 43210", "asha@example.org"],
-    help: "type is non-profit or college. The contact is optional and becomes the primary contact.",
+    columns: ["name", "type", "city", "contact_name", "contact_phone", "contact_email", "about", "website", "maps_link"],
+    example: ["Sample Trust", "non-profit", "Pune", "Asha Patil", "98765 43210", "asha@example.org", "A trust that trains young women", "https://example.org", "https://maps.app.goo.gl/abc123"],
+    help: "type is non-profit or college. The contact is optional and becomes the primary contact. about, website and maps_link (a Google Maps share link) are optional.",
   },
   contact: {
     noun: "contacts",

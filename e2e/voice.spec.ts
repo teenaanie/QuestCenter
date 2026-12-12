@@ -42,7 +42,7 @@ test("student answers by voice; Sarvam turns it into text and Maya replies", asy
   await page.goto("/student/interview");
   const active = page.getByRole("link", { name: "Continue your interview" });
   if (await active.count()) await active.click();
-  else await page.getByRole("button", { name: "Start this interview" }).first().click();
+  else { await page.getByRole("button", { name: "Start a practice interview" }).click(); await page.getByRole("button", { name: "Start interview" }).click(); }
   await page.waitForURL(/\/interview\/[0-9a-f-]{36}$/);
   await expect(page.getByText("sent to Sarvam AI")).toBeVisible();
 

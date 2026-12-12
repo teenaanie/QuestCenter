@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireRole, type Role } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { AlertBell, SideNav, type NavGroup } from "./nav-links";
+import { AlertBell, ProfileMenu, SideNav, type NavGroup } from "./nav-links";
 
 type Groups = NavGroup[];
 
@@ -35,19 +35,25 @@ const TQC_STAFF: Groups = [
 
 // Every other role keeps a short menu, following their own journey.
 const NAV: Record<Role, Groups> = {
-  student: [{ items: [
-    { href: "/student", label: "My journey" },
-    { href: "/student/batch", label: "My batch" },
-    { href: "/student/plan", label: "My plan" },
-    { href: "/student/attendance", label: "Attendance" },
-    { href: "/student/tutor", label: "Tutor" },
-    { href: "/student/interview", label: "Interviews" },
-    { href: "/student/talk", label: "Talk to Us" },
-    { href: "/student/profile", label: "My details" },
-    { href: "/report", label: "Reports" },
-  ] }],
+  // The student dashboard first, then what they do, grouped.
+  student: [
+    { items: [{ href: "/student", label: "My journey" }] },
+    { title: "Learn", items: [
+      { href: "/student/batch", label: "My batch" },
+      { href: "/student/plan", label: "My plan" },
+      { href: "/student/attendance", label: "Attendance" },
+      { href: "/student/tutor", label: "Tutor" },
+    ] },
+    { title: "Practice", items: [{ href: "/student/interview", label: "Interviews" }] },
+    { title: "Me", items: [
+      { href: "/student/profile", label: "My details" },
+      { href: "/student/certificate", label: "My certificates" },
+      { href: "/report", label: "My reports" },
+    ] },
+    { title: "Help", items: [{ href: "/student/talk", label: "Talk to Us" }] },
+  ],
   teacher: [{ items: [
-    { href: "/teacher", label: "Dashboard and batches" },
+    { href: "/teacher", label: "Dashboard" },
     { href: "/talk", label: "Talk to Us" },
     { href: "/report", label: "Reports" },
     { href: "/ops/tutor", label: "Try the tutor" },
@@ -61,22 +67,25 @@ const NAV: Record<Role, Groups> = {
     { href: "/talk", label: "Talk to Us" },
   ] }],
   partner: [{ items: [
-    { href: "/partner", label: "Dashboard and students" },
+    { href: "/partner", label: "Dashboard" },
     { href: "/partner/organisation", label: "Our organisation" },
     { href: "/teachers", label: "Our teachers" },
+    { href: "/partner/students", label: "Our students" },
     { href: "/report", label: "Reports" },
   ] }],
 };
 
 // A student who has completed their course (and has no running batch) keeps
 // what still matters after the course: interviews, the certificate, help.
-const ALUMNI: Groups = [{ items: [
-  { href: "/student", label: "My journey" },
-  { href: "/student/interview", label: "Interviews" },
-  { href: "/student/certificate", label: "My certificate" },
-  { href: "/student/talk", label: "Talk to Us" },
-  { href: "/student/profile", label: "My details" },
-] }];
+const ALUMNI: Groups = [
+  { items: [{ href: "/student", label: "My journey" }] },
+  { title: "Practice", items: [{ href: "/student/interview", label: "Interviews" }] },
+  { title: "Me", items: [
+    { href: "/student/profile", label: "My details" },
+    { href: "/student/certificate", label: "My certificates" },
+  ] },
+  { title: "Help", items: [{ href: "/student/talk", label: "Talk to Us" }] },
+];
 
 const ROLE_LABEL: Record<Role, string> = {
   student: "Student",
@@ -109,9 +118,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="app-body">
         {/* loading.tsx shows while each page's data streams in. */}
         <main className="shell stack">{children}</main>
-        <Suspense fallback={null}>
-          <SignedInFooter />
-        </Suspense>
       </div>
     </div>
   );
@@ -122,30 +128,27 @@ async function RoleNav() {
   const supabase = await createClient();
   const { count } = await supabase.from("notification").select("id", { count: "exact", head: true })
     .eq("profile_id", me.profileId).is("read_at", null);
+  const [{ data: who }, org] = await Promise.all([
+    supabase.from("profile").select("partner_level").eq("id", me.profileId).maybeSingle(),
+    me.partnerId ? supabase.from("partner_org").select("name").eq("id", me.partnerId).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  const level = who?.partner_level as "admin" | "viewer" | null | undefined;
+  const role = me.role === "partner" ? `Partner ${level === "viewer" ? "viewer" : "admin"}` : ROLE_LABEL[me.role];
+  let organisation = org.data?.name ?? (me.role === "student" ? null : "The Quest Center");
   let groups = NAV[me.role];
   if (me.role === "student") {
-    const { data: places } = await supabase.from("enrolment").select("status").eq("student_id", me.profileId).limit(20);
+    const { data: places } = await supabase.from("enrolment").select("status, batch:batch_id(partner:partner_id(name))")
+      .eq("student_id", me.profileId).order("created_at", { ascending: false }).limit(20);
     const statuses = (places ?? []).map((p) => p.status);
     if (!statuses.includes("active") && statuses.includes("completed")) groups = ALUMNI;
+    const batch = places?.[0]?.batch as unknown as { partner: { name: string } | null } | null;
+    organisation = batch?.partner?.name ?? null;
   }
   return (
     <>
       <AlertBell unread={count ?? 0} />
+      <ProfileMenu name={me.name} email={me.email} role={role} organisation={organisation} />
       <SideNav groups={groups} />
     </>
-  );
-}
-
-async function SignedInFooter() {
-  const me = await requireRole();
-  return (
-    <footer className="shell small muted" style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-      <span>
-        Signed in as {me.name} · {ROLE_LABEL[me.role]}
-      </span>
-      <form action="/auth/signout" method="post">
-        <button className="btn secondary" type="submit">Sign out</button>
-      </form>
-    </footer>
   );
 }

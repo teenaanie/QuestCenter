@@ -8,6 +8,7 @@ import { isStaff, managesPartner } from "@/lib/access";
 import { ActionForm } from "../../action-form";
 import { FormDialog, ListHead } from "../../form-dialog";
 import { UploadDialog } from "../../upload-dialog";
+import { SearchPicker } from "../../search-picker";
 import { PlanTemplate } from "./plan-template";
 import {
   makePrimary, removeContact, saveBatch, saveContact, savePartner, saveStaff, setBatchArchived, setPartnerActive, setPartnerTeacher,
@@ -23,7 +24,7 @@ const KIND: Record<string, string> = { tqc: "TQC", nonprofit: "Non-profit", coll
 const DAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
 
-type Address = { address_line: string | null; city: string | null; state: string | null; pin: string | null };
+type Address = { address_line: string | null; city: string | null; state: string | null; pin: string | null; maps_link?: string | null };
 type Detail = Address & { profile_id: string; phone: string | null; qualification: string | null; notes: string | null };
 
 function AddressFields({ v }: { v?: Partial<Address> }) {
@@ -36,8 +37,15 @@ function AddressFields({ v }: { v?: Partial<Address> }) {
         <label className="small">State <input name="state" maxLength={80} defaultValue={v?.state ?? ""} /></label>
         <label className="small">PIN code <input name="pin" inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} defaultValue={v?.pin ?? ""} /></label>
       </div>
+      <label className="small">Google Maps link (optional) <input name="maps_link" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" defaultValue={v?.maps_link ?? ""} /></label>
     </fieldset>
   );
+}
+
+/** "Open in Maps ↗" for a saved Google Maps link. */
+export function MapsLink({ href, label = "Open in Maps" }: { href?: string | null; label?: string }) {
+  if (!href) return null;
+  return <a className="maps-link" href={href} target="_blank" rel="noopener noreferrer">{label} ↗</a>;
 }
 
 function place(a: Partial<Address>) {
@@ -50,14 +58,14 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
   const canEdit = await managesPartner(me, partnerId);
 
   const { data: partner } = await supabase.from("partner_org")
-    .select("id, name, kind, active, address_line, city, state, pin, updated_at").eq("id", partnerId).maybeSingle();
+    .select("id, name, kind, active, address_line, city, state, pin, updated_at, about, website, maps_link").eq("id", partnerId).maybeSingle();
   if (!partner) notFound();
 
   const [contacts, homeTeachers, links, batches, programmes, tqcTeachers] = await Promise.all([
     supabase.rpc("partner_contacts", { p_partner: partnerId } as never),
     supabase.from("profile").select("id, full_name, email, active, auth_user_id, updated_at").eq("role", "teacher").eq("partner_id", partnerId).order("full_name"),
     supabase.from("partner_teacher").select("teacher:teacher_id(id, full_name, email, active, auth_user_id, updated_at)").eq("partner_id", partnerId),
-    supabase.from("batch").select("id, name, starts_on, ends_on, planned_ends_on, plan_cadence, archived, updated_at, programme_id, programme:programme_id(code, title), enrolment(count), batch_class_slot(weekday, start_time, end_time), batch_resource(kind, url, active)")
+    supabase.from("batch").select("id, name, starts_on, ends_on, planned_ends_on, plan_cadence, archived, updated_at, programme_id, location, location_maps_link, programme:programme_id(code, title), enrolment(count), batch_class_slot(weekday, start_time, end_time), batch_resource(kind, url, active)")
       .eq("partner_id", partnerId).eq("enrolment.status", "active").order("starts_on", { ascending: false }),
     supabase.from("programme").select("id, code, title").order("code"),
     staff ? supabase.from("profile").select("id, full_name, partner_id").eq("role", "teacher").eq("active", true).order("full_name") : Promise.resolve({ data: [] as { id: string; full_name: string; partner_id: string | null }[] }),
@@ -70,7 +78,13 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
   const { data: detailRows } = teacherIds.length
     ? await supabase.rpc("staff_details", { p_ids: teacherIds })
     : { data: [] };
-  const details = new Map(((detailRows ?? []) as Detail[]).map((d) => [d.profile_id, d]));
+  const [{ data: staffMaps }, { data: contactMaps }] = await Promise.all([
+    teacherIds.length ? supabase.rpc("staff_maps", { p_ids: teacherIds } as never) : Promise.resolve({ data: [] }),
+    supabase.rpc("contact_maps", { p_partner: partnerId } as never),
+  ]);
+  const teacherMaps = new Map(((staffMaps ?? []) as { profile_id: string; maps_link: string }[]).map((m) => [m.profile_id, m.maps_link]));
+  const contactMap = new Map(((contactMaps ?? []) as { id: string; maps_link: string }[]).map((m) => [m.id, m.maps_link]));
+  const details = new Map(((detailRows ?? []) as Detail[]).map((d) => [d.profile_id, { ...d, maps_link: teacherMaps.get(d.profile_id) ?? null }]));
 
   const batchIds = (batches.data ?? []).map((b) => b.id);
   const { data: bt } = batchIds.length
@@ -83,7 +97,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
   }
   const running = (batches.data ?? []).filter((b) => !b.archived).length;
   const linkable = (tqcTeachers.data ?? []).filter((t) => t.partner_id !== partnerId && !linked.some((l) => l.id === t.id) && !own.some((o) => o.id === t.id));
-  const contactRows = (contacts.data ?? []) as Contact[];
+  const contactRows = ((contacts.data ?? []) as Contact[]).map((c) => ({ ...c, maps_link: contactMap.get(c.id) ?? null }));
   const access = partner.kind !== "tqc";
 
   return (
@@ -108,11 +122,20 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                     <option value="nonprofit">Non-profit</option><option value="college">College</option>
                   </select></label>
                 ) : <input type="hidden" name="kind" value={partner.kind} />}
+                <label>About (optional) <textarea name="about" rows={3} maxLength={1000} placeholder="Who you are and who you work with" defaultValue={partner.about ?? ""} /></label>
+                <label>Website (optional) <input name="website" inputMode="url" maxLength={300} placeholder="https://" defaultValue={partner.website ?? ""} /></label>
                 <AddressFields v={partner} />
               </ActionForm>
             
 </FormDialog>)}</ListHead>
-        {partner.address_line && <p className="small" style={{ margin: 0 }}>{partner.address_line}{partner.pin && ` · ${partner.pin}`}</p>}
+        {partner.about && <p style={{ margin: 0, whiteSpace: "pre-line" }}>{partner.about}</p>}
+        {(partner.address_line || partner.pin || partner.maps_link || partner.website) && (
+          <p className="small detail-links" style={{ margin: 0 }}>
+            {[partner.address_line, partner.pin].filter(Boolean).join(" · ")}
+            <MapsLink href={partner.maps_link} />
+            {partner.website && <a href={partner.website} target="_blank" rel="noopener noreferrer">Website ↗</a>}
+          </p>
+        )}
         {staff && partner.kind !== "tqc" && (
           partner.active ? (
             <ActionForm action={setPartnerActive} hidden={{ partner: partner.id, active: "0" }} label="Archive partner"
@@ -145,7 +168,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                     <td className="small">{c.phone ? <a href={`tel:${c.phone}`}>{showPhone(c.phone)}</a> : "—"}</td>
                     <td className="small">{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : "—"}</td>
                     {access && <td className="small"><AccessCell c={c} /></td>}
-                    <td className="small">{c.city ?? ""}</td>
+                    <td className="small">{c.city ?? ""}{c.maps_link && <div><MapsLink href={c.maps_link} /></div>}</td>
                     <td>
                       {canEdit && (
                         <FormDialog label="Edit" title="Edit contact" variant="secondary" small>
@@ -169,10 +192,8 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
       <section className="card stack">
         <ListHead title={<>3. Teachers</>}>{staff && partner.kind !== "tqc" && linkable.length > 0 && (<FormDialog label="Link TQC teacher" title={"Link a TQC teacher"}>
               <ActionForm action={setPartnerTeacher} hidden={{ partner: partner.id, on: "1" }} label="Link teacher">
-                <label className="small">TQC teacher <select name="teacher" required defaultValue="">
-                  <option value="" disabled>Choose…</option>
-                  {linkable.filter((t) => !t.partner_id || t.partner_id !== partnerId).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
-                </select></label>
+                <SearchPicker name="teacher" label="TQC teacher" required placeholder="Type part of the teacher's name"
+                  options={linkable.filter((t) => !t.partner_id || t.partner_id !== partnerId).map((t) => ({ id: t.id, label: t.full_name }))} />
               </ActionForm>
             
 </FormDialog>)}{canEdit && <UploadDialog kind="teacher" context={partner.id} />}{canEdit && (<FormDialog label="+ Add teacher" title={`Add a ${partner.kind === "tqc" ? "TQC" : "partner"} teacher`}>
@@ -197,7 +218,8 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                         <div className="small muted">{t.email}</div>
                         {d?.notes && <div className="small muted">Note: {d.notes}</div>}</td>
                       <td>{kind === "tqc" ? <span className="chip ok">TQC</span> : <span className="chip warn">Partner</span>}</td>
-                      <td className="small">{d?.phone ? <a href={`tel:${d.phone}`}>{showPhone(d.phone)}</a> : "—"}</td>
+                      <td className="small">{d?.phone ? <a href={`tel:${d.phone}`}>{showPhone(d.phone)}</a> : "—"}
+                        {d?.maps_link && <div><MapsLink href={d.maps_link} /></div>}</td>
                       <td className="small">{d?.qualification ?? "—"}</td>
                       <td>
                         {kind === "partner" && canEdit && (
@@ -246,6 +268,9 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                   <div className="small">
                     {slots.length ? slots.map((s) => `${DAYS[s.weekday]} ${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)}`).join(" · ") : <span className="muted">No class times yet</span>}
                   </div>
+                  {(b.location || b.location_maps_link) && (
+                    <div className="small">Class location: {b.location ?? ""} <MapsLink href={b.location_maps_link} /></div>
+                  )}
                   <div className="small">
                     Teachers: {teachersOf.get(b.id)?.join(", ") ?? <span className="chip warn">none</span>} · Students: {(b.enrolment as { count: number }[] | null)?.[0]?.count ?? 0}
                     {classroom && <> · <a href={classroom} target="_blank" rel="noreferrer">Google Classroom ↗</a></>}
@@ -256,7 +281,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
               {canEdit && (
                 <FormDialog label="Edit" title="Edit batch" variant="secondary" small>
                     <ActionForm action={saveBatch} hidden={{ batch: b.id, partner: partner.id, seen_at: b.updated_at }} label="Save batch">
-                      <BatchFields programmes={programmes.data ?? []} v={{ ...b, planned_ends_on: b.planned_ends_on, classroom, slots }} />
+                      <BatchFields programmes={programmes.data ?? []} v={{ ...b, planned_ends_on: b.planned_ends_on, classroom, slots, location: b.location, location_maps_link: b.location_maps_link }} />
                     </ActionForm>
                     <div style={{ paddingTop: 8 }}>
                       <ActionForm action={setBatchArchived} hidden={{ batch: b.id, partner: partner.id, archived: b.archived ? "0" : "1" }}
@@ -332,17 +357,16 @@ function PersonFields({ v, showNotes, noQualification, notesLabel }: {
 export function BatchFields({ programmes, v, partners }: {
   programmes: { id: string; code: string; title: string }[];
   partners?: { id: string; name: string }[];
-  v?: { name: string; programme_id: string; starts_on: string; planned_ends_on: string; plan_cadence: string; classroom: string; slots: { weekday: number; start_time: string; end_time: string }[] };
+  v?: { name: string; programme_id: string; starts_on: string; planned_ends_on: string; plan_cadence: string; classroom: string; slots: { weekday: number; start_time: string; end_time: string }[];
+    location?: string | null; location_maps_link?: string | null };
 }) {
   const rows = Array.from({ length: 4 }, (_, i) => v?.slots[i]);
   return (
     <>
       <label className="small">Name <input name="name" required maxLength={120} defaultValue={v?.name ?? ""} placeholder="e.g. Panaah DA – Jan 2027" /></label>
       {partners && (
-        <label className="small">Partner <select name="partner" required defaultValue="">
-          <option value="" disabled>Choose…</option>
-          {partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select></label>
+        <SearchPicker name="partner" label="Partner" required placeholder="Type part of the partner's name"
+          options={partners.map((p) => ({ id: p.id, label: p.name }))} />
       )}
       <label className="small">Programme <select name="programme" required defaultValue={v?.programme_id ?? ""}>
         <option value="" disabled>Choose…</option>
@@ -359,6 +383,8 @@ export function BatchFields({ programmes, v, partners }: {
         <option value="monthly">Monthly (long programmes, e.g. college)</option>
       </select></label>
       <label className="small">Google Classroom link (optional) <input name="classroom_url" type="url" maxLength={300} placeholder="https://classroom.google.com/c/…" defaultValue={v?.classroom ?? ""} /></label>
+      <label className="small">Class location (optional) <input name="location" maxLength={300} placeholder="e.g. Room 4, Panaah Centre, Kothrud, Pune" defaultValue={v?.location ?? ""} /></label>
+      <label className="small">Google Maps link for the class (optional) <input name="location_maps_link" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" defaultValue={v?.location_maps_link ?? ""} /></label>
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="small muted">Class times (leave a row empty if not needed)</legend>
         {rows.map((s, i) => (

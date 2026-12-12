@@ -11,6 +11,8 @@ import { PlanUnits } from "./plan-units";
 import { materialsByModule, type Material } from "@/lib/materials";
 import { BreakForm } from "./break-form";
 import { fmt } from "./fmt";
+import { ProgressGrid } from "./progress-grid";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Learning plan" };
 export const instant = false;
@@ -31,6 +33,11 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
     materialsByModule(batch.programmeId, batch.modules.map((m) => m.title)),
   ]);
   const isOps = me.role === "ops" || me.role === "super_admin";
+  const supabase = await createClient();
+  const { data: own } = approved
+    ? await supabase.from("learning_plan").select("student_id").eq("batch_id", batch.id).eq("status", "approved").not("student_id", "is", null)
+    : { data: [] };
+  const ownPlans = new Set((own ?? []).map((r) => r.student_id as string));
 
   return (
     <>
@@ -61,6 +68,7 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
       )}
 
       {draft && <PlanSection plan={draft} title="Draft for review" batchId={batch.id} />}
+      {approved && <ProgressGrid plan={approved} batchId={batch.id} students={students.map((s) => ({ id: s.studentId, name: s.name }))} ownPlans={ownPlans} />}
       {approved && <PlanSection plan={approved} title="Approved plan (what students see)" batchId={batch.id} hasDraft={!!draft} materials={materials} />}
 
       <section className="card stack">

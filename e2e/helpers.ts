@@ -45,8 +45,7 @@ const RENAMED: Record<string, string> = {
   Partners: "All partners",
   Batches: "All batches",
   Placement: "Ready students",
-  "Our students": "Dashboard and students",
-  "My batches": "Dashboard and batches",
+  "My batches": "Dashboard",
 };
 
 export async function go(page: Page, label: string) {

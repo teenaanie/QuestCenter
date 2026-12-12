@@ -16,7 +16,7 @@ const HELP = "One module per line: Title | hours | topic; topic. Example: Pandas
 export default async function Programmes() {
   await requireRole("ops", "super_admin");
   const supabase = await createClient();
-  const { data } = await supabase.from("programme").select("id, code, title, hours, modules, active, updated_at").order("code");
+  const { data } = await supabase.from("programme").select("id, code, title, hours, modules, active, updated_at, about, website").order("code");
   const rows = data ?? [];
   // Content coverage (FR-CONT-4): what the tutor and plans can draw on, per module.
   const [chunks, videos] = await Promise.all([
@@ -50,13 +50,17 @@ export default async function Programmes() {
           <label>Title <input name="title" required maxLength={120} /></label>
           <label>Hours <input name="hours" type="number" min={1} max={2000} required /></label>
           <label>Modules <textarea name="modules" rows={6} required placeholder={HELP} /></label>
+          <label>About the course (optional, shown to students) <textarea name="about" rows={3} maxLength={1500} /></label>
+          <label>Course web page (optional) <input name="website" inputMode="url" maxLength={300} placeholder="https://" /></label>
         </ActionForm></FormDialog></div>
         <p className="muted">The courses TQC runs. Batches, learning plans and the tutor all follow these module lists.</p>
       </div>
       {rows.map((p) => (
         <section key={p.id} className="card stack">
           <h2 style={{ margin: 0 }}>{p.code} · {p.title} {!p.active && <span className="chip">Retired</span>}</h2>
-          <p className="small muted" style={{ margin: 0 }}>{p.hours} hours · {(p.modules as ModuleInput[]).length} modules</p>
+          <p className="small muted" style={{ margin: 0 }}>{p.hours} hours · {(p.modules as ModuleInput[]).length} modules
+            {p.website && <> · <a href={p.website} target="_blank" rel="noopener noreferrer">Course page ↗</a></>}</p>
+          {p.about && <p className="small" style={{ margin: 0, whiteSpace: "pre-line" }}>{p.about}</p>}
           <ol className="small" style={{ margin: 0 }}>
             {(p.modules as ModuleInput[]).map((m, i) => {
               const cov = coverage(p.id, m.title);
@@ -84,6 +88,8 @@ export default async function Programmes() {
               <label>Hours <input name="hours" type="number" min={1} max={2000} defaultValue={p.hours ?? ""} required /></label>
               <label>Modules <textarea name="modules" rows={8} defaultValue={formatModules(p.modules as ModuleInput[])} required /></label>
               <p className="small muted" style={{ margin: 0 }}>{HELP}</p>
+              <label>About the course (optional, shown to students) <textarea name="about" rows={3} maxLength={1500} defaultValue={p.about ?? ""} /></label>
+              <label>Course web page (optional) <input name="website" inputMode="url" maxLength={300} placeholder="https://" defaultValue={p.website ?? ""} /></label>
               <label>Status <select name="active" defaultValue={p.active ? "1" : "0"}>
                 <option value="1">In use</option>
                 <option value="0">Retired (no new batches)</option>

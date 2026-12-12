@@ -1071,3 +1071,79 @@ select pg_temp.expect('removing a contact takes away their sign-in',
   (select count(*) from public.profile where lower(email) = 'meera.contact@example.org' and active), 0);
 select pg_temp.expect('access changes are audited',
   (select (count(*) >= 3)::int from public.audit_event where action = 'set_contact_access'), 1);
+
+-- ---- 0023 my profile
+reset role;
+select pg_temp.login('teacher.one@example.org');
+select public.save_my_profile('98765 43210', 'MCA', 'Lane 1', 'Pune', 'Maharashtra', '411001');
+reset role;
+select pg_temp.expect('a teacher updates their own phone, qualification and address',
+  (select count(*) from public.staff_detail d join public.profile p on p.id = d.profile_id
+    where p.email = 'teacher.one@example.org' and d.phone = '+919876543210' and d.qualification = 'MCA' and d.pin = '411001'), 1);
+select pg_temp.expect('my profile changes are audited',
+  (select (count(*) >= 1)::int from public.audit_event where action = 'save_my_profile'), 1);
+select pg_temp.login('teacher.one@example.org');
+select pg_temp.expect_refused('a bad PIN code', $$select public.save_my_profile(null, null, null, null, null, '12')$$);
+reset role;
+select pg_temp.login('placement.demo@example.org');
+select public.save_my_profile('9876500000', 'should be ignored', null, 'Mumbai', null, null);
+reset role;
+select pg_temp.expect('only teachers keep a qualification',
+  (select count(*) from public.staff_detail d join public.profile p on p.id = d.profile_id
+    where p.email = 'placement.demo@example.org' and d.qualification is null and d.city = 'Mumbai'), 1);
+select pg_temp.login('student01@example.org');
+select pg_temp.expect_refused('a student using the staff profile save', $$select public.save_my_profile('9876543210', null, null, null, null, null)$$);
+reset role;
+
+-- ---- 0022 details links
+reset role;
+select set_config('t.dl_p', (select id::text from public.partner_org where name = 'Panaah'), false);
+select set_config('t.dl_c', (select id::text from public.partner_org where name = 'Sample Arts and Science College'), false);
+select set_config('t.dl_b', (select e.batch_id::text from public.enrolment e join public.profile p on p.id = e.student_id
+  where p.email = 'student01@example.org' and e.status = 'active' limit 1), false);
+select set_config('t.dl_g', (select programme_id::text from public.batch where id = current_setting('t.dl_b')::uuid), false);
+select pg_temp.login('partner.panaah@example.org');
+select public.set_partner_links(current_setting('t.dl_p')::uuid, 'An NGO for young people', 'https://example.org',
+  'https://maps.app.goo.gl/abc123');
+reset role;
+select pg_temp.expect('a partner admin sets their own about, website and Maps link',
+  (select count(*) from public.partner_org where id = current_setting('t.dl_p')::uuid
+     and about = 'An NGO for young people' and website = 'https://example.org' and maps_link = 'https://maps.app.goo.gl/abc123'), 1);
+select pg_temp.login('partner.panaah@example.org');
+select pg_temp.expect_refused('a partner admin editing another partner''s links',
+  $$select public.set_partner_links(current_setting('t.dl_c')::uuid, 'x', null, null)$$);
+select pg_temp.expect_refused('a Maps link that is not Google Maps',
+  $$select public.set_partner_links(current_setting('t.dl_p')::uuid, null, null, 'https://example.org/map')$$);
+select pg_temp.expect_refused('a website that is not https',
+  $$select public.set_partner_links(current_setting('t.dl_p')::uuid, null, 'http://example.org', null)$$);
+select public.set_partner_links(current_setting('t.dl_p')::uuid, null, null, 'https://www.google.com/maps/place/Pune');
+reset role;
+select pg_temp.login(current_setting('t.ops'));
+select public.set_batch_location(current_setting('t.dl_b')::uuid, 'Room 4, Panaah Centre, Pune', 'https://maps.google.com/?q=Pune');
+reset role;
+select pg_temp.expect('google.com/maps links are accepted and the batch location is saved',
+  (select count(*) from public.batch where id = current_setting('t.dl_b')::uuid and location = 'Room 4, Panaah Centre, Pune'), 1);
+select pg_temp.login(current_setting('t.ops'));
+select public.set_programme_about(current_setting('t.dl_g')::uuid, 'Learn to read and present data.', 'https://example.org/course');
+reset role;
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('a student reads their batch location and programme about',
+  (select count(*) from public.batch b join public.programme g on g.id = b.programme_id
+    where b.id = current_setting('t.dl_b')::uuid and b.location is not null and g.about is not null), 1);
+select pg_temp.expect_refused('a student setting a batch location',
+  $$select public.set_batch_location(current_setting('t.dl_b')::uuid, 'x', null)$$);
+select pg_temp.expect_refused('a student setting a programme about',
+  $$select public.set_programme_about(current_setting('t.dl_g')::uuid, 'x', null)$$);
+reset role;
+select pg_temp.login('partner.panaah@example.org');
+select pg_temp.expect_refused('a partner setting a programme about',
+  $$select public.set_programme_about(current_setting('t.dl_g')::uuid, 'x', null)$$);
+reset role;
+select pg_temp.expect('link changes are audited',
+  (select (count(*) >= 3)::int from public.audit_event where action in ('set_partner_links','set_batch_location','set_programme_about')), 1);
+
+-- ---- 0025 rupee budget
+select pg_temp.expect('rupee budget accepted', (app.check_setting('ai.monthly_cap_inr', '2150'::jsonb) is null)::int, 1);
+select pg_temp.expect('negative rupee budget refused', (app.check_setting('ai.monthly_cap_inr', '-1'::jsonb) is not null)::int, 1);
+select pg_temp.expect('exchange rate accepted', (app.check_setting('ai.inr_per_usd', '86'::jsonb) is null)::int, 1);
+select pg_temp.expect('silly exchange rate refused', (app.check_setting('ai.inr_per_usd', '5'::jsonb) is not null)::int, 1);

@@ -3,60 +3,55 @@ import Link from "next/link";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/data";
-import { PrintButton } from "./print-button";
 
-export const metadata: Metadata = { title: "My certificate" };
+export const metadata: Metadata = { title: "My certificates" };
 export const instant = false;
 
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
 
-/**
- * The completion certificate, ready to print or save as PDF from the browser.
- * The check code links to a public page that confirms it is genuine.
- */
-export default async function Certificate() {
+/** Every course the student has completed, each with its printable certificate. */
+export default async function MyCertificates() {
   const me = await requireRole("student");
   const supabase = await createClient();
-  const { data: place } = await supabase.from("enrolment")
+  const { data } = await supabase.from("enrolment")
     .select("id, ended_on, batch:batch_id(name, starts_on, programme:programme_id(title, hours))")
-    .eq("student_id", me.profileId).eq("status", "completed").order("ended_on", { ascending: false }).limit(1).maybeSingle();
-  if (!place) {
-    return (
-      <div className="card stack">
-        <h1>No certificate yet</h1>
-        <p>Your certificate appears here once your teacher marks your course as completed.</p>
-        <p><Link href="/student">Back to My journey</Link></p>
-      </div>
-    );
-  }
-  const { data: code, error } = await supabase.rpc("issue_certificate", { p_enrolment: place.id });
-  if (error || typeof code !== "string") throw new Error(`Couldn't prepare the certificate (${error?.code})`);
-  const batch = one(place.batch) as { name: string; starts_on: string; programme: { title: string; hours: number | null } | { title: string; hours: number | null }[] | null } | null;
-  const programme = batch ? one(batch.programme) : null;
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+    .eq("student_id", me.profileId).eq("status", "completed").order("ended_on", { ascending: false }).limit(50);
+  const rows = (data ?? []).map((r) => {
+    const b = one(r.batch) as { name: string; starts_on: string; programme: unknown } | null;
+    const p = b ? (one(b.programme as never) as { title: string; hours: number | null } | null) : null;
+    return { id: r.id, endedOn: r.ended_on as string | null, batch: b?.name ?? "", startsOn: b?.starts_on ?? null, title: p?.title ?? "Course", hours: p?.hours ?? null };
+  });
 
   return (
     <>
-      <p className="no-print" style={{ display: "flex", gap: 8 }}>
-        <Link className="btn secondary" href="/student">Back</Link>
-        <PrintButton />
-      </p>
-      <article className="certificate">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/tqc-logo.svg" alt="The Quest Center" style={{ height: 44, width: "auto" }} />
-        <p className="small" style={{ letterSpacing: "0.2em", textTransform: "uppercase", margin: "24px 0 4px" }}>Certificate of completion</p>
-        <p style={{ margin: 0 }}>This is to certify that</p>
-        <h1 style={{ fontSize: "2.4rem", margin: "8px 0" }}>{me.name}</h1>
-        <p style={{ margin: 0 }}>has successfully completed</p>
-        <h2 style={{ margin: "8px 0" }}>{programme?.title ?? "the course"}</h2>
-        <p className="muted" style={{ margin: 0 }}>
-          {batch?.name}{programme?.hours ? ` · ${programme.hours} hours` : ""}
-          {batch && ` · ${formatDate(batch.starts_on)} to ${place.ended_on ? formatDate(place.ended_on) : ""}`}
-        </p>
-        <p className="small muted" style={{ marginTop: 32 }}>
-          Check this certificate at {site.replace(/^https?:\/\//, "")}/verify/{code} · code <strong>{code}</strong>
-        </p>
-      </article>
+      <div>
+        <h1>My certificates</h1>
+        <p className="muted" style={{ marginTop: 0 }}>One for every course you have completed. Open one to print it or save it as a PDF.</p>
+      </div>
+      {rows.length === 0 ? (
+        <section className="card stack">
+          <p style={{ margin: 0 }}>No certificate yet. Your certificate appears here once your teacher marks your course as completed.</p>
+          <p style={{ margin: 0 }}><Link href="/student">Back to My journey</Link></p>
+        </section>
+      ) : (
+        <section className="card">
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Course</th><th>Batch</th><th>Dates</th><th></th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.title}{r.hours ? <div className="small muted">{r.hours} hours</div> : null}</td>
+                    <td className="small">{r.batch}</td>
+                    <td className="small">{r.startsOn ? formatDate(r.startsOn) : ""}{r.endedOn ? ` to ${formatDate(r.endedOn)}` : ""}</td>
+                    <td className="actions"><Link className="btn secondary small-btn" href={`/student/certificate/${r.id}`}>Open certificate</Link></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </>
   );
 }

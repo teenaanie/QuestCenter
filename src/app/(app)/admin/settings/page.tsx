@@ -32,7 +32,8 @@ const GROUPS: { title: string; fields: Field[] }[] = [
     { key: "tutor.daily_question_cap", label: "Questions per student per day", help: "Keeps AI cost under control. 0 turns the tutor off.", kind: "number" },
   ]},
   { title: "AI models and budget (super admin)", fields: [
-    { key: "ai.monthly_cap_usd", label: "Monthly AI budget", help: "AI features pause for the rest of the month once this is spent.", kind: "number", unit: "US$", superOnly: true },
+    { key: "ai.monthly_cap_inr", label: "Monthly AI budget", help: "AI features pause for the rest of the month once this is spent.", kind: "number", unit: "₹", superOnly: true },
+    { key: "ai.inr_per_usd", label: "Rupees per US dollar", help: "AI providers bill in dollars; spend is shown in rupees at this rate.", kind: "number", unit: "₹", superOnly: true },
     { key: "ai.model.tutor", label: "Tutor model", help: "Answers students' questions. Cheapest model that answers well.", kind: "model", superOnly: true },
     { key: "ai.model.plan", label: "Learning plan model", help: "Drafts the weekly or monthly plans.", kind: "model", superOnly: true },
     { key: "ai.model.interview_partner", label: "Interviewer model", help: "Speaks as the interviewer during practice.", kind: "model", superOnly: true },

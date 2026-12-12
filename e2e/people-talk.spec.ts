@@ -56,6 +56,7 @@ test.describe("Talk to Us", () => {
     await go(student, "Talk to Us");
     await student.getByRole("button", { name: "+ Start a conversation" }).click();
     await student.locator('input[name="topic"][value="course"]').check();
+    await student.getByRole("button", { name: "Next", exact: true }).click();
     await student.getByLabel("Subject").fill(subject);
     await student.getByLabel("Tell us more").fill("Automated test of reopening. Please ignore.");
     await student.getByRole("button", { name: "Send to TQC" }).click();

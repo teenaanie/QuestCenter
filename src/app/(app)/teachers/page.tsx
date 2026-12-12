@@ -8,6 +8,9 @@ import { showPhone } from "@/lib/phone";
 import { isStaff, myPartnerLevel } from "@/lib/access";
 import { ActionForm } from "../action-form";
 import { saveStaff } from "../admin/partners/actions";
+import { searchText, rowLimit, ilikeText, moreHref, clearHref, str } from "@/lib/list-params";
+import { ListSearch } from "../list-search";
+import { ListFoot } from "../list-more";
 
 export const metadata: Metadata = { title: "Teachers" };
 export const instant = false;
@@ -15,17 +18,31 @@ export const instant = false;
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
 
 /** All teachers, TQC and partner. Ops and founders see everyone; a partner user sees their own and the TQC teachers linked to them. */
-export default async function TeachersPage() {
+export default async function TeachersPage({ searchParams }: PageProps<"/teachers">) {
   const me = await requireRole("ops", "super_admin", "partner");
+  const sp = await searchParams;
+  const q = searchText(sp);
+  const limit = rowLimit(sp);
+  const kind = str(sp.kind);
+  const home = str(sp.home);
   const staff = isStaff(me);
   const partnerAdmin = me.role === "partner" && !!me.partnerId && (await myPartnerLevel(me.profileId)) === "admin";
   const supabase = await createClient();
-  const [teachers, bt, tqc] = await Promise.all([
-    supabase.from("profile").select("id, full_name, email, active, partner_id, updated_at, home:partner_id(name, kind)").eq("role", "teacher").order("full_name"),
+  const tqc = await supabase.from("partner_org").select("id").eq("kind", "tqc").maybeSingle();
+  let tq = supabase.from("profile").select("id, full_name, email, active, partner_id, updated_at, home:partner_id(name, kind)")
+    .eq("role", "teacher").order("full_name").limit(limit + 1);
+  if (q) { const safe = ilikeText(q); tq = tq.or(`full_name.ilike.%${safe}%,email.ilike.%${safe}%`); }
+  if (kind === "tqc" && tqc.data) tq = tq.eq("partner_id", tqc.data.id);
+  if (kind === "partner" && tqc.data) tq = tq.neq("partner_id", tqc.data.id);
+  if (home && staff) tq = tq.eq("partner_id", home);
+  const [found, bt, partnerList] = await Promise.all([
+    tq,
     supabase.from("batch_teacher").select("teacher_id, is_lead, batch:batch_id(id, name, archived)"),
-    supabase.from("partner_org").select("id").eq("kind", "tqc").maybeSingle(),
+    staff ? supabase.from("partner_org").select("id, name").eq("active", true).neq("kind", "tqc").order("name") : Promise.resolve({ data: [] as { id: string; name: string }[] }),
   ]);
-  const ids = (teachers.data ?? []).map((t) => t.id);
+  const hasMore = (found.data ?? []).length > limit;
+  const teachers = { data: (found.data ?? []).slice(0, limit) };
+  const ids = teachers.data.map((t) => t.id);
   const { data: det } = ids.length ? await supabase.rpc("staff_details", { p_ids: ids }) : { data: [] };
   type Detail = { profile_id: string; phone: string | null; qualification: string | null; notes: string | null;
     address_line: string | null; city: string | null; state: string | null; pin: string | null };
@@ -45,8 +62,23 @@ export default async function TeachersPage() {
           {staff ? " Add a partner teacher from that partner's page." : ""}
         </p>
       </div>
+      <form className="card list-filters" method="get">
+        <ListSearch value={q} label="Name or email" placeholder="Type part of a name or email" />
+        <label className="small" style={{ flex: "1 1 140px" }}>Kind <select name="kind" defaultValue={kind}>
+          <option value="">All</option>
+          <option value="tqc">TQC teachers</option>
+          <option value="partner">Partner teachers</option>
+        </select></label>
+        {staff && (
+          <label className="small" style={{ flex: "1 1 160px" }}>Partner <select name="home" defaultValue={home}>
+            <option value="">All</option>
+            {(partnerList.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select></label>
+        )}
+        <button className="btn primary" type="submit">Apply filters</button>
+      </form>
       <section className="card stack">
-        <ListHead title={`${(teachers.data ?? []).length} teachers`}>
+        <ListHead title="Teachers">
           {staff && tqc.data && <UploadDialog kind="teacher" context={tqc.data.id} title="Upload a list of TQC teachers" />}
           {partnerAdmin && <UploadDialog kind="teacher" context={me.partnerId ?? ""} />}
           {staff && tqc.data && (
@@ -118,7 +150,9 @@ export default async function TeachersPage() {
               </tbody>
             </table>
           </div>
-        ) : <p className="notice info" style={{ margin: 0 }}>No teachers yet.</p>}
+        ) : null}
+        <ListFoot shown={teachers.data.length} hasMore={hasMore} moreHref={moreHref("/teachers", sp, limit)}
+          searching={!!q || !!kind || !!home} clearHref={clearHref("/teachers", sp)} />
       </section>
     </>
   );

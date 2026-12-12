@@ -32,12 +32,14 @@ async function flushQueue(): Promise<number> {
   return Object.keys(q).length;
 }
 
-export function Register({ batchId, date, topic: initialTopic, online: initialOnline = false, readOnly = false, students, initial }: {
+export function Register({ batchId, date, topic: initialTopic, online: initialOnline = false, readOnly = false, readOnlyNote, students, initial }: {
   batchId: string;
   date: string;
   topic: string;
   online?: boolean;
   readOnly?: boolean;
+  /** Why the register can't be saved; a general note is used when not given. */
+  readOnlyNote?: string;
   students: { id: string; name: string }[];
   initial: Record<string, Status>;
 }) {
@@ -124,7 +126,7 @@ export function Register({ batchId, date, topic: initialTopic, online: initialOn
           </li>
         ))}
       </ul>
-      {readOnly ? <p className="small muted" style={{ margin: 0 }}>You can view this register. Only teachers, partner admins and TQC&apos;s team can save it.</p> : <div>
+      {readOnly ? <p className="small muted" style={{ margin: 0 }}>{readOnlyNote ?? "You can view this register. Only teachers, partner admins and TQC\u2019s team can save it."}</p> : <div>
         <button type="button" className="btn primary" onClick={save} disabled={pending || students.length === 0} aria-busy={pending}>
           {pending ? "Saving…" : "Save register"}
         </button>

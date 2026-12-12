@@ -101,3 +101,78 @@ export function AlertBell({ unread }: { unread: number }) {
     </Link>
   );
 }
+
+/** Initials for the avatar: first letters of the first and last name. */
+function initials(name: string) {
+  // Letters only, so "Demo Teacher (Panaah)" gives "DT", not "D(".
+  const parts = name.replace(/\([^)]*\)/g, " ").split(/\s+/).map((w) => w.match(/\p{L}/u)?.[0] ?? "").filter(Boolean);
+  const first = parts[0] ?? "?";
+  const last = parts.length > 1 ? parts[parts.length - 1] : "";
+  return (first + last).toUpperCase();
+}
+
+/**
+ * Who is signed in: a round initials button beside the bell. It opens a small
+ * panel with the person's details, "My profile" and Sign out. Escape, a click
+ * outside, or choosing a link closes it.
+ */
+export function ProfileMenu({ name, email, role, organisation }: {
+  name: string; email: string; role: string; organisation: string | null;
+}) {
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  const [lastPath, setLastPath] = useState(path);
+  const wrap = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  if (path !== lastPath) {
+    setLastPath(path);
+    if (open) setOpen(false);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
+    };
+  }, [open]);
+
+  return (
+    <div className="profile-menu" ref={wrap}>
+      <button ref={button} type="button" className="avatar" aria-expanded={open} aria-controls="profile-panel"
+        aria-label={`Signed in as ${name}. Open profile menu`} title={name} onClick={() => setOpen((v) => !v)}>
+        {initials(name)}
+      </button>
+      {open && (
+        <div id="profile-panel" className="profile-panel" role="dialog" aria-label="Signed in as">
+          <div className="profile-who">
+            <span className="avatar big" aria-hidden="true">{initials(name)}</span>
+            <div>
+              <div className="profile-name">{name}</div>
+              <div className="small muted profile-email">{email}</div>
+            </div>
+          </div>
+          <dl className="profile-facts small">
+            <div><dt>Role</dt><dd>{role}</dd></div>
+            {organisation && <div><dt>Organisation</dt><dd>{organisation}</dd></div>}
+          </dl>
+          <div className="profile-actions">
+            <Link href="/profile" className="btn secondary small-btn">My profile</Link>
+            <form action="/auth/signout" method="post">
+              <button className="btn primary small-btn" type="submit">Sign out</button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

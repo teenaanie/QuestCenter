@@ -4,7 +4,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, LIST_LIMIT } from "@/lib/data";
+import { formatDate, todayIST } from "@/lib/data";
+import { searchText, rowLimit, ilikeText, moreHref, clearHref, str } from "@/lib/list-params";
+import { ListSearch } from "../../list-search";
+import { ListFoot } from "../../list-more";
 import { ActionForm } from "../../action-form";
 import { saveBatch } from "../partners/actions";
 import { BatchFields } from "../partners/partner-page";
@@ -18,17 +21,30 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
   await requireRole("ops", "super_admin");
   const sp = await searchParams;
   const showArchived = sp.archived === "1";
+  const search = searchText(sp);
+  const limit = rowLimit(sp);
+  const partnerId = str(sp.partner), programmeId = str(sp.programme), when = str(sp.when);
   const supabase = await createClient();
+  const today = await todayIST();
   let q = supabase.from("batch")
     .select("id, name, starts_on, ends_on, planned_ends_on, archived, partner:partner_id(id, name), programme:programme_id(code), enrolment(count)")
-    .eq("enrolment.status", "active").order("starts_on", { ascending: false }).limit(LIST_LIMIT);
+    .eq("enrolment.status", "active").order("starts_on", { ascending: false }).limit(limit + 1);
   if (!showArchived) q = q.eq("archived", false);
-  const [batches, partners, programmes, bt] = await Promise.all([
+  if (search) q = q.ilike("name", `%${ilikeText(search)}%`);
+  if (partnerId) q = q.eq("partner_id", partnerId);
+  if (programmeId) q = q.eq("programme_id", programmeId);
+  if (when === "running") q = q.lte("starts_on", today).gte("ends_on", today);
+  if (when === "upcoming") q = q.gt("starts_on", today);
+  if (when === "finished") q = q.lt("ends_on", today);
+  const [found, partners, programmes, bt] = await Promise.all([
     q,
     supabase.from("partner_org").select("id, name").eq("active", true).order("name"),
     supabase.from("programme").select("id, code, title").order("code"),
     supabase.from("batch_teacher").select("batch_id, is_lead, teacher:teacher_id(full_name)"),
   ]);
+  const hasMore = (found.data ?? []).length > limit;
+  const batches = { data: (found.data ?? []).slice(0, limit) };
+  const filtering = !!(search || partnerId || programmeId || when);
   const teachersOf = new Map<string, string[]>();
   for (const r of bt.data ?? []) {
     const n = one(r.teacher as unknown as { full_name: string } | null)?.full_name;
@@ -41,6 +57,25 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
         <h1>Batches</h1>
         <p className="muted">Every partner&apos;s batches in one list. Open a batch&apos;s partner to edit it.</p>
       </div>
+      <form className="card list-filters" method="get">
+        <ListSearch value={search} label="Batch name" placeholder="Type part of a batch name" />
+        <label className="small" style={{ flex: "1 1 160px" }}>Partner <select name="partner" defaultValue={partnerId}>
+          <option value="">All</option>
+          {(partners.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select></label>
+        <label className="small" style={{ flex: "1 1 160px" }}>Programme <select name="programme" defaultValue={programmeId}>
+          <option value="">All</option>
+          {(programmes.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.code}</option>)}
+        </select></label>
+        <label className="small" style={{ flex: "1 1 130px" }}>When <select name="when" defaultValue={when}>
+          <option value="">Any time</option>
+          <option value="running">Running now</option>
+          <option value="upcoming">Starting later</option>
+          <option value="finished">Finished</option>
+        </select></label>
+        {showArchived && <input type="hidden" name="archived" value="1" />}
+        <button className="btn primary" type="submit">Apply filters</button>
+      </form>
       <section className="card stack">
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <h2 style={{ margin: 0 }}>{showArchived ? "All batches" : "Current batches"}</h2>
@@ -72,6 +107,8 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
             </tbody>
           </table>
         </div>
+        <ListFoot shown={batches.data.length} hasMore={hasMore} moreHref={moreHref("/admin/batches", sp, limit)}
+          searching={filtering} clearHref={clearHref("/admin/batches", sp)} />
       </section>
     </>
   );

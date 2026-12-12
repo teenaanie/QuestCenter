@@ -3,7 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { LIST_LIMIT, formatDate } from "@/lib/data";
+import { formatDate } from "@/lib/data";
+import { searchText, rowLimit, ilikeText, moreHref, clearHref } from "@/lib/list-params";
+import { ListSearch } from "../list-search";
+import { ListFoot } from "../list-more";
+import { SearchPicker } from "../search-picker";
 import { ActionForm } from "../action-form";
 import { addSignInEmail, transferStudent } from "./actions";
 
@@ -17,7 +21,8 @@ const STATUS: Record<string, string> = { active: "In a batch", pending: "Asked t
 export default async function StudentsPage({ searchParams }: PageProps<"/students">) {
   await requireRole("ops", "super_admin");
   const sp = await searchParams;
-  const q = String(sp.q ?? "").trim().slice(0, 80);
+  const q = searchText(sp);
+  const limit = rowLimit(sp);
   const partner = String(sp.partner ?? "");
   const batch = String(sp.batch ?? "");
   const status = String(sp.status ?? "active");
@@ -25,26 +30,33 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
 
   let query = supabase.from("enrolment")
     .select("id, status, placement_ready, student:student_id!inner(id, full_name, email), batch:batch_id!inner(id, name, partner_id, partner:partner_id(name))")
-    .order("created_at", { ascending: false }).limit(LIST_LIMIT);
+    .order("created_at", { ascending: false }).limit(limit + 1);
   if (status && status !== "all") query = query.eq("status", status);
   if (batch) query = query.eq("batch_id", batch);
   if (partner) query = query.eq("batch.partner_id", partner);
   if (q) {
-    // Commas and brackets would break the filter syntax; drop them.
-    const safe = q.replace(/[,()*%]/g, " ");
+    const safe = ilikeText(q);
     query = query.or(`full_name.ilike.%${safe}%,email.ilike.%${safe}%`, { referencedTable: "student" });
   }
   const [rows, partners, batches, access] = await Promise.all([
     query,
     supabase.from("partner_org").select("id, name").order("name"),
-    supabase.from("batch").select("id, name").eq("archived", false).order("name"),
+    supabase.from("batch").select("id, name, partner:partner_id(name)").eq("archived", false).order("name"),
     supabase.from("access_request").select("email, name, note, created_at").order("created_at", { ascending: false }).limit(50),
   ]);
+
+  const all = rows.data ?? [];
+  const shown = all.slice(0, limit);
+  const batchOptions = (batches.data ?? []).map((b) => ({ id: b.id, label: b.name, detail: one(b.partner as unknown as { name: string } | null)?.name }));
 
   return (
     <>
       <div>
-        <h1>Students</h1>
+        <div className="list-head">
+          <h1 style={{ margin: 0 }}>Students</h1>
+          <a className="btn secondary small-btn" download
+            href={`/students/export?${new URLSearchParams({ status, partner, batch, q }).toString()}`}>Download CSV</a>
+        </div>
         <p className="muted">Search every student. To add students, open their batch&apos;s Students page.</p>
       </div>
       {(access.data ?? []).length > 0 && (
@@ -67,8 +79,8 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
           </ul>
         </section>
       )}
-      <form className="card" method="get" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
-        <label className="small" style={{ flex: "2 1 200px" }}>Name or email <input name="q" defaultValue={q} maxLength={80} /></label>
+      <form className="card list-filters" method="get">
+        <ListSearch value={q} label="Name or email" placeholder="Type part of a name or email" />
         <label className="small" style={{ flex: "1 1 160px" }}>Partner <select name="partner" defaultValue={partner}>
           <option value="">All</option>
           {(partners.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -85,16 +97,15 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
           <option value="pending">Asked to join</option>
           <option value="all">All</option>
         </select></label>
-        <button className="btn primary" type="submit">Search</button>
+        <button className="btn primary" type="submit">Apply filters</button>
       </form>
       <section className="card stack">
-        <p className="small muted" style={{ margin: 0 }}>{(rows.data ?? []).length}{(rows.data ?? []).length === LIST_LIMIT && "+"} found</p>
-        {(rows.data ?? []).length ? (
+        {shown.length ? (
           <div className="table-wrap">
             <table className="table">
               <thead><tr><th>Student</th><th>Batch</th><th>Partner</th><th>Status</th><th></th></tr></thead>
               <tbody>
-                {(rows.data ?? []).map((r) => {
+                {shown.map((r) => {
                   const s = one(r.student as unknown as { id: string; full_name: string; email: string } | null);
                   const b = one(r.batch as unknown as { id: string; name: string; partner_id: string; partner: { name: string } | { name: string }[] | null } | null);
                   return (
@@ -107,10 +118,8 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
                         {r.status === "active" && (
                           <FormDialog label="Move" title={`Move ${s?.full_name ?? "student"} to another batch`} variant="secondary" small>
                             <ActionForm action={transferStudent} hidden={{ enrolment: r.id }} label="Move">
-                              <label className="small">New batch <select name="to" required defaultValue="">
-                                <option value="" disabled>Choose…</option>
-                                {(batches.data ?? []).filter((x) => x.id !== b?.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                              </select></label>
+                              <SearchPicker name="to" label="New batch" required placeholder="Type part of the batch or partner name"
+                                options={batchOptions.filter((x) => x.id !== b?.id)} />
                               <label className="small">Reason <input name="reason" required minLength={3} maxLength={300} placeholder="e.g. Moved to Pune" /></label>
                             </ActionForm>
                           </FormDialog>
@@ -122,7 +131,9 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
               </tbody>
             </table>
           </div>
-        ) : <p className="notice info" style={{ margin: 0 }}>No students match. Try fewer filters.</p>}
+        ) : null}
+        <ListFoot shown={shown.length} hasMore={all.length > limit} moreHref={moreHref("/students", sp, limit)}
+          searching={!!q || !!partner || !!batch} clearHref={clearHref("/students", sp)} />
       </section>
     </>
   );

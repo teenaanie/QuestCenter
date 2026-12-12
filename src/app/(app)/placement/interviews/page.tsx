@@ -4,6 +4,9 @@ import { STAGES } from "@/lib/tracking";
 import { InterviewLog } from "../interview-log";
 import { awaitingConfirmation, loadPlacement } from "../data";
 import { PlacementFilters } from "../filters";
+import { searchText, rowLimit, matches, moreHref, clearHref } from "@/lib/list-params";
+import { ListSearch } from "../../list-search";
+import { ListFoot } from "../../list-more";
 
 export const metadata: Metadata = { title: "Job interviews and offers · Placement" };
 export const instant = false;
@@ -18,7 +21,11 @@ export default async function PlacementInterviews({ searchParams }: PageProps<"/
   const sp = await searchParams;
   const unconfirmed = sp.show === "unconfirmed";
   const d = await loadPlacement(sp);
-  const rows = unconfirmed ? d.interviews.filter(awaitingConfirmation) : d.interviews;
+  const search = searchText(sp);
+  const limit = rowLimit(sp);
+  const picked = (unconfirmed ? d.interviews.filter(awaitingConfirmation) : d.interviews)
+    .filter((i) => matches(search, i.studentName, i.company, i.roleTitle));
+  const rows = picked.slice(0, limit);
   const byStage = Object.entries(STAGES).map(([k, v]) => ({ v, n: d.interviews.filter((i) => i.stage === k).length })).filter((s) => s.n);
   const awaiting = d.interviews.filter(awaitingConfirmation).length;
 
@@ -28,15 +35,26 @@ export default async function PlacementInterviews({ searchParams }: PageProps<"/
       <h1>Job interviews and offers</h1>
       {byStage.length > 0 && <p className="small muted">{byStage.map((s) => `${s.v}: ${s.n}`).join(" · ")}</p>}
       <PlacementFilters d={d} keep={unconfirmed ? { show: "unconfirmed" } : undefined} />
+      <div className="card list-filters">
+        <ListSearch value={search} label="Student, company or role" placeholder="Type part of a student's name or a company" />
+      </div>
       <nav className="nav" aria-label="Filter interviews">
         <a href={d.href("/placement/interviews")} aria-current={!unconfirmed ? "page" : undefined}>All ({d.interviews.length})</a>
         <a href={d.href("/placement/interviews", { show: "unconfirmed" })} aria-current={unconfirmed ? "page" : undefined}>Offers to confirm ({awaiting})</a>
       </nav>
       <section className="card stack">
-        <h2 style={{ margin: 0 }}>{unconfirmed ? "Offers to confirm" : "Pipeline"}</h2>
+        <div className="list-head">
+          <h2 style={{ margin: 0 }}>{unconfirmed ? "Offers to confirm" : "Pipeline"}</h2>
+          <a className="btn secondary small-btn" href="/placement/interviews/export" download>Download CSV</a>
+        </div>
         {unconfirmed && rows.length === 0
           ? <p className="muted" style={{ margin: 0 }}>No offers waiting for confirmation.</p>
-          : <InterviewLog rows={rows} showStudent canConfirm students={d.lines.map((l) => ({ id: l.student.studentId, name: l.student.name }))} />}
+          : <InterviewLog rows={rows} showStudent canConfirm
+              students={d.lines.map((l) => ({ id: l.student.studentId, name: l.student.name, detail: `${l.student.email} · ${l.student.batchName}` }))} />}
+        {(search || picked.length > limit) && (
+          <ListFoot shown={rows.length} hasMore={picked.length > limit} moreHref={moreHref("/placement/interviews", sp, limit)}
+            searching={!!search} clearHref={clearHref("/placement/interviews", sp)} />
+        )}
       </section>
     </>
   );

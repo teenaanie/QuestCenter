@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { say, first, email, name, optText, optionalEmail, phone, address, checkbox, seenAt, stillUnchanged, type Result } from "@/lib/forms";
+import { mapsLink, webLink } from "@/lib/links";
 
 /**
  * Everything on a partner's page: details, contacts, teachers, partner users
@@ -33,6 +34,9 @@ const PartnerForm = z.object({
   contact_name: optText(120),
   contact_phone: phone,
   contact_email: optionalEmail.optional(),
+  about: z.string().trim().max(1000, "Keep About under 1000 characters.").optional().transform((v) => v || null),
+  website: webLink,
+  maps_link: mapsLink,
 });
 
 export async function savePartner(_: Result | null, form: FormData): Promise<Result> {
@@ -48,6 +52,11 @@ export async function savePartner(_: Result | null, form: FormData): Promise<Res
   } as never);
   const r = say(error, "The partner couldn't be saved.");
   if (!r.ok) return r;
+  // About, website and Maps link: only when the form has those fields, so other forms don't clear them.
+  if (form.has("maps_link") || form.has("website") || form.has("about")) {
+    const l = await supabase.rpc("set_partner_links", { p_partner: id, p_about: d.about, p_website: d.website, p_maps: d.maps_link } as never);
+    if (l.error) { refresh(id as string); return { ok: false, message: `Saved, but the About/website/Maps link wasn't: ${say(l.error, "check them").message}` }; }
+  }
   if (!d.partner && d.contact_name) {
     if (!d.contact_phone && !d.contact_email) {
       refresh(id as string);
@@ -88,6 +97,7 @@ const ContactForm = z.object({
   notes: optText(1000),
   access: z.enum(["none", "admin", "viewer", "keep"], { error: "Choose no access, admin or viewer." }).optional().default("keep"),
   ...address,
+  maps_link: mapsLink,
 });
 
 export async function saveContact(_: Result | null, form: FormData): Promise<Result> {
@@ -102,12 +112,16 @@ export async function saveContact(_: Result | null, form: FormData): Promise<Res
   if ((d.access === "admin" || d.access === "viewer") && !d.email) {
     return { ok: false, message: "Give an email address (the Google account they'll use) to give portal access." };
   }
-  const { error } = await supabase.rpc("save_contact", {
+  const { data: cid, error } = await supabase.rpc("save_contact", {
     p_contact: d.contact ?? null, p_partner: d.partner, p_name: d.name, p_role_title: d.role_title,
     p_phone: d.phone, p_email: d.email, p_primary: d.primary, p_notes: d.notes,
     p_address_line: d.address_line, p_city: d.city, p_state: d.state, p_pin: d.pin, p_access: d.access,
   } as never);
   const r = say(error, "The contact couldn't be saved.");
+  if (r.ok && form.has("maps_link")) {
+    const m = await supabase.rpc("set_contact_maps", { p_contact: cid, p_maps: d.maps_link } as never);
+    if (m.error) { refresh(d.partner); return { ok: false, message: `Contact saved, but not the Maps link: ${say(m.error, "check it").message}` }; }
+  }
   if (r.ok) refresh(d.partner);
   return r.ok ? { ok: true, message: d.contact ? "Contact saved." : `${d.name} added.` } : r;
 }
@@ -156,6 +170,7 @@ const StaffForm = z.object({
   ...address,
   seen_at: seenAt,
   back: z.string().optional(),
+  maps_link: mapsLink,
 });
 
 export async function saveStaff(_: Result | null, form: FormData): Promise<Result> {
@@ -165,7 +180,7 @@ export async function saveStaff(_: Result | null, form: FormData): Promise<Resul
   const d = p.data;
   if (d.role === "partner" && !d.home) return { ok: false, message: "Choose the partner organisation." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("save_staff", {
+  const { data: sid, error } = await supabase.rpc("save_staff", {
     p_profile: d.profile ?? null, p_role: d.role, p_email: d.email, p_name: d.name, p_home: d.home ?? null,
     p_level: d.role === "partner" ? d.level ?? "admin" : null,
     // A new person is always switched on; an edit uses the "can sign in" box.
@@ -175,6 +190,10 @@ export async function saveStaff(_: Result | null, form: FormData): Promise<Resul
   } as never);
   const r = say(error, "That person couldn't be saved.");
   if (!r.ok) return r;
+  if (form.has("maps_link")) {
+    const m = await supabase.rpc("set_staff_maps", { p_profile: sid, p_maps: d.maps_link } as never);
+    if (m.error) { refresh(d.home); return { ok: false, message: `Saved, but not the Maps link: ${say(m.error, "check it").message}` }; }
+  }
   refresh(d.home);
   revalidatePath("/admin/staff");
   return { ok: true, message: d.profile ? "Saved." : `${d.name} added. They can sign in with Google or an email link using ${d.email}.` };
@@ -206,6 +225,8 @@ const BatchForm = z.object({
   classroom_url: z.string().trim().max(300).optional().transform((v) => v || null)
     .refine((v) => v === null || /^https:\/\/classroom\.google\.com\/\S+$/.test(v), "Paste the class link from Google Classroom (it starts https://classroom.google.com/)."),
   seen_at: seenAt,
+  location: z.string().trim().max(300, "Keep the class location under 300 characters.").optional().transform((v) => v || null),
+  location_maps_link: mapsLink,
 }).refine((b) => b.ends_on > b.starts_on, { message: "The end date must be after the start date." });
 
 /** Timetable rows arrive as slot_day_0, slot_start_0, slot_end_0 ... */
@@ -240,6 +261,10 @@ export async function saveBatch(_: Result | null, form: FormData): Promise<Resul
   } as never);
   const r = say(error, "The batch couldn't be saved.");
   if (!r.ok) return r;
+  if (form.has("location") || form.has("location_maps_link")) {
+    const l = await supabase.rpc("set_batch_location", { p_batch: id, p_location: d.location, p_maps: d.location_maps_link } as never);
+    if (l.error) { refresh(d.partner); return { ok: false, message: `Batch saved, but not the class location: ${say(l.error, "check it").message}` }; }
+  }
   refresh(d.partner);
   revalidatePath("/admin/batches");
   revalidatePath(`/batch/${id}`);

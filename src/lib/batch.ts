@@ -26,7 +26,9 @@ export type BatchDetail = {
   plannedEndsOn: string;
   archived: boolean;
   cadence: "weekly" | "monthly";
-  programme: { code: string; title: string; hours: number; modules: Module[] };
+  programme: { code: string; title: string; hours: number; modules: Module[]; about: string | null; website: string | null };
+  location: string | null;
+  locationMapsLink: string | null;
   teachers: BatchTeacher[];
   slots: ClassSlot[];
   classroomUrl: string | null;
@@ -43,7 +45,7 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
   const supabase = await createClient();
   const { data: b } = await supabase
     .from("batch")
-    .select("id, name, partner_id, programme_id, starts_on, ends_on, planned_ends_on, archived, plan_cadence, partner:partner_id(name), programme:programme_id(code, title, hours, modules)")
+    .select("id, name, partner_id, programme_id, starts_on, ends_on, planned_ends_on, archived, plan_cadence, location, location_maps_link, partner:partner_id(name), programme:programme_id(code, title, hours, modules, about, website)")
     .eq("id", batchId)
     .maybeSingle();
   if (!b) return null;
@@ -55,7 +57,7 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
     supabase.from("announcement").select("id, title, body, created_at, poster:posted_by(full_name)").eq("batch_id", b.id)
       .order("created_at", { ascending: false }).limit(10),
   ]);
-  const programme = one(b.programme) as { code: string; title: string; hours: number; modules: Module[] } | undefined;
+  const programme = one(b.programme) as { code: string; title: string; hours: number; modules: Module[]; about: string | null; website: string | null } | undefined;
   const all = (resources.data ?? []) as Resource[];
   const breaks = await breaksFor({
     id: b.id, name: b.name, startsOn: b.starts_on, endsOn: b.ends_on, cadence: b.plan_cadence, partnerId: b.partner_id, programmeId: b.programme_id,
@@ -72,7 +74,12 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
     plannedEndsOn: b.planned_ends_on ?? b.ends_on,
     archived: b.archived,
     cadence: b.plan_cadence,
-    programme: { code: programme?.code ?? "", title: programme?.title ?? "", hours: programme?.hours ?? 0, modules: programme?.modules ?? [] },
+    programme: {
+      code: programme?.code ?? "", title: programme?.title ?? "", hours: programme?.hours ?? 0, modules: programme?.modules ?? [],
+      about: programme?.about ?? null, website: programme?.website ?? null,
+    },
+    location: b.location ?? null,
+    locationMapsLink: b.location_maps_link ?? null,
     teachers: (teachers.data ?? []).flatMap((r) => {
       const t = one(r.teacher as { id: string; full_name: string } | { id: string; full_name: string }[] | null);
       return t ? [{ id: t.id, name: t.full_name, isLead: r.is_lead }] : [];

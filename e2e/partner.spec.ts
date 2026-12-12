@@ -6,7 +6,7 @@ test.describe("Partner admin (Panaah)", () => {
   test.beforeEach(async ({ page }) => signIn(page, "partner.panaah"));
 
   test("menu and own organisation", async ({ page }) => {
-    expect(await menu(page)).toEqual(expect.arrayContaining(["Dashboard and students", "Our organisation", "Our teachers", "Reports"]));
+    expect(await menu(page)).toEqual(expect.arrayContaining(["Dashboard", "Our students", "Our organisation", "Our teachers", "Reports"]));
     await go(page, "Our organisation");
     await expect(page.getByRole("heading", { name: "Panaah", level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Add contact" })).toBeVisible();
@@ -44,6 +44,31 @@ test.describe("Partner admin (Panaah)", () => {
     await go(page, "Our organisation");
     await page.getByRole("link", { name: "Panaah Data Analytics 2026-27" }).first().click();
     await expect(page.getByRole("heading", { name: "Panaah Data Analytics 2026-27" })).toBeVisible();
+  });
+
+  test("edits details with About, website and a Maps link; a bad link is explained", async ({ page }) => {
+    await go(page, "Our organisation");
+    await expect(page.locator("p").filter({ hasText: /Sample partner for the Mera Safar demo/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open in Maps ↗" }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Edit details" }).click();
+    const dlg = page.getByRole("dialog", { name: "Edit details" });
+    await expect(dlg.getByLabel(/^About/)).toHaveValue(/Sample partner/);
+    await expect(dlg.getByLabel(/^Website/)).toHaveValue("https://example.org/panaah");
+    // Nothing is saved: the link is refused before any change.
+    await dlg.getByLabel("Google Maps link (optional)").fill("https://example.org/not-maps");
+    await dlg.getByRole("button", { name: "Save details" }).click();
+    await expect(dlg.getByRole("alert")).toContainText(/Google Maps link/);
+    await dlg.getByRole("button", { name: "Close" }).click();
+  });
+
+  test("batch edit form has the class location", async ({ page }) => {
+    await go(page, "Our organisation");
+    const edit = page.getByRole("button", { name: "Edit", exact: true }).last();
+    await edit.click();
+    const dlg = page.getByRole("dialog", { name: "Edit batch" });
+    await expect(dlg.getByLabel("Class location (optional)")).toHaveValue(/Panaah centre/);
+    await expect(dlg.getByLabel("Google Maps link for the class (optional)")).toHaveValue(/google\.com\/maps/);
+    await dlg.getByRole("button", { name: "Close" }).click();
   });
 });
 

@@ -1,40 +1,69 @@
 import { NextResponse } from "next/server";
 import { getMe } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { csvBody, csvFilename, firstDay, lastDay, monthLabel, monthPercent, type Mark } from "@/lib/month";
 
-/** CSV of every register in the batch, one row per student per class (PRD FR-ATT-4). */
-export async function GET(_req: Request, ctx: RouteContext<"/batch/[id]/attendance/export">) {
+type Marked = { status: Mark; student_id: string; student: { full_name: string; email: string } | { full_name: string; email: string }[] | null };
+const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
+
+/**
+ * Attendance as CSV, read as the signed-in person (the access rules decide what
+ * comes back). Without ?month: every register, one row per student per class
+ * (PRD FR-ATT-4). With ?month=YYYY-MM: that month as a grid, one row per student.
+ */
+export async function GET(req: Request, ctx: RouteContext<"/batch/[id]/attendance/export">) {
   const me = await getMe();
   if (!me || me === "uninvited" || !["teacher", "ops", "super_admin", "partner"].includes(me.role)) {
     return new NextResponse("Not allowed", { status: 403 });
   }
   const { id } = await ctx.params;
   if (!/^[0-9a-f-]{36}$/.test(id)) return new NextResponse("Not found", { status: 404 });
+  const month = new URL(req.url).searchParams.get("month");
+  if (month !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return new NextResponse("Bad month", { status: 400 });
 
   const supabase = await createClient();
   const { data: batch } = await supabase.from("batch").select("name").eq("id", id).maybeSingle();
   if (!batch) return new NextResponse("Not found", { status: 404 });
-  const { data } = await supabase.from("attendance_session")
-    .select("held_on, topic, attendance_mark(status, student:student_id(full_name, email))")
-    .eq("batch_id", id).order("held_on").limit(500);
 
-  // Quote every cell, and stop spreadsheet formulas from running when the file is opened.
-  const cell = (v: string | null | undefined) => {
-    const s = (v ?? "").replace(/"/g, '""');
-    return `"${/^[=+\-@]/.test(s) ? "'" + s : s}"`;
-  };
-  const lines = ["Date,Topic,Student,Email,Status"];
-  for (const s of data ?? []) {
-    for (const m of (s.attendance_mark ?? []) as { status: string; student: { full_name: string; email: string } | { full_name: string; email: string }[] | null }[]) {
-      const st = Array.isArray(m.student) ? m.student[0] : m.student;
-      lines.push([s.held_on, s.topic, st?.full_name, st?.email, m.status].map(cell).join(","));
+  let q = supabase.from("attendance_session")
+    .select("held_on, topic, online, attendance_mark(status, student_id, student:student_id(full_name, email))")
+    .eq("batch_id", id).order("held_on").limit(1000);
+  if (month) q = q.gte("held_on", firstDay(month)).lte("held_on", lastDay(month));
+  const { data, error } = await q;
+  if (error) return new NextResponse("Couldn't read attendance", { status: 500 });
+
+  let rows: (string | number | null)[][];
+  if (!month) {
+    rows = [["Date", "Topic", "Online", "Student", "Email", "Status"]];
+    for (const s of data ?? []) {
+      for (const m of (s.attendance_mark ?? []) as Marked[]) {
+        const st = one(m.student);
+        rows.push([s.held_on, s.topic, s.online ? "yes" : "", st?.full_name ?? "", st?.email ?? "", m.status]);
+      }
+    }
+  } else {
+    const days = (data ?? []).map((s) => s.held_on as string);
+    const people = new Map<string, { name: string; email: string; marks: Map<string, Mark> }>();
+    for (const s of data ?? []) {
+      for (const m of (s.attendance_mark ?? []) as Marked[]) {
+        const st = one(m.student);
+        const p = people.get(m.student_id) ?? { name: st?.full_name ?? "", email: st?.email ?? "", marks: new Map() };
+        p.marks.set(s.held_on, m.status);
+        people.set(m.student_id, p);
+      }
+    }
+    rows = [["Student", "Email", ...days, `${monthLabel(month)} %`]];
+    for (const p of [...people.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+      const row = days.map((d) => p.marks.get(d));
+      const pct = monthPercent(row);
+      rows.push([p.name, p.email, ...row.map((m) => m ?? ""), pct == null ? "" : pct]);
     }
   }
-  const name = batch.name.replace(/[^A-Za-z0-9-]+/g, "-").slice(0, 60);
-  return new NextResponse(lines.join("\n") + "\n", {
+
+  return new NextResponse(csvBody(rows), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="attendance-${name}.csv"`,
+      "Content-Disposition": `attachment; filename="${csvFilename("attendance", batch.name, month ?? "all")}"`,
       "Cache-Control": "no-store",
     },
   });

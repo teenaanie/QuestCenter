@@ -9,8 +9,23 @@ test.describe("Student", () => {
   test("home shows the journey", async ({ page }) => {
     await expect(page).toHaveURL(/\/student/);
     await expect(page.getByRole("heading", { name: /Welcome, Demo/ })).toBeVisible();
-    expect(await menu(page)).toEqual(expect.arrayContaining(["My journey", "My batch", "My plan", "Attendance", "Tutor", "Interviews", "Talk to Us"]));
-    await expect(page.getByRole("heading", { name: "My batch" })).toBeVisible();
+    expect(await menu(page)).toEqual(expect.arrayContaining(["My journey", "My batch", "My plan", "Attendance", "Tutor", "Interviews",
+      "My details", "My certificates", "Talk to Us"]));
+    // The menu is grouped: Learn, Practice, Me, Help.
+    const nav = page.getByRole("navigation", { name: "Main" });
+    for (const g of ["Learn", "Practice", "Me", "Help"]) await expect(nav.getByRole("group", { name: g })).toBeVisible();
+    // A simple home: one next step, the numbers, shortcuts and history.
+    await expect(page.getByText("Your next step")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My history" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Panaah Data Analytics 2026-27" })).toBeVisible();
+  });
+
+  test("my details shows the batch read-only", async ({ page }) => {
+    await go(page, "My details");
+    await expect(page.getByRole("heading", { name: "Your batch" })).toBeVisible();
+    const block = page.locator("section", { has: page.getByRole("heading", { name: "Your batch" }) });
+    await expect(block.getByText("Panaah", { exact: true })).toBeVisible();
+    await expect(block.locator("input, select, textarea")).toHaveCount(0);
   });
 
   test("my batch and my attendance", async ({ page }) => {
@@ -73,7 +88,9 @@ test.describe("Student", () => {
     await go(page, "Talk to Us");
     await page.getByRole("button", { name: "+ Start a conversation" }).click();
     await page.getByLabel("Feedback about a teacher or class").check();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByText("This goes only to the TQC founder. Your teacher will not see it.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Back", exact: true }).last()).toBeVisible();
   });
 
   test("cannot open staff pages", async ({ page }) => {
@@ -82,14 +99,23 @@ test.describe("Student", () => {
       await expect(page).toHaveURL(/\/student/);
     }
   });
+
+  test("My batch shows where classes happen and what the course is about", async ({ page }) => {
+    await go(page, "My batch");
+    await expect(page.getByText(/^Where: /)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open in Maps ↗" })).toHaveAttribute("rel", /noopener/);
+    await expect(page.getByRole("heading", { name: /^About / })).toBeVisible();
+  });
 });
 
 test.describe("Alumni (completed the course)", () => {
   test.beforeEach(async ({ page }) => signIn(page, "alumni"));
 
   test("gets a certificate that anyone can check", async ({ page, browser }) => {
-    await expect(page.getByRole("heading", { name: /You completed the course/ })).toBeVisible();
-    await page.getByRole("link", { name: "My certificate" }).first().click();
+    await expect(page.getByRole("heading", { name: "Your certificate is ready" })).toBeVisible();
+    await go(page, "My certificates");
+    await expect(page.getByRole("heading", { name: "My certificates" })).toBeVisible();
+    await page.getByRole("link", { name: "Open certificate" }).first().click();
     await expect(page.getByText("Certificate of completion")).toBeVisible();
     const code = (await page.locator(".certificate strong").last().innerText()).trim();
     expect(code).toMatch(/^[A-Z0-9]{10}$/);
@@ -104,7 +130,7 @@ test.describe("Alumni (completed the course)", () => {
 
   test("has the reduced alumni menu", async ({ page }) => {
     const nav = page.getByRole("navigation", { name: "Main" });
-    await expect(nav.getByRole("link", { name: "My certificate" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "My certificates" })).toBeVisible();
     for (const gone of ["My plan", "Attendance", "Tutor", "Reports"]) {
       await expect(nav.getByRole("link", { name: gone, exact: true })).toHaveCount(0);
     }

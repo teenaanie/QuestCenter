@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/session";
 import { visibleBatches, todayIST } from "@/lib/data";
 import { batchDetail } from "@/lib/batch";
 import { nextClassDates } from "@/lib/schedule";
-import { Announcements, ClassroomButton, ContentList, ScheduleFacts } from "../../batch/[id]/batch-parts";
+import { Announcements, ClassroomButton, ContentList, ProgrammeAbout, ScheduleFacts } from "../../batch/[id]/batch-parts";
 import { NoBatch } from "../no-batch";
 
 export const metadata: Metadata = { title: "My batch" };
@@ -26,6 +26,12 @@ export default async function MyBatch() {
         <ClassroomButton url={b.classroomUrl} />
         <ScheduleFacts b={b} nextDates={nextDates} />
       </section>
+      {(b.programme.about || b.programme.website) && (
+        <section className="card stack">
+          <h2 style={{ margin: 0 }}>About {b.programme.title}</h2>
+          <ProgrammeAbout b={b} />
+        </section>
+      )}
       <ContentList b={b} editable={false} />
       <Announcements b={b} canPost={false} />
     </>

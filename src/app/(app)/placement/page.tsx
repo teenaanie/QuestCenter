@@ -4,6 +4,7 @@ import type { BatchReport } from "@/lib/report";
 import { STAGES } from "@/lib/tracking";
 import { furthestStage } from "@/lib/stages";
 import { StatTiles } from "../stat-tiles";
+import { StageChart } from "./stage-chart";
 import { ReadyToggle } from "./ready-toggle";
 import { awaitingConfirmation, istMonth, loadPlacement } from "./data";
 import { PlacementFilters } from "./filters";
@@ -88,6 +89,12 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
           { label: "Placed (confirmed)", value: placedStudents, hint: "students", tone: "ok" },
           { label: "Average monthly salary", value: avgSalary != null ? rupees(avgSalary) : "–", hint: salaries.length ? `${salaries.length} confirmed offer${salaries.length === 1 ? "" : "s"}` : "no confirmed offers yet" },
         ]} />
+      )}
+      {!notReadyView && (
+        <section className="card stack" aria-labelledby="progress">
+          <h2 id="progress" style={{ margin: 0 }}>Job search progress</h2>
+          <StageChart interviews={d.interviews} />
+        </section>
       )}
       <PlacementFilters d={d} keep={notReadyView ? { view: "not-ready" } : undefined} />
       <nav className="nav" aria-label="Placement pages">

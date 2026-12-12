@@ -130,3 +130,30 @@ join (select e.student_id, row_number() over (order by p.email) as k
         join public.profile p on p.id = e.student_id
        where e.placement_ready) e on e.k = v.k
 where not exists (select 1 from public.placement_interview pi where pi.student_id = e.student_id and pi.company = v.company);
+
+-- ---- 0022 details links (made-up sample values; safe to rerun)
+update public.partner_org set
+  about = 'Sample partner for the Mera Safar demo. A non-profit that runs skills programmes for young women and first-generation learners.',
+  website = 'https://example.org/panaah', maps_link = 'https://www.google.com/maps/search/?api=1&query=Kothrud%2C+Pune'
+ where name = 'Panaah' and about is null;
+update public.partner_org set
+  about = 'Sample college for the Mera Safar demo. An arts and science college whose final-year students take the TQC data analytics course.',
+  website = 'https://example.org/college', maps_link = 'https://www.google.com/maps/search/?api=1&query=Nashik'
+ where name = 'Sample Arts and Science College' and about is null;
+update public.partner_org set
+  about = 'The Quest Center runs professional courses for students in smaller colleges and helps them get placed.',
+  website = 'https://thequestcenter.org', maps_link = 'https://www.google.com/maps/search/?api=1&query=Pune'
+ where kind = 'tqc' and about is null;
+update public.batch set location = 'Training room, Panaah centre, Kothrud, Pune',
+  location_maps_link = 'https://www.google.com/maps/search/?api=1&query=Kothrud%2C+Pune'
+ where name = 'Panaah Data Analytics 2026-27' and location is null;
+update public.batch set location = 'Computer lab 2, Sample Arts and Science College, Nashik',
+  location_maps_link = 'https://www.google.com/maps/search/?api=1&query=Nashik'
+ where name = 'College Data Analytics 2026-28' and location is null;
+update public.batch set location = 'Online (Google Meet) and TQC office, Pune',
+  location_maps_link = 'https://www.google.com/maps/search/?api=1&query=Pune'
+ where name = 'TQC Python Cohort 1' and location is null;
+update public.programme set about = 'A first course in working with data. You learn the basic ideas of statistics, how to describe and clean a set of data, and how to turn it into clear charts and dashboards in Tableau. Each module ends with a hands-on assignment.'
+ where code = 'TQDA-01' and about is null;
+update public.programme set about = 'Learn Python for data work, step by step. You start with the basics of Python, then use Pandas and NumPy to clean and analyse data and Matplotlib to draw charts. The course ends with a final project you can show employers.'
+ where code = 'TQDA-03' and about is null;

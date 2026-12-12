@@ -1,3 +1,4 @@
+import { monthlyBudgetUsd } from "@/lib/money";
 /**
  * Voice for the English mock interview, on the server. Adapted from NayiDisha's
  * `src/modules/conversation/voice.ts`: Sarvam when SARVAM_API_KEY is set, the
@@ -43,7 +44,7 @@ export async function checkVoiceCap() {
   const supabase = await createClient();
   const [cap, monthCap, spend, today] = await Promise.all([
     getSetting<number>("interview.voice_daily_cap", 200),
-    getSetting<number>("ai.monthly_cap_usd", 25),
+    monthlyBudgetUsd(),
     supabase.rpc("ai_month_spend_usd"),
     supabase.rpc("my_ai_calls_today", { p_job: "interview_voice" }),
   ]);

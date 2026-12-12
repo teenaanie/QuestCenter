@@ -30,6 +30,8 @@ export function ActionForm<R extends Result>({
   /** Clear the fields after a successful save (default). Turn off for edit forms. */
   resetOnSuccess?: boolean;
 }) {
+  // Removing, archiving or ending something is a danger action: red outline, always last.
+  const danger = /^(remove|archive|unlink|delete|switch off|end |drop|cancel)/i.test(label);
   const [state, run, pending] = useActionState<R | null, FormData>(action, null);
   const formRef = useRef<HTMLFormElement>(null);
   // Keep what was typed when something goes wrong; clear the form only after a
@@ -42,7 +44,7 @@ export function ActionForm<R extends Result>({
   return (
     <form
       ref={formRef}
-      className="stack"
+      className={`stack action-form${danger ? " danger-action" : ""}`}
       style={{ gap: 8 }}
       onSubmit={(e) => {
         e.preventDefault();
@@ -55,8 +57,8 @@ export function ActionForm<R extends Result>({
         <input key={k} type="hidden" name={k} value={v} />
       ))}
       {children}
-      <div>
-        <button className={`btn ${variant}`} type="submit" disabled={pending} aria-busy={pending}>
+      <div className="form-actions">
+        <button className={`btn ${danger ? "danger" : variant}`} type="submit" disabled={pending} aria-busy={pending}>
           {pending ? pendingLabel : label}
         </button>
         {note && pending && <span className="small muted" style={{ marginLeft: 8 }}>{note}</span>}

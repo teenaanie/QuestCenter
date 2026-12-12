@@ -69,7 +69,7 @@ test("student finishes a typed English interview and gets a scored report", asyn
   await page.goto("/student/interview");
   const active = page.getByRole("link", { name: "Continue your interview" });
   if (await active.count()) await active.first().click();
-  else await page.getByRole("button", { name: "Start this interview" }).first().click();
+  else { await page.getByRole("button", { name: "Start a practice interview" }).click(); await page.getByRole("button", { name: "Start interview" }).click(); }
   await page.getByRole("button", { name: /Start the interview|Continue the interview/ }).click();
   const typeInstead = page.getByRole("button", { name: "Type instead" });
   await page.waitForTimeout(2000);

@@ -4,6 +4,7 @@ import { formatDate } from "@/lib/data";
 import { STAGES, OFFER_STAGES, type PlacementInterview } from "@/lib/tracking";
 import { confirmPlacement, logPlacementInterview, updatePlacementStage } from "./actions";
 import { SalaryInput } from "./salary-input";
+import { SearchPicker } from "../search-picker";
 
 const TONE: Record<string, string> = { offer: "ok", placed: "ok", not_selected: "risk", offer_withdrawn: "risk", left_job: "warn", declined: "warn", next_round: "warn" };
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}/month`;
@@ -26,7 +27,7 @@ function OfferFields({ salary, joiningOn }: { salary?: number | null; joiningOn?
  */
 export function InterviewLog({ rows, students, showStudent = false, linkStudents = true, canEdit = true, canConfirm = false, fixedStudent }: {
   rows: PlacementInterview[];
-  students?: { id: string; name: string }[];
+  students?: { id: string; name: string; detail?: string }[];
   showStudent?: boolean;
   /** Link names to the placement student page (placement, ops, teachers). */
   linkStudents?: boolean;
@@ -42,10 +43,8 @@ export function InterviewLog({ rows, students, showStudent = false, linkStudents
           <FormDialog label="+ Add job interview" title="Add a job interview">
 <ActionForm action={logPlacementInterview} label="Add" variant="primary" hidden={fixedStudent ? { student: fixedStudent } : {}}>
               {students && !fixedStudent && (
-                <label>Student <select name="student" required defaultValue="">
-                  <option value="" disabled>Choose…</option>
-                  {students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select></label>
+                <SearchPicker name="student" label="Student" required placeholder="Type part of the name or email"
+                  options={students.map((s) => ({ id: s.id, label: s.name, detail: s.detail }))} />
               )}
               <label>Company <input name="company" required maxLength={120} /></label>
               <label>Role (optional) <input name="role_title" maxLength={120} placeholder="e.g. Junior data analyst" /></label>

@@ -7,6 +7,9 @@ import { ActionForm } from "../../action-form";
 import { FormDialog } from "../../form-dialog";
 import { UploadDialog } from "../../upload-dialog";
 import { savePartner } from "./actions";
+import { searchText, rowLimit, ilikeText, moreHref, clearHref, str } from "@/lib/list-params";
+import { ListSearch } from "../../list-search";
+import { ListFoot } from "../../list-more";
 
 export const metadata: Metadata = { title: "Partners" };
 export const instant = false;
@@ -17,12 +20,19 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
   await requireRole("ops", "super_admin");
   const sp = await searchParams;
   const showArchived = sp.archived === "1";
+  const search = searchText(sp);
+  const limit = rowLimit(sp);
+  const kind = str(sp.kind);
   const supabase = await createClient();
   let q = supabase.from("partner_org")
     .select("id, name, kind, city, active, batch(count), partner_contact(name, phone, email, is_primary, active)")
-    .eq("batch.archived", false).order("kind").order("name");
+    .eq("batch.archived", false).order("kind").order("name").limit(limit + 1);
   if (!showArchived) q = q.eq("active", true);
-  const { data: partners } = await q;
+  if (search) { const safe = ilikeText(search); q = q.or(`name.ilike.%${safe}%,city.ilike.%${safe}%`); }
+  if (kind === "nonprofit" || kind === "college" || kind === "tqc") q = q.eq("kind", kind);
+  const { data: found } = await q;
+  const hasMore = (found ?? []).length > limit;
+  const partners = (found ?? []).slice(0, limit);
 
   return (
     <>
@@ -30,6 +40,17 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
         <h1>Partners</h1>
         <p className="muted">Open a partner to manage its contacts (and who can sign in), teachers and batches.</p>
       </div>
+      <form className="card list-filters" method="get">
+        <ListSearch value={search} label="Partner name or city" placeholder="Type part of a name or city" />
+        <label className="small" style={{ flex: "1 1 140px" }}>Type <select name="kind" defaultValue={kind}>
+          <option value="">All</option>
+          <option value="nonprofit">Non-profit</option>
+          <option value="college">College</option>
+          <option value="tqc">TQC</option>
+        </select></label>
+        {showArchived && <input type="hidden" name="archived" value="1" />}
+        <button className="btn primary" type="submit">Apply filters</button>
+      </form>
 
       <section className="card stack">
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -47,6 +68,9 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
               <option value="college">College</option>
             </select></label>
             <label className="small">City (optional) <input name="city" maxLength={80} /></label>
+            <label className="small">About (optional) <textarea name="about" rows={2} maxLength={1000} placeholder="Who they are and who they work with" /></label>
+            <label className="small">Website (optional) <input name="website" inputMode="url" maxLength={300} placeholder="https://" /></label>
+            <label className="small">Google Maps link (optional) <input name="maps_link" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" /></label>
             <fieldset className="stack" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
               <legend className="small muted">First contact (optional; you can add more on the partner&apos;s page)</legend>
               <label className="small">Name <input name="contact_name" maxLength={120} /></label>
@@ -84,7 +108,11 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
               </tbody>
             </table>
           </div>
-        ) : <p className="notice info" style={{ margin: 0 }}>No partners yet. Use Add partner to add the first one.</p>}
+        ) : !search && !kind ? <p className="notice info" style={{ margin: 0 }}>No partners yet. Use Add partner to add the first one.</p> : null}
+        {(partners.length > 0 || search || kind) && (
+          <ListFoot shown={partners.length} hasMore={hasMore} moreHref={moreHref("/admin/partners", sp, limit)}
+            searching={!!search || !!kind} clearHref={clearHref("/admin/partners", sp)} />
+        )}
       </section>
 
     </>

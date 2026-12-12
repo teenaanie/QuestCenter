@@ -16,10 +16,10 @@ test.describe("Placement team", () => {
     await expect(main.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
     await expect(main.getByRole("columnheader", { name: "Attendance" }).first()).toBeVisible();
     // Every student listed carries the ready badge; not-ready students aren't here.
-    const rows = main.locator("section.card tbody tr");
+    const rows = main.locator("section.card table:not(.sr-only) tbody tr");
     const n = await rows.count();
     expect(n).toBeGreaterThan(0);
-    await expect(main.locator("section.card tbody tr", { hasText: "Ready for placement" })).toHaveCount(n);
+    await expect(main.locator("section.card table:not(.sr-only) tbody tr", { hasText: "Ready for placement" })).toHaveCount(n);
     await expect(main.getByRole("link", { name: "Demo Student" })).toHaveCount(0);
     // Teachers and founders mark readiness; placement only reads it.
     await expect(page.getByRole("button", { name: /^Mark ready/ })).toHaveCount(0);
@@ -89,16 +89,18 @@ test.describe("Placement team", () => {
 test.describe("Partner job interviews", () => {
   test("partner admin can add one, including for alumni", async ({ page }) => {
     await signIn(page, "partner.panaah");
-    await page.goto("/partner");
+    await page.goto("/partner/students");
     const main = page.locator("main:visible").first();
     await expect(main.getByRole("heading", { name: "Job interviews" })).toBeVisible();
     await main.getByRole("button", { name: "+ Add job interview" }).click();
-    await expect(page.getByRole("dialog", { name: "Add a job interview" }).getByRole("option", { name: /Demo Alumni \(completed\)/ })).toBeAttached();
+    const dialog = page.getByRole("dialog", { name: "Add a job interview" });
+    await dialog.getByRole("combobox", { name: "Student" }).fill("alumni");
+    await expect(dialog.getByRole("option", { name: /Demo Alumni \(completed\)/ })).toBeVisible();
   });
 
   test("partner viewer can't add one", async ({ page }) => {
     await signIn(page, "partner.viewer");
-    await page.goto("/partner");
+    await page.goto("/partner/students");
     const main = page.locator("main:visible").first();
     await expect(main.getByRole("heading", { name: "Job interviews" })).toBeVisible();
     await expect(main.getByRole("button", { name: "+ Add job interview" })).toHaveCount(0);

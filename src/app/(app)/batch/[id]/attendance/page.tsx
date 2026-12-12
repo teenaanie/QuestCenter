@@ -9,6 +9,8 @@ import { latestClassDate, describeSlots, type ClassSlot } from "@/lib/schedule";
 import { attendanceByStudent, attendanceThreshold } from "@/lib/tracking";
 import { Register } from "./register";
 import { myPartnerLevel } from "@/lib/access";
+import { pickMonth, firstDay, lastDay, classDaysOf, canEditDay, monthLabel } from "@/lib/month";
+import { MonthGrid, MonthNav, MarkLegend, type Mark } from "./month-grid";
 
 export const metadata: Metadata = { title: "Attendance" };
 export const instant = false;
@@ -27,6 +29,60 @@ export default async function AttendancePage({ params, searchParams }: PageProps
     breaksFor(batch),
   ]);
   const slots = (slotRows.data ?? []) as ClassSlot[];
+  const isStaff = me.role === "ops" || me.role === "super_admin";
+  const viewer = me.role === "partner" && (await myPartnerLevel(me.profileId)) !== "admin";
+  const tabs = (active: "register" | "month") => (
+    <nav className="view-tabs" aria-label="Attendance views">
+      <Link href={`/batch/${batch.id}/attendance`} aria-current={active === "register" ? "page" : undefined}>{viewer ? "Register" : "Take attendance"}</Link>
+      <Link href={`/batch/${batch.id}/attendance?view=month`} aria-current={active === "month" ? "page" : undefined}>Month view</Link>
+    </nav>
+  );
+  const header = (
+    <div>
+      <p className="small muted"><Link href={`/batch/${batch.id}`}>← Back to the batch</Link></p>
+      <h1>Attendance</h1>
+      <p className="muted">{batch.name}. Late counts as attended and excused classes are left out.</p>
+    </div>
+  );
+
+  if (sp.view === "month") {
+    const month = pickMonth(sp.month, today);
+    const min = batch.startsOn.slice(0, 7);
+    const max = (batch.endsOn < today ? batch.endsOn : today).slice(0, 7);
+    const [students, monthSessions] = await Promise.all([
+      visibleStudents({ batchId: batch.id }),
+      supabase.from("attendance_session").select("held_on, attendance_mark(student_id, status)")
+        .eq("batch_id", batch.id).gte("held_on", firstDay(month)).lte("held_on", lastDay(month)).order("held_on"),
+    ]);
+    const marks = new Map<string, Map<string, Mark>>();
+    for (const ses of monthSessions.data ?? []) {
+      marks.set(ses.held_on, new Map(((ses.attendance_mark ?? []) as { student_id: string; status: Mark }[]).map((m) => [m.student_id, m.status])));
+    }
+    const days = classDaysOf(month, { slots, breaks, taken: marks.keys(), startsOn: batch.startsOn, endsOn: batch.endsOn, today });
+    return (
+      <>
+        {header}
+        {tabs("month")}
+        <section className="card stack">
+          <div className="list-head">
+            <h2 style={{ margin: 0 }}>{monthLabel(month)}</h2>
+            <div className="list-head-actions">
+              <a className="btn secondary small-btn" href={`/batch/${batch.id}/attendance/export?month=${month}`} download>Download this month (CSV)</a>
+              <a className="btn secondary small-btn" href={`/batch/${batch.id}/attendance/export`} download>Download all (CSV)</a>
+            </div>
+          </div>
+          <MonthNav month={month} base={`/batch/${batch.id}/attendance`} min={min} max={max < min ? min : max} extra={{ view: "month" }} />
+          <MarkLegend />
+          <MonthGrid batchId={batch.id} days={days} students={students.map((st) => ({ id: st.studentId, name: st.name }))} marks={marks} />
+          <p className="small muted" style={{ margin: 0 }}>
+            {viewer ? "Open a day to see its register."
+              : isStaff ? "Open a day to see or change its register."
+              : "Open a day to see its register. You can change registers from the last 7 days; for older ones, ask TQC."}
+          </p>
+        </section>
+      </>
+    );
+  }
   // With no date chosen: today if it is a class day, else the most recent class day.
   const date = typeof sp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date <= today
     ? sp.date : latestClassDate(slots, breaks, today, batch.startsOn);
@@ -41,15 +97,13 @@ export default async function AttendancePage({ params, searchParams }: PageProps
   const thisDay = (sessions.data ?? []).find((s) => s.held_on === date);
   const initial = Object.fromEntries(((thisDay?.attendance_mark ?? []) as { student_id: string; status: string }[])
     .map((m) => [m.student_id, m.status])) as Record<string, "present" | "late" | "absent" | "excused">;
+  const editable = !viewer && canEditDay(date, today, isStaff);
   const low = students.filter((s) => { const p = stats.get(s.studentId)?.percent; return p != null && p < threshold; });
 
   return (
     <>
-      <div>
-        <p className="small muted"><Link href={`/batch/${batch.id}`}>← Back to the batch</Link></p>
-        <h1>Attendance</h1>
-        <p className="muted">{batch.name}. Attendance is counted over the last 4 weeks; late counts as attended and excused classes are left out.</p>
-      </div>
+      {header}
+      {tabs("register")}
 
       <section className="card stack">
         <h2>Register for {formatDate(date)}</h2>
@@ -67,8 +121,13 @@ export default async function AttendancePage({ params, searchParams }: PageProps
         {date < batch.startsOn && (
           <p className="notice error small" role="alert" style={{ margin: 0 }}>This date is before the batch starts ({formatDate(batch.startsOn)}).</p>
         )}
+        {!viewer && !editable && (
+          <p className="notice info small" style={{ margin: 0 }}>
+            This class was more than 7 days ago, so the register is read-only for you. Ask TQC (ops) if it needs a change.
+          </p>
+        )}
         <Register key={date} batchId={batch.id} date={date} topic={thisDay?.topic ?? ""} online={thisDay?.online ?? false}
-          readOnly={me.role === "partner" && (await myPartnerLevel(me.profileId)) !== "admin"}
+          readOnly={!editable} readOnlyNote={viewer ? undefined : "Read-only: this class was more than 7 days ago."}
           students={students.map((s) => ({ id: s.studentId, name: s.name }))} initial={initial} />
       </section>
 
@@ -85,7 +144,7 @@ export default async function AttendancePage({ params, searchParams }: PageProps
       <section className="card stack">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <h2>Last 4 weeks</h2>
-          <a className="btn secondary" href={`/batch/${batch.id}/attendance/export`} download>Download as CSV</a>
+          <a className="btn secondary small-btn" href={`/batch/${batch.id}/attendance/export`} download>Download all (CSV)</a>
         </div>
         <div className="table-wrap">
           <table className="table">

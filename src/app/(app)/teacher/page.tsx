@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { visibleBatches, visibleStudents, formatDate } from "@/lib/data";
-import { StudentsTable } from "../students-table";
+import { BatchChart, batchBars } from "../batch-chart";
 import { StatTiles } from "../stat-tiles";
 import { batchSummary, waitingCounts } from "@/lib/dashboard";
 
@@ -29,18 +29,29 @@ export default async function TeacherHome() {
       <h1>Hello, {me.name.split(" ")[0]}</h1>
       {batches.length === 0 && <p className="card">You haven&apos;t been assigned to a batch yet. Contact your partner or TQC.</p>}
       {batches.length > 0 && (
-        <StatTiles tiles={[
-          { label: "my students", value: students.length, hint: `${batches.length} ${batches.length === 1 ? "batch" : "batches"}` },
-          { label: "average attendance", value: summary.avgAttendance == null ? "–" : `${summary.avgAttendance}%`, hint: "last 4 weeks", href: "/report",
-            tone: summary.avgAttendance != null && summary.avgAttendance < 75 ? "warn" : undefined },
-          { label: "students at risk", value: summary.atRisk, hint: "low attendance or missing work", href: "/report", tone: summary.atRisk ? "risk" : undefined },
-          { label: "assignments not handed in", value: summary.missingWork, href: "/report", tone: summary.missingWork ? "warn" : undefined },
-          { label: "ready for placement", value: summary.ready, hint: summary.suggested ? `${summary.suggested} more suggested` : undefined, tone: "ok" },
-          { label: "Talk to Us for me", value: waiting.talkMine, href: "/talk", tone: waiting.talkMine ? "warn" : undefined },
-          { label: "join requests", value: waiting.joinRequests, tone: waiting.joinRequests ? "warn" : undefined },
-          { label: "plans to approve", value: waiting.plansToApprove, tone: waiting.plansToApprove ? "warn" : undefined },
-        ]} />
+        <section className="card stack" aria-labelledby="glance">
+          <h2 id="glance" style={{ margin: 0 }}>At a glance</h2>
+          <StatTiles tiles={[
+            { label: "my students", value: students.length, hint: `${batches.length} ${batches.length === 1 ? "batch" : "batches"}` },
+            { label: "average attendance", value: summary.avgAttendance == null ? "–" : `${summary.avgAttendance}%`, hint: "last 4 weeks", href: "/report",
+              tone: summary.avgAttendance != null && summary.avgAttendance < 75 ? "warn" : undefined },
+            { label: "assignments not handed in", value: summary.missingWork, href: "/report", tone: summary.missingWork ? "warn" : undefined },
+            { label: "ready for placement", value: summary.ready, hint: summary.suggested ? `${summary.suggested} more suggested` : undefined, tone: "ok" },
+          ]} />
+        </section>
       )}
+      {batches.length > 0 && (
+        <section className="card stack" aria-labelledby="attention">
+          <h2 id="attention" style={{ margin: 0 }}>Needs attention</h2>
+          <StatTiles tiles={[
+            { label: "students at risk", value: summary.atRisk, hint: "low attendance, missing work or behind plan", href: "/report", tone: summary.atRisk ? "risk" : undefined },
+            { label: "Talk to Us for me", value: waiting.talkMine, href: "/talk", tone: waiting.talkMine ? "warn" : undefined },
+            { label: "join requests", value: waiting.joinRequests, tone: waiting.joinRequests ? "warn" : undefined },
+            { label: "plans to approve", value: waiting.plansToApprove, tone: waiting.plansToApprove ? "warn" : undefined },
+          ]} />
+        </section>
+      )}
+      {batches.length > 0 && <section className="card"><BatchChart bars={batchBars(summary.reports, (id) => `/batch/${id}`)} title="My batches at a glance" /></section>}
       {batches.length > 0 && <h2 style={{ margin: "8px 0 0" }}>My batches</h2>}
       {batches.map((b) => {
         const rows = students.filter((s) => s.batchId === b.id);
@@ -54,12 +65,12 @@ export default async function TeacherHome() {
             </div>
             <p style={{ margin: 0, display: "flex", gap: 8, flexWrap: "wrap" }}>
               <Link className="btn primary" href={`/batch/${b.id}`}>Open batch</Link>
+              <Link className="btn secondary" href={`/batch/${b.id}/people`}>Students ({rows.length})</Link>
               <Link className="btn secondary" href={`/batch/${b.id}/attendance`}>Take attendance</Link>
               {classroom.get(b.id) && (
                 <a className="btn secondary" href={classroom.get(b.id)} target="_blank" rel="noopener noreferrer">Open Google Classroom ↗</a>
               )}
             </p>
-            <StudentsTable rows={rows} linkDetails />
           </section>
         );
       })}

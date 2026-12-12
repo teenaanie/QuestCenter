@@ -1,3 +1,4 @@
+import { SearchPicker } from "../../search-picker";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "../../action-form";
 import { updateRequest } from "../actions";
 import { TOPIC, STATUS, Thread, when, type RequestRow } from "../shared";
+
+const ROLE_NAME: Record<string, string> = { teacher: "Teacher", ops: "Operations", super_admin: "Founder", placement: "Placement" };
 
 export const metadata: Metadata = { title: "Request" };
 export const instant = false;
@@ -62,13 +65,9 @@ export default async function StaffRequest({ params }: PageProps<"/talk/[id]">) 
         )}
         {isOps && (
           <ActionForm action={updateRequest} hidden={{ requestId: r.id }} label="Assign" pendingLabel="Assigning…">
-            <label htmlFor="assign">Who should handle it?</label>
-            <select id="assign" name="assign" defaultValue={r.assigned_to ?? ""}>
-              <option value="">TQC team (ops)</option>
-              {staff.filter((s) => s.id !== r.about_teacher_id).map((s) => (
-                <option key={s.id} value={s.id}>{s.full_name} ({s.role})</option>
-              ))}
-            </select>
+            <SearchPicker name="assign" label="Who should handle it? (leave empty for the TQC team)" placeholder="Type part of a name"
+              defaultId={r.assigned_to ?? ""}
+              options={staff.filter((s) => s.id !== r.about_teacher_id).map((s) => ({ id: s.id, label: s.full_name, detail: ROLE_NAME[s.role] ?? s.role }))} />
           </ActionForm>
         )}
       </section>

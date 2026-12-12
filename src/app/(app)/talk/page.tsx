@@ -4,6 +4,9 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { getSetting } from "@/lib/data";
 import { TOPIC, STATUS, when, type RequestRow } from "./shared";
+import { searchText, rowLimit, ilikeText, moreHref, clearHref, str } from "@/lib/list-params";
+import { ListSearch } from "../list-search";
+import { ListFoot } from "../list-more";
 
 async function nowMs() {
   return Date.now();
@@ -21,14 +24,32 @@ const FILTERS = [
 
 export default async function Inbox({ searchParams }: PageProps<"/talk">) {
   const me = await requireRole("ops", "super_admin", "teacher", "placement");
-  const { show = "open" } = await searchParams;
+  const sp = await searchParams;
+  const show = str(sp.show) || "open";
+  const search = searchText(sp);
+  const topic = str(sp.topic);
+  const limit = rowLimit(sp);
   const supabase = await createClient();
   let q = supabase.from("support_request")
     .select("*, student:student_id(full_name), assignee:assigned_to(full_name)")
-    .order("flagged", { ascending: false }).order("updated_at", { ascending: false }).limit(100);
+    .order("flagged", { ascending: false }).order("updated_at", { ascending: false }).limit(limit + 1);
   if (show === "open") q = q.neq("status", "closed");
-  else if (typeof show === "string" && ["sent", "replied", "closed"].includes(show)) q = q.eq("status", show);
-  const [{ data }, days] = await Promise.all([q, getSetting<number>("support.response_days", 2)]);
+  else if (["sent", "replied", "closed"].includes(show)) q = q.eq("status", show);
+  if (topic && topic in TOPIC) q = q.eq("topic", topic);
+  if (search) {
+    // Subject, or the student's name: find matching students first.
+    const safe = ilikeText(search);
+    const { data: who } = await supabase.from("profile").select("id").eq("role", "student").ilike("full_name", `%${safe}%`).limit(200);
+    const ids = (who ?? []).map((w) => w.id);
+    q = q.or(ids.length ? `subject.ilike.%${safe}%,student_id.in.(${ids.join(",")})` : `subject.ilike.%${safe}%`);
+  }
+  const [{ data: found }, days] = await Promise.all([q, getSetting<number>("support.response_days", 2)]);
+  const hasMore = (found ?? []).length > limit;
+  const data = (found ?? []).slice(0, limit);
+  const keep = (extra: Record<string, string>) => {
+    const p = new URLSearchParams(Object.entries({ q: search, topic, ...extra }).filter(([, v]) => v));
+    return `/talk${p.size ? `?${p}` : ""}`;
+  };
   const rows = (data ?? []) as (RequestRow & { student: { full_name: string } | null; assignee: { full_name: string } | null })[];
   const dueBefore = new Date(await nowMs() - days * 86400_000).toISOString();
   const isOps = me.role === "ops" || me.role === "super_admin";
@@ -46,10 +67,23 @@ export default async function Inbox({ searchParams }: PageProps<"/talk">) {
       </div>
       <nav className="nav" aria-label="Filter" style={{ gap: 6 }}>
         {FILTERS.map(([k, l]) => (
-          <Link key={k} href={`/talk?show=${k}`} aria-current={show === k ? "page" : undefined}>{l}</Link>
+          <Link key={k} href={keep({ show: k })} aria-current={show === k ? "page" : undefined}>{l}</Link>
         ))}
       </nav>
-      {rows.length === 0 ? <p className="card">Nothing here.</p> : (
+      <form className="card list-filters" method="get">
+        <ListSearch value={search} label="Subject or student" placeholder="Type part of a subject or a student's name" />
+        <label className="small" style={{ flex: "1 1 160px" }}>Topic <select name="topic" defaultValue={topic}>
+          <option value="">All topics</option>
+          {Object.entries(TOPIC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select></label>
+        <input type="hidden" name="show" value={show} />
+        <button className="btn primary" type="submit">Apply filters</button>
+      </form>
+      {rows.length === 0 ? (
+        search || topic
+          ? <ListFoot shown={0} hasMore={false} moreHref="" searching clearHref={clearHref("/talk", sp)} />
+          : <p className="card">Nothing here.</p>
+      ) : (
         <div className="card" style={{ padding: 0, overflowX: "auto" }}>
           <table className="table">
             <thead><tr><th>Request</th><th>Student</th><th>Status</th>{isOps && <th>With</th>}<th>Updated</th></tr></thead>
@@ -76,6 +110,9 @@ export default async function Inbox({ searchParams }: PageProps<"/talk">) {
             </tbody>
           </table>
         </div>
+      )}
+      {rows.length > 0 && hasMore && (
+        <ListFoot shown={rows.length} hasMore moreHref={moreHref("/talk", { ...sp, show }, limit)} searching={!!search} clearHref={clearHref("/talk", sp)} />
       )}
     </>
   );

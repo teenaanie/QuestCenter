@@ -10,6 +10,7 @@ import { getBatch } from "@/lib/plans";
 import { availableTeachers, canEditBatch, canManageBatch } from "@/lib/batch";
 import { ActionForm } from "../../../action-form";
 import { setBatchTeacher } from "../actions";
+import { SearchPicker } from "../../../search-picker";
 import { addStudentToBatch, decideJoin, endStudentPlace, setJoinLink } from "./actions";
 import { ReadyToggle } from "../../../placement/ready-toggle";
 import { JoinQr } from "./join-qr";
@@ -58,10 +59,8 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
             <FormDialog label="+ Assign teacher" title="Assign a teacher to this batch">
           {choices.length ? (
             <ActionForm action={setBatchTeacher} hidden={{ batch: batch.id, on: "1" }} label="Assign teacher">
-              <label className="small">Teacher <select name="teacher" required defaultValue="">
-                <option value="" disabled>Choose…</option>
-                {choices.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.kind === "tqc" ? "TQC teacher" : "partner teacher"})</option>)}
-              </select></label>
+              <SearchPicker name="teacher" label="Teacher" required placeholder="Type part of the teacher's name"
+                options={choices.map((t) => ({ id: t.id, label: t.name, detail: t.kind === "tqc" ? "TQC teacher" : "partner teacher" }))} />
               <label className="small"><input type="checkbox" name="lead" value="1" /> Make them the lead teacher</label>
               <span className="small muted">Only the partner&apos;s own teachers and TQC teachers linked to this partner are listed.</span>
             </ActionForm>
@@ -136,6 +135,7 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
 
       <section className="card stack">
         <ListHead title={`Students (${students.length})`}>
+          <a className="btn secondary small-btn" href={`/batch/${batch.id}/people/export`} download>Download CSV</a>
           {canEdit && <UploadDialog kind="student" context={batch.id} title={`Upload a list of students for ${batch.name}`} />}
           {canEdit && (
             <FormDialog label="+ Add student" title="Add a student">

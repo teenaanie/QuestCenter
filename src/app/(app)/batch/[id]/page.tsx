@@ -7,7 +7,7 @@ import { todayIST } from "@/lib/data";
 import { batchDetail, canEditBatch, canManageBatch } from "@/lib/batch";
 import { getBatch, loadPlan } from "@/lib/plans";
 import { nextClassDates } from "@/lib/schedule";
-import { Announcements, ClassroomButton, ContentList, ScheduleFacts } from "./batch-parts";
+import { Announcements, ClassroomButton, ContentList, ProgrammeAbout, ScheduleFacts } from "./batch-parts";
 
 export const metadata: Metadata = { title: "Batch" };
 export const instant = false;
@@ -88,6 +88,7 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
           {b.programme.code} · {b.programme.title} · about {b.programme.hours} hours
           {currentUnit && <> · this {plan?.cadence === "weekly" ? "week" : "month"}: <strong>{currentUnit.title}</strong></>}
         </p>
+        <ProgrammeAbout b={b} />
         {b.programme.modules.length === 0 ? (
           <p className="muted small" style={{ margin: 0 }}>No modules listed for this programme yet.</p>
         ) : (

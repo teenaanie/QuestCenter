@@ -1,3 +1,4 @@
+import { inr, inrPerUsd, monthlyBudgetUsd } from "@/lib/money";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole, type Me } from "@/lib/session";
@@ -126,9 +127,9 @@ async function TeacherReport({ reports, from, to }: { reports: BatchReport[]; fr
 
 async function OpsReport({ me, reports, from, to }: { me: Me; reports: BatchReport[]; from: string; to: string }) {
   const supabase = await createClient();
-  const [spend, cap, support, feedback] = await Promise.all([
+  const [spend, capUsd, rate, support, feedback] = await Promise.all([
     supabase.rpc("ai_month_spend_usd"),
-    supabase.from("app_setting").select("value").eq("key", "ai.monthly_cap_usd").maybeSingle(),
+    monthlyBudgetUsd(), inrPerUsd(),
     supabase.rpc("support_counts", { p_since: from }),
     supabase.from("feedback_response").select("id", { count: "exact", head: true }).gte("created_at", from).lte("created_at", to + "T23:59:59"),
   ]);
@@ -137,13 +138,12 @@ async function OpsReport({ me, reports, from, to }: { me: Me; reports: BatchRepo
   const behind = reports.reduce((a, r) => a + r.lines.filter((l) => l.pace?.atRisk).length, 0);
   const supportRows = (support.data ?? []) as { topic: string; status: string; n: number; overdue: number }[];
   const spent = Number(spend.data ?? 0);
-  const capUsd = Number(cap.data?.value ?? 25);
   return (
     <>
       <section className="grid cols-3">
         <Stat value={String(students)} label={`active students in ${reports.length} batches`} />
         <Stat value={String(atRisk)} label={`at risk (${behind} behind plan)`} warn={atRisk > 0} />
-        <Stat value={`$${spent.toFixed(2)}`} label={`AI spend this month of $${capUsd} budget`} warn={spent > capUsd * 0.8} />
+        <Stat value={inr(spent * rate)} label={`AI spend this month of ${inr(capUsd * rate)} budget`} warn={spent > capUsd * 0.8} />
       </section>
       <section className="card stack">
         <h2>Batches</h2>

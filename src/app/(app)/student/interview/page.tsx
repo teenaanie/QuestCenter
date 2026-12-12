@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate, getSetting } from "@/lib/data";
 import { TOPICS } from "@/lib/interview/content";
 import { ActionForm } from "../../action-form";
+import { FormDialog } from "../../form-dialog";
 import { startInterview } from "../../interview/actions";
 import { InterviewLog } from "../../placement/interview-log";
 import { placementInterviews } from "@/lib/tracking";
@@ -53,22 +54,28 @@ export default async function StudentInterviewPage() {
       <section className="card accent stack">
         <h2>English interview</h2>
         <p style={{ margin: 0 }}>
-          A spoken practice interview with an AI partner, about 15 minutes. You can speak or type.{" "}
+          A spoken practice interview with an AI partner, about 15 minutes. You choose a topic, then answer by speaking or typing,
+          and get a report with what went well and what to say differently.{" "}
           <strong>{left} of {allowance.allowed} attempts left.</strong>
         </p>
         <p className="small muted" style={{ margin: 0 }}>An attempt counts once you give your first answer. If you need another, ask your teacher.</p>
         {active ? (
           <div><Link className="btn primary" href={`/interview/${active.id}`}>Continue your interview</Link></div>
         ) : left > 0 ? (
-          <div className="stack" style={{ gap: 12 }}>
-            {TOPICS.map((t) => (
-              <div key={t.topic.id} className="stack" style={{ gap: 4, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
-                <strong>{t.topic.title}</strong>
-                <span className="small muted">{t.topic.summary}</span>
-                <ActionForm action={startInterview} hidden={{ topic: t.topic.id }} label="Start this interview" pendingLabel="Starting…"
-                  variant={t.topic.id === TOPICS[0].topic.id ? "primary" : "secondary"} />
-              </div>
-            ))}
+          <div>
+            <FormDialog label="Start a practice interview" title="Choose what to practise">
+              <ActionForm action={startInterview} label="Start interview" pendingLabel="Starting…" variant="primary">
+                <fieldset className="topic-choice">
+                  <legend className="small muted">Pick one topic. You can practise a different one next time.</legend>
+                  {TOPICS.map((t, i) => (
+                    <label key={t.topic.id} className="topic-option">
+                      <input type="radio" name="topic" value={t.topic.id} defaultChecked={i === 0} required />
+                      <span><strong>{t.topic.title}</strong><span className="small muted">{t.topic.summary}</span></span>
+                    </label>
+                  ))}
+                </fieldset>
+              </ActionForm>
+            </FormDialog>
           </div>
         ) : (
           <p className="notice info" style={{ margin: 0 }}>You&apos;ve used all your attempts. Your teacher can give you another one.</p>

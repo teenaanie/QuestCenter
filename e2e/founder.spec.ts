@@ -123,8 +123,9 @@ test.describe("Founder", () => {
     await expect(page.getByRole("heading", { name: "Teachers", level: 1 })).toBeVisible();
     await expect(page.getByText("Demo Teacher (Panaah)").first()).toBeVisible();
     await go(page, "Students");
-    await page.getByLabel("Name or email").fill("Demo Student");
-    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page.getByRole("heading", { name: "Students", level: 1 })).toBeVisible();
+    await page.locator("main:visible").first().getByRole("searchbox", { name: /Name or email/ }).fill("Demo Student");
+    await expect(page).toHaveURL(/q=Demo/);
     await expect(page.getByRole("link", { name: "Demo Student" })).toBeVisible();
     await page.goto("/placement");
     await expect(page.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
@@ -133,5 +134,45 @@ test.describe("Founder", () => {
   test("sees feedback about teachers in Talk to Us", async ({ page }) => {
     await go(page, "Talk to Us");
     await expect(page.getByText(/including feedback about teachers, which only founders see/)).toBeVisible();
+  });
+
+  test("partner page shows About, website and Maps links; a contact gets a Maps link", async ({ page }) => {
+    const name = `${stamp()} maps contact`;
+    await page.goto("/admin/partners");
+    await page.getByRole("link", { name: "Panaah", exact: true }).first().click();
+    await page.waitForURL(/\/admin\/partners\/[0-9a-f-]{36}/);
+    await expect(page.locator("p").filter({ hasText: /Sample partner for the Mera Safar demo/ })).toBeVisible();
+    const maps = page.getByRole("link", { name: "Open in Maps ↗" }).first();
+    await expect(maps).toHaveAttribute("href", /google\.com\/maps/);
+    await expect(maps).toHaveAttribute("target", "_blank");
+    await expect(page.getByRole("link", { name: "Website ↗" })).toHaveAttribute("href", "https://example.org/panaah");
+    await expect(page.getByText(/Class location: Training room, Panaah centre/)).toBeVisible();
+    // A contact's Maps link: a non-Google link is explained, a Google one is saved.
+    await page.getByRole("button", { name: "+ Add contact" }).click();
+    const form = page.getByRole("dialog", { name: "Add a contact" });
+    await form.getByLabel("Name").fill(name);
+    await form.getByLabel("Mobile").fill("90000 00095");
+    await form.getByLabel("Google Maps link (optional)").fill("https://example.org/where");
+    await form.getByRole("button", { name: "Add contact" }).click();
+    await expect(form.getByRole("alert")).toContainText(/Google Maps link/);
+    await form.getByLabel("Google Maps link (optional)").fill("https://maps.app.goo.gl/e2eSample");
+    await form.getByRole("button", { name: "Add contact" }).click();
+    const row = page.getByRole("row").filter({ hasText: name });
+    await expect(row.getByRole("link", { name: "Open in Maps ↗" })).toHaveAttribute("href", "https://maps.app.goo.gl/e2eSample");
+    // Clean up.
+    page.once("dialog", (d) => d.accept());
+    await row.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("dialog", { name: "Edit contact" }).getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
+  });
+
+  test("programmes have an About text and web page field", async ({ page }) => {
+    await go(page, "Programmes");
+    await expect(page.locator("p").filter({ hasText: /A first course in working with data/ })).toBeVisible();
+    await page.getByRole("button", { name: "Edit" }).first().click();
+    const dlg = page.getByRole("dialog", { name: /^Edit TQDA-/ });
+    await expect(dlg.getByLabel(/About the course/)).not.toHaveValue("");
+    await expect(dlg.getByLabel(/Course web page/)).toBeVisible();
+    await dlg.getByRole("button", { name: "Close" }).click();
   });
 });

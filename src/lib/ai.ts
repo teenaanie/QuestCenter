@@ -1,3 +1,4 @@
+import { monthlyBudgetUsd } from "@/lib/money";
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -45,7 +46,7 @@ export async function modelFor(job: AiJob) {
 export async function checkCaps(job: AiJob, dailyCap?: number) {
   const supabase = await createClient();
   const [cap, spend] = await Promise.all([
-    getSetting<number>("ai.monthly_cap_usd", 25),
+    monthlyBudgetUsd(),
     supabase.rpc("ai_month_spend_usd"),
   ]);
   if (Number(spend.data ?? 0) >= cap) {

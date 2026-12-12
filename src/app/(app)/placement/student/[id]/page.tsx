@@ -8,6 +8,9 @@ import { batchReport } from "@/lib/report";
 import { myAssignments, placementInterviews, submissionLabel } from "@/lib/tracking";
 import { InterviewLog } from "../../interview-log";
 import { ReadyToggle } from "../../ready-toggle";
+import { ActionForm } from "../../../action-form";
+import { FormDialog } from "../../../form-dialog";
+import { grantAttempt } from "../../../interview/actions";
 
 export const metadata: Metadata = { title: "Student · Placement" };
 export const instant = false;
@@ -111,7 +114,18 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
       </div>
 
       <section className="card stack" aria-labelledby="practice-h">
-        <h2 id="practice-h" style={{ margin: 0 }}>English practice and mock interviews</h2>
+        <div className="list-head">
+          <h2 id="practice-h" style={{ margin: 0 }}>English practice and mock interviews</h2>
+          <div className="list-head-actions">
+            <FormDialog label="Grant one more attempt" title={`One more English attempt for ${profile.full_name}`} variant="secondary">
+              <ActionForm action={grantAttempt} hidden={{ student: profile.id, kind: "english" }} label="Grant attempt" variant="primary">
+                <label className="small">Reason (the student sees this)
+                  <input name="reason" required minLength={3} maxLength={300} placeholder="e.g. Was unwell during attempt 2" />
+                </label>
+              </ActionForm>
+            </FormDialog>
+          </div>
+        </div>
         <h3 style={{ margin: 0 }}>English practice</h3>
         <p className="small muted" style={{ margin: 0 }}>{allowance(engAllow) ?? "–"}. Short sessions that dropped in the first 3 minutes don&apos;t count.</p>
         {english.length === 0 ? <p className="muted" style={{ margin: 0 }}>No English practice yet.</p> : (

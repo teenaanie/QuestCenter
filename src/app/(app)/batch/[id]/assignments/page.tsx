@@ -21,6 +21,30 @@ export default async function AssignmentsPage({ params }: PageProps<"/batch/[id]
   if (!batch) notFound();
   const [students, { items, subs }, now] = await Promise.all([visibleStudents({ batchId: batch.id }), courseworkForBatch(batch.id), nowMs()]);
   const sample = items.some((i) => i.source === "sample");
+  // One row per student, one cell per assignment, worked out once.
+  const grid = students.map((st) => {
+    const cells = items.map((c) => {
+      const sub = subs.get(`${c.id}:${st.studentId}`) ?? null;
+      const l = submissionLabel(sub, c.dueAt, now);
+      const handed = !!sub && (sub.state === "turned_in" || sub.state === "returned" || sub.grade != null);
+      return { ...l, handed, late: !!sub?.late, score: sub?.grade ?? null, pct: sub?.grade != null && c.maxPoints ? (100 * sub.grade) / c.maxPoints : null };
+    });
+    const dueCount = items.filter((c) => c.dueAt && Date.parse(c.dueAt) < now).length;
+    const pcts = cells.map((c) => c.pct).filter((v): v is number => v != null);
+    return {
+      id: st.studentId, name: st.name, cells,
+      handed: cells.filter((c) => c.handed).length, due: dueCount,
+      missing: cells.filter((c) => c.tone === "risk").length,
+      avg: pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null,
+    };
+  });
+  // Month bands over the assignment columns, by due date.
+  const months: { label: string; count: number }[] = [];
+  for (const c of items) {
+    const label = c.dueAt ? new Date(c.dueAt).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" }) : "No due date";
+    const last = months[months.length - 1];
+    if (last && last.label === label) last.count++; else months.push({ label, count: 1 });
+  }
 
   return (
     <>
@@ -31,38 +55,55 @@ export default async function AssignmentsPage({ params }: PageProps<"/batch/[id]
         {sample && <p className="notice info">These are sample assignments. Real ones appear here once the batch&apos;s Google Classroom is connected.</p>}
       </div>
       {items.length === 0 ? <p className="card muted">No assignments yet.</p> : (
-        <section className="card">
-          <div className="table-wrap">
-            <table className="table">
+        <section className="card stack" aria-labelledby="term">
+          <div className="list-head">
+            <h2 id="term" style={{ margin: 0 }}>Term view</h2>
+            <span className="small muted">{items.length} assignments · {students.length} students</span>
+          </div>
+          <p className="small muted mark-legend" style={{ margin: 0 }}>
+            <span><span className="chip ok">8/10</span> score</span>
+            <span><span className="chip ok">Handed in</span></span>
+            <span><span className="chip warn">Late</span></span>
+            <span><span className="chip risk">Missing</span></span>
+            <span><span className="chip">To do</span> not due yet</span>
+          </p>
+          <div className="table-wrap month-wrap">
+            <table className="table month-grid term-grid">
               <thead>
                 <tr>
-                  <th>Student</th>
-                  {items.map((c) => <th key={c.id} title={c.title} style={{ minWidth: 110 }}>{c.title.split(":")[0]}<div className="small">due {due(c.dueAt)}</div></th>)}
-                  <th>Missing</th>
+                  <th scope="col" className="sticky-col">Student</th>
+                  {months.map((m) => <th key={m.label} colSpan={m.count} scope="colgroup" className="month-band">{m.label}</th>)}
+                  <th scope="col" rowSpan={2}>Handed in</th>
+                  <th scope="col" rowSpan={2}>Average</th>
+                </tr>
+                <tr>
+                  <th scope="col" className="sticky-col" aria-hidden="true" />
+                  {items.map((c) => <th key={c.id} scope="col" title={c.title} className="term-col">{c.title.split(":")[0]}<div className="small muted">due {due(c.dueAt)}</div></th>)}
                 </tr>
               </thead>
               <tbody>
-                {students.map((s) => {
-                  let missing = 0;
-                  return (
-                    <tr key={s.studentId}>
-                      <td>{s.name}</td>
-                      {items.map((c) => {
-                        const sub = subs.get(`${c.id}:${s.studentId}`) ?? null;
-                        const l = submissionLabel(sub, c.dueAt, now);
-                        if (l.tone === "risk") missing++;
-                        return (
-                          <td key={c.id} className="small">
-                            {sub?.grade != null ? <strong>{sub.grade}/{c.maxPoints}</strong> : <span className={`chip ${l.tone}`}>{l.text}</span>}
-                            {sub?.grade != null && sub.late && <span className="muted"> late</span>}
-                          </td>
-                        );
-                      })}
-                      <td>{missing > 0 ? <span className="chip risk">{missing}</span> : <span className="muted">0</span>}</td>
-                    </tr>
-                  );
-                })}
+                {grid.map((r) => (
+                  <tr key={r.id}>
+                    <th scope="row" className="sticky-col">{r.name}</th>
+                    {r.cells.map((cell, i) => (
+                      <td key={items[i].id} className="term-col small">
+                        {cell.score != null
+                          ? <span className={`chip ${cell.late ? "warn" : "ok"}`} title={cell.late ? "Marked, handed in late" : "Marked"}>{cell.score}/{items[i].maxPoints}</span>
+                          : <span className={`chip ${cell.tone}`}>{cell.text === "Handed in late" ? "Late" : cell.text}</span>}
+                      </td>
+                    ))}
+                    <td className="small">{r.handed}/{r.due}{r.missing > 0 && <> · <span className="chip risk">{r.missing} missing</span></>}</td>
+                    <td className="small">{r.avg == null ? <span className="muted">–</span> : `${r.avg}%`}</td>
+                  </tr>
+                ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" className="sticky-col small">Handed in</th>
+                  {items.map((c, i) => <td key={c.id} className="term-col small">{grid.filter((r) => r.cells[i].handed).length}/{grid.length}</td>)}
+                  <td /><td />
+                </tr>
+              </tfoot>
             </table>
           </div>
         </section>

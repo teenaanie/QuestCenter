@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
-import { visibleBatches, visibleStudents, formatDate } from "@/lib/data";
+import { visibleBatches, visibleStudents } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { batchSummary, waitingCounts, pct, rupees } from "@/lib/dashboard";
 import { StatTiles } from "../stat-tiles";
+import { BatchChart, batchBars } from "../batch-chart";
 
 type Impact = {
   enrolled: number; completed: number; dropped: number; active: number; ready: number; placed: number; placed_any?: number;
@@ -42,14 +43,17 @@ export default async function OpsHome() {
   return (
     <>
       <h1>Dashboard</h1>
-      <StatTiles tiles={[
+      <section className="card stack" aria-labelledby="glance">
+        <h2 id="glance" style={{ margin: 0 }}>At a glance</h2>
+        <StatTiles tiles={[
         { label: "partners", value: partnerCount.count ?? 0, href: "/admin/partners" },
         { label: "running batches", value: batches.length, href: "/admin/batches" },
         { label: "active students", value: students.length, href: "/students" },
         { label: "teachers", value: teacherCount.count ?? 0, href: "/teachers" },
         { label: "average attendance", value: summary.avgAttendance == null ? "–" : `${summary.avgAttendance}%`, hint: "last 4 weeks", href: "/report" },
         { label: "ready for placement", value: ready, hint: summary.suggested ? `${summary.suggested} more suggested` : undefined, href: "/placement", tone: "ok" },
-      ]} />
+        ]} />
+      </section>
       <section className="card stack" aria-labelledby="attention">
         <h2 id="attention" style={{ margin: 0 }}>Needs attention</h2>
         <StatTiles tiles={attention} />
@@ -68,42 +72,9 @@ export default async function OpsHome() {
           ]} />
         </section>
       )}
-      <section className="card stack">
-        <h2>Batches</h2>
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Batch</th>
-                <th scope="col">Partner</th>
-                <th scope="col">Programme</th>
-                <th scope="col">Dates</th>
-                <th scope="col">Students</th>
-                <th scope="col">Ready</th>
-              </tr>
-            </thead>
-            <tbody>
-              {batches.map((b) => {
-                const rows = students.filter((s) => s.batchId === b.id);
-                return (
-                  <tr key={b.id}>
-                    <td>
-                      <Link href={`/batch/${b.id}/plan`}>{b.name}</Link>
-                      <div className="small">
-                        <Link href={`/batch/${b.id}/people`}>Students</Link> · <Link href={`/batch/${b.id}/attendance`}>Attendance</Link> · <Link href={`/batch/${b.id}/assignments`}>Assignments</Link> · <Link href={`/batch/${b.id}/interviews`}>Interviews</Link> · <Link href={`/batch/${b.id}/feedback`}>Feedback</Link>
-                      </div>
-                    </td>
-                    <td>{b.partnerName}</td>
-                    <td className="small">{b.programmeCode}</td>
-                    <td className="small">{formatDate(b.startsOn)} to {formatDate(b.endsOn)}</td>
-                    <td>{rows.length}</td>
-                    <td>{rows.filter((r) => r.placementReady).length}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+      <section className="card">
+        <BatchChart bars={batchBars(summary.reports, (id) => `/batch/${id}`)} />
+        <p className="small muted" style={{ margin: "12px 0 0" }}>The full list with dates and links is under <Link href="/admin/batches">All batches</Link>.</p>
       </section>
     </>
   );

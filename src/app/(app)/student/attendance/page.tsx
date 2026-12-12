@@ -5,6 +5,9 @@ import { visibleBatches, formatDate, todayIST } from "@/lib/data";
 import { attendanceThreshold } from "@/lib/tracking";
 import { addDays } from "@/lib/schedule";
 import { NoBatch } from "../no-batch";
+import { pickMonth, firstDay, lastDay, calendarWeeks, monthLabel, MARK_SHORT, type Mark } from "@/lib/month";
+import { isoWeekday } from "@/lib/schedule";
+import { MonthNav, MarkLegend } from "../../batch/[id]/attendance/month-grid";
 
 export const metadata: Metadata = { title: "My attendance" };
 export const instant = false;
@@ -24,8 +27,9 @@ function percent(rows: { status: Status | null }[]) {
   return Math.round((counted.filter((r) => r.status === "present" || r.status === "late").length / counted.length) * 100);
 }
 
-export default async function MyAttendance() {
+export default async function MyAttendance({ searchParams }: PageProps<"/student/attendance">) {
   const me = await requireRole("student");
+  const sp = await searchParams;
   const [batches, today, threshold] = await Promise.all([visibleBatches(), todayIST(), attendanceThreshold()]);
   const batch = batches[0];
   if (!batch) return <NoBatch firstName={me.name.split(" ")[0]} />;
@@ -42,6 +46,14 @@ export default async function MyAttendance() {
     return { id: s.id, date: s.held_on as string, topic: s.topic as string | null, status: (mark?.status ?? null) as Status | null };
   });
   const since = addDays(today, -28);
+  const month = pickMonth(sp.month, today);
+  const minMonth = batch.startsOn.slice(0, 7);
+  const maxMonth = (batch.endsOn < today ? batch.endsOn : today).slice(0, 7);
+  const { data: slotRows } = await supabase.from("batch_class_slot").select("weekday").eq("batch_id", batch.id);
+  const classWeekdays = new Set((slotRows ?? []).map((r) => r.weekday as number));
+  const byDate = new Map(rows.filter((r) => r.date >= firstDay(month) && r.date <= lastDay(month)).map((r) => [r.date, r]));
+  const monthRows = [...byDate.values()];
+  const monthPct = percent(monthRows);
   const overall = percent(rows);
   const recent = percent(rows.filter((r) => r.date >= since));
 
@@ -69,6 +81,38 @@ export default async function MyAttendance() {
               <span className="small muted"> · {rows.length} class{rows.length === 1 ? "" : "es"}</span></p>
           )}
         </div>
+      </section>
+
+      <section className="card stack" aria-labelledby="month-h">
+        <div className="list-head">
+          <h2 id="month-h" style={{ margin: 0 }}>{monthLabel(month)}</h2>
+          {monthPct != null && <span className={`chip ${monthPct < threshold ? "risk" : "ok"}`}>{monthPct}% this month</span>}
+        </div>
+        <MonthNav month={month} base="/student/attendance" min={minMonth} max={maxMonth < minMonth ? minMonth : maxMonth} />
+        <MarkLegend />
+        <table className="cal" aria-label={`Your attendance in ${monthLabel(month)}`}>
+          <thead><tr>{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <th key={d} scope="col">{d}</th>)}</tr></thead>
+          <tbody>
+            {calendarWeeks(month).map((week, i) => (
+              <tr key={i}>
+                {week.map((d, j) => {
+                  if (!d) return <td key={j} className="cal-empty" />;
+                  const r = byDate.get(d);
+                  const st = r?.status as Mark | null | undefined;
+                  const classDay = !r && classWeekdays.has(isoWeekday(d)) && d >= batch.startsOn && d <= today && d <= batch.endsOn;
+                  return (
+                    <td key={j} className={st ? `cal-day mark-${st}` : classDay ? "cal-day cal-class" : "cal-day"}
+                      title={st ? `${formatDate(d)}: ${LABEL[st].text}${r?.topic ? ` · ${r.topic}` : ""}` : classDay ? `${formatDate(d)}: not taken yet` : formatDate(d)}>
+                      <span className="cal-num">{Number(d.slice(8))}</span>
+                      {st && <span className="cal-mark">{MARK_SHORT[st]}</span>}
+                      {!st && r && <span className="cal-mark muted">–</span>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
 
       <section className="card stack">

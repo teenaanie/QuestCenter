@@ -65,6 +65,8 @@ export async function uploadList(_: Result | null, form: FormData): Promise<Resu
         if (!k) { problems.push(`Row ${n}: type must be non-profit or college.`); continue; }
         action = savePartner;
         values = { name: r.name, kind: k, city: r.city, contact_name: r.contact_name, contact_phone: r.contact_phone, contact_email: r.contact_email };
+        // Only send the link fields when the file has them, so older files still work.
+        if (r.about || r.website || r.maps_link) Object.assign(values, { about: r.about ?? "", website: r.website ?? "", maps_link: r.maps_link ?? "" });
         break;
       }
       case "contact": {
