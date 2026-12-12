@@ -13,11 +13,30 @@ export const SCOPES = [
   "email",
   "https://www.googleapis.com/auth/classroom.courses.readonly",
   "https://www.googleapis.com/auth/classroom.rosters.readonly",
-  "https://www.googleapis.com/auth/classroom.coursework.students.readonly",
+  // Assignments, and students' hand-ins and marks (Google's two read-only coursework permissions).
+  "https://www.googleapis.com/auth/classroom.course-work.readonly",
+  "https://www.googleapis.com/auth/classroom.student-submissions.students.readonly",
   "https://www.googleapis.com/auth/classroom.profile.emails",
 ];
 
 const API = "https://classroom.googleapis.com/v1";
+
+const A = "https://www.googleapis.com/auth/";
+/** Which needed permissions are missing. Older or broader coursework permissions also count. */
+export function missingScopes(grantedText: string): string[] {
+  const g = new Set(grantedText.split(" ").filter(Boolean));
+  const has = (s: string) => g.has(A + s);
+  const coursework = has("classroom.coursework.students.readonly") || has("classroom.coursework.students");
+  const missing: string[] = [];
+  for (const s of ["classroom.courses.readonly", "classroom.rosters.readonly", "classroom.profile.emails"]) {
+    if (!has(s) && !has(s.replace(/\.readonly$/, ""))) missing.push(s);
+  }
+  if (!coursework) {
+    if (!has("classroom.course-work.readonly")) missing.push("classroom.course-work.readonly");
+    if (!has("classroom.student-submissions.students.readonly")) missing.push("classroom.student-submissions.students.readonly");
+  }
+  return missing;
+}
 
 export function redirectUri(origin: string) {
   return `${origin}/api/classroom/callback`;

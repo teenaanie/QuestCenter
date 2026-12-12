@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getMe } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { exchangeCode, readState, SCOPES } from "@/lib/classroom/google";
+import { exchangeCode, readState, missingScopes } from "@/lib/classroom/google";
 
 /** Google sends the person back here after they allow read-only Classroom access. */
 export async function GET(request: NextRequest) {
@@ -25,12 +25,10 @@ export async function GET(request: NextRequest) {
 
   let g;
   try { g = await exchangeCode(code, origin); } catch { return fail("google"); }
-  const needed = SCOPES.filter((s) => s.startsWith("https://"));
   const granted = g.scopes.split(" ");
-  // A broader permission (same name without ".readonly") also allows reading.
-  const missing = needed.filter((s) => !granted.includes(s) && !granted.includes(s.replace(/\.readonly$/, "")));
+  const missing = missingScopes(g.scopes);
   if (missing.length) {
-    back.searchParams.set("missing", missing.map((s) => s.split("/").pop()).join(","));
+    back.searchParams.set("missing", missing.join(","));
     back.searchParams.set("granted", granted.filter((s) => s.includes("/auth/classroom")).map((s) => s.split("/").pop()).join(","));
     return fail("scopes");
   }

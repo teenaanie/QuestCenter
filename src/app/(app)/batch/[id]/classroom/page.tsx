@@ -48,7 +48,8 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
   const PERM: Record<string, string> = {
     "classroom.courses.readonly": "see your classes",
     "classroom.rosters.readonly": "see class members",
-    "classroom.coursework.students.readonly": "see coursework and marks",
+    "classroom.course-work.readonly": "see assignments (classroom.course-work.readonly)",
+    "classroom.student-submissions.students.readonly": "see students' work and grades (classroom.student-submissions.students.readonly)",
     "classroom.profile.emails": "see class members' email addresses",
   };
   const granted = typeof sp.granted === "string" && sp.granted ? sp.granted.split(",").filter((g) => /^classroom\.[a-z.]+$/.test(g)) : [];
