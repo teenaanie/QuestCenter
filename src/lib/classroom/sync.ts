@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { accessTokenFrom, getCourse, listStudents, listSubmissions, listWork, listCourses, GoogleError } from "./google";
-import { mapSubmission, mapWork, matchStudents } from "./map";
+import { accessTokenFrom, getCourse, listStudents, listSubmissions, listWork, listCourses, listTopics, listMaterials, GoogleError } from "./google";
+import { mapSubmission, mapWork, matchStudents, materialItems } from "./map";
 
 /**
  * Copies one batch's Google Classroom class into Mera Safar (read-only):
@@ -87,6 +87,39 @@ export async function syncBatch(batchId: string): Promise<SyncResult> {
       if (error) throw new Error(error.message);
     }
 
+    // Topics ("modules") and materials. Optional: a connection made before these
+    // permissions existed still syncs everything else, with a note.
+    let modulesNote = "";
+    let topicCount = 0, materialCount = 0;
+    try {
+      const [topics, materials] = await Promise.all([listTopics(token, courseId), listMaterials(token, courseId)]);
+      const now = new Date().toISOString();
+      const tRows = topics.map((t, i) => ({ batch_id: batchId, external_id: String(t.topicId).slice(0, 40), name: (t.name || "Untitled").slice(0, 200), position: i }));
+      await db.from("classroom_topic").delete().eq("batch_id", batchId);
+      if (tRows.length) {
+        const { error } = await db.from("classroom_topic").insert(tRows);
+        if (error) throw new Error(error.message);
+      }
+      const mRows = materials.map((m) => ({
+        batch_id: batchId, external_id: String(m.id).slice(0, 40), title: (m.title || "Untitled").trim().slice(0, 200) || "Untitled",
+        description: m.description?.slice(0, 2000) ?? null, topic_id: m.topicId ? String(m.topicId).slice(0, 40) : null,
+        link: m.alternateLink?.startsWith("https://") ? m.alternateLink : null, items: materialItems(m.materials),
+        created_at: m.creationTime ?? null, synced_at: now,
+      }));
+      if (mRows.length) {
+        const { error } = await db.from("classroom_material").upsert(mRows, { onConflict: "batch_id,external_id" });
+        if (error) throw new Error(error.message);
+      }
+      const keep = mRows.map((m) => m.external_id);
+      const old = await db.from("classroom_material").select("external_id").eq("batch_id", batchId);
+      const gone = (old.data ?? []).map((r) => r.external_id as string).filter((e) => !keep.includes(e));
+      if (gone.length) await db.from("classroom_material").delete().eq("batch_id", batchId).in("external_id", gone);
+      topicCount = tRows.length; materialCount = mRows.length;
+    } catch (e) {
+      if (e instanceof GoogleError && e.kind === "forbidden") modulesNote = " Topics and materials need one more Google permission: disconnect and connect again to add it.";
+      else throw e;
+    }
+
     // Real data replaces the demo assignments for this batch.
     if (rows.length) await db.from("coursework").delete().eq("batch_id", batchId).eq("source", "sample");
 
@@ -95,8 +128,8 @@ export async function syncBatch(batchId: string): Promise<SyncResult> {
       await db.from("classroom_unmatched").upsert(unmatched.slice(0, 500).map((u) => ({ batch_id: batchId, email: u.email.slice(0, 254), name: u.name?.slice(0, 200) ?? null })));
     }
 
-    const counts = { students: gStudents.length, matched: matched.size, unmatched: unmatched.length, assignments: rows.length, submissions: subs.length };
-    const message = `Synced ${rows.length} assignment${rows.length === 1 ? "" : "s"} and ${subs.length} submission${subs.length === 1 ? "" : "s"}. ${matched.size} of ${gStudents.length} Classroom students matched.`;
+    const counts = { students: gStudents.length, matched: matched.size, unmatched: unmatched.length, assignments: rows.length, submissions: subs.length, topics: topicCount, materials: materialCount };
+    const message = `Synced ${rows.length} assignment${rows.length === 1 ? "" : "s"}, ${subs.length} submission${subs.length === 1 ? "" : "s"}, ${topicCount} topic${topicCount === 1 ? "" : "s"} and ${materialCount} material${materialCount === 1 ? "" : "s"}. ${matched.size} of ${gStudents.length} Classroom students matched.${modulesNote}`;
     await db.from("classroom_sync").update({
       course_name: course.name?.slice(0, 200) ?? null, last_synced_at: new Date().toISOString(), last_status: "ok",
       last_message: message.slice(0, 500), counts, updated_at: new Date().toISOString(),

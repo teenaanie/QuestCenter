@@ -492,3 +492,6 @@ table.cal td.cal-upcoming { border-style: dashed; background: transparent; }
 .tab { background: none; border: none; border-bottom: 3px solid transparent; padding: 8px 12px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; margin-bottom: -1px; }
 .tab[aria-selected="true"] { color: var(--teal-700); border-bottom-color: var(--teal-700); }
 .tab:focus-visible { outline: 3px solid var(--orange-500); outline-offset: 2px; }
+/* Classroom modules */
+details.module { border-top: 1px solid var(--line); padding-top: 10px; }
+details.module > summary { cursor: pointer; }

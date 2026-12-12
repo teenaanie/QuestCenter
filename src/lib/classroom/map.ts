@@ -18,12 +18,13 @@ export function workKind(workType?: string): "assignment" | "quiz" {
   return workType === "SHORT_ANSWER_QUESTION" || workType === "MULTIPLE_CHOICE_QUESTION" ? "quiz" : "assignment";
 }
 
-export type WorkRow = { external_id: string; title: string; kind: "assignment" | "quiz" | "project"; due_at: string | null; max_points: number | null; link: string | null };
+export type WorkRow = { external_id: string; topic_id: string | null; title: string; kind: "assignment" | "quiz" | "project"; due_at: string | null; max_points: number | null; link: string | null };
 
-export function mapWork(w: { id: string; title: string; workType?: string; dueDate?: GDate; dueTime?: GTime; maxPoints?: number; alternateLink?: string }): WorkRow {
+export function mapWork(w: { id: string; title: string; topicId?: string; workType?: string; dueDate?: GDate; dueTime?: GTime; maxPoints?: number; alternateLink?: string }): WorkRow {
   const title = (w.title || "Untitled").trim().slice(0, 200) || "Untitled";
   return {
     external_id: String(w.id).slice(0, 40),
+    topic_id: w.topicId ? String(w.topicId).slice(0, 40) : null,
     title,
     kind: /\bproject\b/i.test(title) ? "project" : workKind(w.workType),
     due_at: dueAt(w.dueDate, w.dueTime),
@@ -67,4 +68,27 @@ export function matchStudents(
     else unmatched.push({ email: e || `(no email shared) ${c.userId}`, name: c.name });
   }
   return { matched, unmatched };
+}
+
+export type MaterialLink = { kind: "drive" | "video" | "link" | "form"; title: string; url: string };
+
+/** A Classroom material's attachments → plain https links with a kind and a title. */
+export function materialItems(items?: {
+  driveFile?: { driveFile?: { title?: string; alternateLink?: string } };
+  youtubeVideo?: { title?: string; alternateLink?: string };
+  link?: { title?: string; url?: string };
+  form?: { title?: string; formUrl?: string };
+}[]): MaterialLink[] {
+  const out: MaterialLink[] = [];
+  for (const m of items ?? []) {
+    const pick: [MaterialLink["kind"], string | undefined, string | undefined] | null =
+      m.driveFile?.driveFile ? ["drive", m.driveFile.driveFile.title, m.driveFile.driveFile.alternateLink]
+      : m.youtubeVideo ? ["video", m.youtubeVideo.title, m.youtubeVideo.alternateLink]
+      : m.link ? ["link", m.link.title, m.link.url]
+      : m.form ? ["form", m.form.title, m.form.formUrl]
+      : null;
+    if (!pick || !pick[2]?.startsWith("https://")) continue;
+    out.push({ kind: pick[0], title: (pick[1] || pick[2]).slice(0, 200), url: pick[2].slice(0, 1000) });
+  }
+  return out.slice(0, 30);
 }

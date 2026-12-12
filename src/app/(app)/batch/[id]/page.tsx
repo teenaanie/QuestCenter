@@ -5,6 +5,7 @@ import { requireRole, HOME } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/data";
 import { batchDetail, canEditBatch, canManageBatch } from "@/lib/batch";
+import { ClassroomModules } from "./classroom-modules";
 import { getBatch, loadPlan } from "@/lib/plans";
 import { nextClassDates } from "@/lib/schedule";
 import { Announcements, ClassroomButton, ContentList, ProgrammeAbout, ScheduleFacts } from "./batch-parts";
@@ -109,6 +110,7 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
         )}
       </section>
 
+      <ClassroomModules batchId={b.id} />
       <ContentList b={b} editable={canEdit} />
       <Announcements b={b} canPost={canEdit} />
     </>

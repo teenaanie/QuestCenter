@@ -17,6 +17,9 @@ export const SCOPES = [
   "https://www.googleapis.com/auth/classroom.course-work.readonly",
   "https://www.googleapis.com/auth/classroom.student-submissions.students.readonly",
   "https://www.googleapis.com/auth/classroom.profile.emails",
+  // Optional: topics ("modules") and materials. Older connections without them still sync assignments.
+  "https://www.googleapis.com/auth/classroom.topics.readonly",
+  "https://www.googleapis.com/auth/classroom.courseworkmaterials.readonly",
 ];
 
 const API = "https://classroom.googleapis.com/v1";
@@ -153,7 +156,7 @@ export type GCourse = { id: string; name: string; section?: string; courseState?
 export type GStudent = { userId: string; profile?: { emailAddress?: string; name?: { fullName?: string } } };
 export type GDate = { year: number; month: number; day: number };
 export type GTime = { hours?: number; minutes?: number };
-export type GWork = { id: string; title: string; workType?: string; dueDate?: GDate; dueTime?: GTime; maxPoints?: number; alternateLink?: string; state?: string };
+export type GWork = { id: string; title: string; topicId?: string; workType?: string; dueDate?: GDate; dueTime?: GTime; maxPoints?: number; alternateLink?: string; state?: string };
 export type GSubmission = { courseWorkId: string; userId: string; state?: string; late?: boolean; assignedGrade?: number; draftGrade?: number };
 
 export const listCourses = (t: string) => all<GCourse>(t, "/courses?courseStates=ACTIVE&teacherId=me", "courses");
@@ -162,3 +165,16 @@ export const listStudents = (t: string, id: string) => all<GStudent>(t, `/course
 export const listWork = (t: string, id: string) => all<GWork>(t, `/courses/${encodeURIComponent(id)}/courseWork?courseWorkStates=PUBLISHED`, "courseWork");
 export const listSubmissions = (t: string, id: string) =>
   all<GSubmission>(t, `/courses/${encodeURIComponent(id)}/courseWork/-/studentSubmissions`, "studentSubmissions");
+
+export type GTopic = { topicId: string; name: string };
+export type GMaterialItem = {
+  driveFile?: { driveFile?: { title?: string; alternateLink?: string } };
+  youtubeVideo?: { title?: string; alternateLink?: string };
+  link?: { title?: string; url?: string };
+  form?: { title?: string; formUrl?: string };
+};
+export type GMaterial = { id: string; title?: string; description?: string; topicId?: string; alternateLink?: string; creationTime?: string; materials?: GMaterialItem[] };
+
+export const listTopics = (t: string, id: string) => all<GTopic>(t, `/courses/${encodeURIComponent(id)}/topics`, "topic");
+export const listMaterials = (t: string, id: string) =>
+  all<GMaterial>(t, `/courses/${encodeURIComponent(id)}/courseWorkMaterials?courseWorkMaterialStates=PUBLISHED`, "courseWorkMaterial");

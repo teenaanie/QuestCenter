@@ -1186,3 +1186,18 @@ reset role;
 select pg_temp.login('teacher.one@example.org');
 select pg_temp.expect_refused('teacher cannot call the token reader', 'select * from public.classroom_get_grant(app.me())');
 reset role;
+
+-- ---- 0029 Classroom topics and materials
+reset role;
+insert into public.classroom_topic (batch_id, external_id, name, position)
+  select e.batch_id, 't1', 'Excel', 0 from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student01@example.org' limit 1;
+insert into public.classroom_material (batch_id, external_id, title, topic_id, link)
+  select e.batch_id, 'm1', 'Week 1 slides', 't1', 'https://classroom.google.com/x' from public.enrolment e join public.profile p on p.id = e.student_id where p.email = 'student01@example.org' limit 1;
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('student of the batch sees its topics', (select count(*) from public.classroom_topic), 1);
+select pg_temp.expect('student of the batch sees its materials', (select count(*) from public.classroom_material), 1);
+select pg_temp.expect_refused('student cannot add a material', 'insert into public.classroom_material (batch_id, external_id, title) select batch_id, ''m2'', ''x'' from public.classroom_material limit 1');
+reset role;
+select pg_temp.login('stranger@example.org');
+select pg_temp.expect('a stranger sees no topics', (select count(*) from public.classroom_topic), 0);
+reset role;

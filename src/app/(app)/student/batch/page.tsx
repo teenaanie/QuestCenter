@@ -5,6 +5,7 @@ import { batchDetail } from "@/lib/batch";
 import { nextClassDates } from "@/lib/schedule";
 import { Announcements, ClassroomButton, ContentList, ProgrammeAbout, ScheduleFacts } from "../../batch/[id]/batch-parts";
 import { NoBatch } from "../no-batch";
+import { ClassroomModules } from "../../batch/[id]/classroom-modules";
 
 export const metadata: Metadata = { title: "My batch" };
 export const instant = false;
@@ -32,6 +33,7 @@ export default async function MyBatch() {
           <ProgrammeAbout b={b} />
         </section>
       )}
+      <ClassroomModules batchId={b.id} />
       <ContentList b={b} editable={false} />
       <Announcements b={b} canPost={false} />
     </>

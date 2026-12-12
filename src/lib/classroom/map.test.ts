@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dueAt, mapWork, mapSubmission, matchStudents } from "./map.ts";
+import { dueAt, mapWork, mapSubmission, matchStudents, materialItems } from "./map.ts";
 
 test("due date with and without a time", () => {
   assert.equal(dueAt({ year: 2027, month: 1, day: 15 }, { hours: 10, minutes: 30 }), "2027-01-15T10:30:00.000Z");
@@ -35,4 +35,15 @@ test("students matched by email, others need linking", () => {
   assert.equal(r.matched.get("g1"), "s1");
   assert.equal(r.unmatched.length, 2);
   assert.equal(r.unmatched[0].email, "other@x.org");
+});
+
+test("material attachments become https links", () => {
+  const r = materialItems([
+    { driveFile: { driveFile: { title: "Slides", alternateLink: "https://drive.google.com/x" } } },
+    { youtubeVideo: { title: "Video", alternateLink: "https://youtu.be/x" } },
+    { link: { url: "javascript:alert(1)" } },
+    { form: { title: "Quiz", formUrl: "https://forms.gle/x" } },
+  ]);
+  assert.deepEqual(r.map((m) => m.kind), ["drive", "video", "form"]);
+  assert.equal(mapWork({ id: "1", title: "A", topicId: "t9" }).topic_id, "t9");
 });
