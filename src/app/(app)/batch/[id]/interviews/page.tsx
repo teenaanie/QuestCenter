@@ -1,4 +1,7 @@
 import { FormDialog, ListHead } from "../../../form-dialog";
+import { ListSearch } from "../../../list-search";
+import { Tabs } from "../../../tabs";
+import { matches, searchText } from "@/lib/list-params";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,9 +18,10 @@ export const instant = false;
 
 type Session = { id: string; student_id: string; kind: string; state: string; percent: number | null; band: string | null; attempt_no: number };
 
-export default async function BatchInterviewsPage({ params }: PageProps<"/batch/[id]/interviews">) {
+export default async function BatchInterviewsPage({ params, searchParams }: PageProps<"/batch/[id]/interviews">) {
   const me = await requireRole("teacher", "ops", "super_admin", "placement");
   const { id } = await params;
+  const q = searchText(await searchParams);
   const batch = await getBatch(id);
   if (!batch) notFound();
   const students = await visibleStudents({ batchId: batch.id });
@@ -52,11 +56,12 @@ export default async function BatchInterviewsPage({ params }: PageProps<"/batch/
         <ListHead title="Students">
           <AddTechnicalResult students={students.map((s) => ({ id: s.studentId, label: s.name, detail: s.email }))} />
         </ListHead>
+        {students.length > 8 && <ListSearch value={q} label="Search students" placeholder="Type part of a name or email" />}
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Student</th><th>English attempts</th><th>Best English</th><th>Latest technical</th><th></th></tr></thead>
             <tbody>
-              {students.map((s) => {
+              {students.filter((s) => matches(q, s.name, s.email)).map((s) => {
                 const list = bySt.get(s.studentId) ?? [];
                 const english = list.filter((x) => x.kind === "english");
                 const best = english.filter((x) => x.percent !== null).sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0))[0];
@@ -72,19 +77,25 @@ export default async function BatchInterviewsPage({ params }: PageProps<"/batch/
                       : <Link href={`/interview/${tech.id}`}>{tech.percent}%{tech.band ? ` · ${tech.band}` : ""}</Link>}</td>
                     <td>
                       <FormDialog label="Manage" title={`${s.name}: interviews`} variant="secondary" small>
-                        <div className="stack" style={{ gap: 16 }}>
-                          <ActionForm action={grantAttempt} hidden={{ student: s.studentId, kind: "english" }} label="Grant one more English attempt">
-                            <label className="small">Reason (the student sees this)
-                              <input name="reason" required minLength={3} maxLength={300} placeholder="e.g. Was unwell during attempt 2" />
-                            </label>
-                          </ActionForm>
-                          <ActionForm action={recordTechnical} hidden={{ student: s.studentId }} label="Save technical result">
-                            <label className="small">Score (0–100) <input name="percent" type="number" min={0} max={100} required /></label>
-                            <label className="small">Grade or level (optional) <input name="band" maxLength={60} /></label>
-                            <label className="small">Date <input name="taken_on" type="date" /></label>
-                            <label className="small">Notes (optional) <textarea name="notes" rows={2} maxLength={2000} /></label>
-                          </ActionForm>
-                        </div>
+                        <Tabs tabs={[
+                          { label: "Extra English attempt", content: (
+                            <ActionForm action={grantAttempt} hidden={{ student: s.studentId, kind: "english" }} label="Grant one more attempt" variant="primary">
+                              <label className="small">Reason (the student sees this)
+                                <input name="reason" required minLength={3} maxLength={300} placeholder="e.g. Was unwell during attempt 2" />
+                              </label>
+                            </ActionForm>
+                          ) },
+                          { label: "Technical result", content: (
+                            <ActionForm action={recordTechnical} hidden={{ student: s.studentId }} label="Save result" variant="primary">
+                              <label className="small">Date of the interview <input name="taken_on" type="date" required /></label>
+                              <label className="small">Score (0–100) <input name="percent" type="number" min={0} max={100} required /></label>
+                              <label className="small">Result (optional) <input name="band" maxLength={60} placeholder="e.g. Cleared, Needs practice" /></label>
+                              <label className="small">What happened (optional)
+                                <textarea name="notes" rows={6} maxLength={20000} placeholder="Paste the interviewer's notes or feedback here." />
+                              </label>
+                            </ActionForm>
+                          ) },
+                        ]} />
                       </FormDialog>
                     </td>
                   </tr>

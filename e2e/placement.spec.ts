@@ -100,7 +100,7 @@ test.describe("Placement team", () => {
 test.describe("Partner job interviews", () => {
   test("partner admin can add one, including for alumni", async ({ page }) => {
     await signIn(page, "partner.panaah");
-    await page.goto("/partner/students");
+    await page.goto("/partner/students?tab=jobs");
     const main = page.locator("main:visible").first();
     await expect(main.getByRole("heading", { name: "Job interviews" })).toBeVisible();
     await main.getByRole("button", { name: "+ Add job interview" }).click();
@@ -111,7 +111,7 @@ test.describe("Partner job interviews", () => {
 
   test("partner viewer can't add one", async ({ page }) => {
     await signIn(page, "partner.viewer");
-    await page.goto("/partner/students");
+    await page.goto("/partner/students?tab=jobs");
     const main = page.locator("main:visible").first();
     await expect(main.getByRole("heading", { name: "Job interviews" })).toBeVisible();
     await expect(main.getByRole("button", { name: "+ Add job interview" })).toHaveCount(0);

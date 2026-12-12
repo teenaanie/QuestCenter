@@ -5,6 +5,8 @@ import { STAGES } from "@/lib/tracking";
 import { furthestStage } from "@/lib/stages";
 import { ReadyToggle } from "./ready-toggle";
 import { loadPlacement } from "./data";
+import { ListSearch } from "../list-search";
+import { matches, searchText } from "@/lib/list-params";
 import { PlacementFilters } from "./filters";
 
 export const metadata: Metadata = { title: "Ready students · Placement" };
@@ -25,6 +27,8 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
   const sp = await searchParams;
   const notReadyView = sp.view === "not-ready";
   const d = await loadPlacement(sp);
+  const q = searchText(sp);
+  const hit = (l: BatchReport["lines"][number]) => matches(q, l.student.name, l.student.email);
   const founder = me.role === "super_admin";
 
   const ready = d.lines.filter((l) => l.student.placementReady);
@@ -70,6 +74,9 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
     <>
       <h1>{notReadyView ? "Students not yet marked ready" : "Ready students"}</h1>
       <PlacementFilters d={d} keep={notReadyView ? { view: "not-ready" } : undefined} />
+      <div className="card list-filters">
+        <ListSearch value={q} label="Student name or email" placeholder="Type part of a name or email" />
+      </div>
       <nav className="nav" aria-label="Placement pages">
         <a href={d.href("/placement")} aria-current={!notReadyView ? "page" : undefined}>Ready students ({ready.length})</a>
         <a href={d.href("/placement", { view: "not-ready" })} aria-current={notReadyView ? "page" : undefined}>Not yet ready ({notReady.length}, {suggested.length} suggested)</a>
@@ -81,14 +88,14 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
           <p className="muted">Read-only. The student&apos;s teacher or a founder marks someone ready; suggested students are listed first.</p>
           {notReady.length === 0
             ? <p className="muted">Everyone in these batches is marked ready.</p>
-            : table([...suggested, ...notReady.filter((l) => !l.suggested)], false)}
+            : table([...suggested, ...notReady.filter((l) => !l.suggested)].filter(hit), false)}
         </>
       ) : (
         <>
           {d.reports.length === 0 && <p className="muted">{d.allBatches.length ? "No students match these filters." : "No students in any batch yet."}</p>}
           {d.reports.length > 0 && ready.length === 0 && <p className="muted">Nobody is marked ready for placement yet. Teachers and founders mark students ready.</p>}
           {d.reports.map((r) => {
-            const lines = r.lines.filter((l) => l.student.placementReady);
+            const lines = r.lines.filter((l) => l.student.placementReady && hit(l));
             if (!lines.length) return null;
             return (
               <section key={r.batchId} className="card stack">

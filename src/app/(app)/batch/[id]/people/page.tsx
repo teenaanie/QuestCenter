@@ -1,4 +1,6 @@
 import { FormDialog, ListHead } from "../../../form-dialog";
+import { ListSearch } from "../../../list-search";
+import { matches, searchText } from "@/lib/list-params";
 import { UploadDialog } from "../../../upload-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -18,9 +20,10 @@ import { JoinQr } from "./join-qr";
 export const metadata: Metadata = { title: "Students and teachers" };
 export const instant = false;
 
-export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]/people">) {
+export default async function BatchPeoplePage({ params, searchParams }: PageProps<"/batch/[id]/people">) {
   const me = await requireRole("teacher", "ops", "super_admin", "partner");
   const { id } = await params;
+  const q = searchText(await searchParams);
   const batch = await getBatch(id);
   if (!batch) notFound();
   const supabase = await createClient();
@@ -155,11 +158,12 @@ export default async function BatchPeoplePage({ params }: PageProps<"/batch/[id]
             </FormDialog>
           )}
         </ListHead>
+        {students.length > 8 && <ListSearch value={q} label="Search students" placeholder="Type part of a name or email" />}
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Name</th><th>Email</th><th>Background</th><th>Signed in</th><th>Placement</th><th></th></tr></thead>
             <tbody>
-              {students.map((s) => (
+              {students.filter((s) => matches(q, s.name, s.email)).map((s) => (
                 <tr key={s.enrolmentId}>
                   <td>{canEdit ? <a href={`/students/${s.studentId}/details`}>{s.name}</a> : s.name}</td>
                   <td className="small">{s.email}</td>

@@ -4,7 +4,7 @@ import { requireRole, type Role } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { showPhone } from "@/lib/phone";
 import { ActionForm } from "../action-form";
-import { saveMyProfile } from "./actions";
+import { saveMyProfile, saveMyOrganisation } from "./actions";
 
 export const metadata: Metadata = { title: "My profile" };
 export const instant = false;
@@ -24,11 +24,16 @@ export default async function MyProfile() {
   const me = await requireRole();
   if (me.role === "student") redirect("/student/profile");
   const supabase = await createClient();
-  const [{ data: who }, org, det] = await Promise.all([
+  const [{ data: who }, org, det, maps] = await Promise.all([
     supabase.from("profile").select("partner_level, auth_user_id").eq("id", me.profileId).maybeSingle(),
-    me.partnerId ? supabase.from("partner_org").select("name").eq("id", me.partnerId).maybeSingle() : Promise.resolve({ data: null }),
+    me.partnerId ? supabase.from("partner_org").select("name, kind, about, website, maps_link").eq("id", me.partnerId).maybeSingle() : Promise.resolve({ data: null }),
     supabase.rpc("staff_details", { p_ids: [me.profileId] }),
+    supabase.rpc("staff_maps", { p_ids: [me.profileId] } as never),
   ]);
+  const myMaps = ((maps.data ?? []) as { maps_link: string | null }[])[0]?.maps_link ?? "";
+  const o = org.data as { name: string; kind: string; about: string | null; website: string | null; maps_link: string | null } | null;
+  const showOrg = me.role === "partner" && o && o.kind !== "tqc";
+  const orgAdmin = who?.partner_level !== "viewer";
   const d = ((det.data ?? []) as Detail[])[0] ?? null;
   const role = me.role === "partner" ? `Partner ${who?.partner_level === "viewer" ? "viewer (can only look)" : "admin"}` : ROLE_LABEL[me.role];
   const organisation = org.data?.name ?? "The Quest Center";
@@ -64,8 +69,28 @@ export default async function MyProfile() {
             <label className="small">State <input name="state" maxLength={80} defaultValue={d?.state ?? ""} /></label>
             <label className="small">PIN code <input name="pin" inputMode="numeric" maxLength={6} defaultValue={d?.pin ?? ""} /></label>
           </div>
+          <label className="small">Google Maps link (optional) <input name="maps_link" inputMode="url" maxLength={300} placeholder="https://maps.app.goo.gl/…" defaultValue={myMaps} /></label>
         </ActionForm>
       </section>
+      {showOrg && (
+        <section className="card stack" style={{ maxWidth: 640 }} aria-labelledby="org">
+          <h2 id="org" style={{ margin: 0 }}>Your organisation: {o.name}</h2>
+          {orgAdmin ? (
+            <ActionForm action={saveMyOrganisation} label="Save organisation details" variant="primary" resetOnSuccess={false}>
+              <label className="small">About (optional) <textarea name="about" rows={3} maxLength={1000} placeholder="Who you are and who you work with" defaultValue={o.about ?? ""} /></label>
+              <label className="small">Website (optional) <input name="website" inputMode="url" maxLength={300} placeholder="https://" defaultValue={o.website ?? ""} /></label>
+              <label className="small">Google Maps link (optional) <input name="maps_link" inputMode="url" maxLength={300} placeholder="https://maps.app.goo.gl/…" defaultValue={o.maps_link ?? ""} /></label>
+            </ActionForm>
+          ) : (
+            <dl className="facts">
+              <div><dt>About</dt><dd>{o.about ?? "–"}</dd></div>
+              <div><dt>Website</dt><dd>{o.website ? <a href={o.website} target="_blank" rel="noopener noreferrer">{o.website} ↗</a> : "–"}</dd></div>
+              <div><dt>Maps</dt><dd>{o.maps_link ? <a href={o.maps_link} target="_blank" rel="noopener noreferrer">Open in Maps ↗</a> : "–"}</dd></div>
+            </dl>
+          )}
+          <p className="small muted" style={{ margin: 0 }}>Address, contacts and batches are on <a href="/partner/organisation">Our organisation</a>.</p>
+        </section>
+      )}
     </>
   );
 }

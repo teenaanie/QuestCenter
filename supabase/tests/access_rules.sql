@@ -1150,3 +1150,6 @@ select pg_temp.expect('silly exchange rate refused', (app.check_setting('ai.inr_
 
 -- ---- 0026 longer technical notes
 select pg_temp.expect('notes limit is 20000', (select count(*) from pg_constraint where conname = 'interview_session_notes_check' and pg_get_constraintdef(oid) like '%20000%'), 1);
+
+-- ---- 0027 own Maps link
+select pg_temp.expect('set_staff_maps allows self', (select count(*) from pg_proc where proname = 'set_staff_maps' and prosrc like '%p.id = app.me()%'), 1);

@@ -29,7 +29,7 @@ test.describe("Partner admin (Panaah)", () => {
 
   test("sees only Panaah students", async ({ page }) => {
     await go(page, "Our students");
-    await expect(page.getByText("Panaah Data Analytics 2026-27").first()).toBeVisible();
+    await expect(page.locator("main:visible").getByRole("heading", { name: "Panaah Data Analytics 2026-27" })).toBeVisible();
     await expect(page.getByText("College Data Analytics 2026-28")).toHaveCount(0);
   });
 
