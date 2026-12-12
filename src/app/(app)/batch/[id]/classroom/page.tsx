@@ -7,7 +7,8 @@ import { getBatch } from "@/lib/plans";
 import { classroomEnv } from "@/lib/env";
 import { coursesForBatch } from "@/lib/classroom/sync";
 import { ActionForm } from "../../../action-form";
-import { chooseCourse, syncNow, disconnect } from "./actions";
+import { chooseCourse, syncNow, disconnect, addFromClassroom } from "./actions";
+import { SelectAll } from "./select-all";
 
 export const metadata: Metadata = { title: "Google Classroom" };
 export const instant = false;
@@ -134,16 +135,28 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
             <section className="card stack">
               <h2 style={{ margin: 0 }}>Needs linking ({unmatched!.length})</h2>
               <p className="small muted" style={{ margin: 0 }}>
-                These Classroom students don&apos;t match any student in this batch by email, so their work isn&apos;t shown. Add the student to the batch with this email, or add it as their second sign-in email on their details page, then sync again.
+                These Classroom students don&apos;t match any student in this batch by email, so their work isn&apos;t shown. Tick the ones who belong to this batch and add them: they join with their Classroom name and email, and the sync runs again. If someone is already in the batch under another email, add this email as their second sign-in email on their details page instead.
               </p>
-              <div className="table-wrap">
-                <table className="table">
-                  <thead><tr><th>Name in Classroom</th><th>Email in Classroom</th></tr></thead>
-                  <tbody>
-                    {unmatched!.map((u) => <tr key={u.email}><td>{u.name ?? "–"}</td><td className="small">{u.email}</td></tr>)}
-                  </tbody>
-                </table>
-              </div>
+              <ActionForm action={addFromClassroom} hidden={{ batch: id }} label="Add ticked students to this batch" variant="primary" pendingLabel="Adding and syncing…">
+                <SelectAll count={unmatched!.filter((u) => u.email.includes("@") && !u.email.startsWith("(")).length} />
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead><tr><th style={{ width: 40 }}><span className="sr-only">Add</span></th><th>Name in Classroom</th><th>Email in Classroom</th></tr></thead>
+                    <tbody>
+                      {unmatched!.map((u) => {
+                        const ok = u.email.includes("@") && !u.email.startsWith("(");
+                        return (
+                          <tr key={u.email}>
+                            <td><input type="checkbox" name="email" value={u.email} disabled={!ok} aria-label={`Add ${u.name ?? u.email}`} /></td>
+                            <td>{u.name ?? "–"}</td>
+                            <td className="small">{ok ? u.email : "No email shared by Classroom"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </ActionForm>
             </section>
           )}
         </>

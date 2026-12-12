@@ -67,3 +67,42 @@ export async function disconnect(_: Result | null, form: FormData): Promise<Resu
   revalidatePath(`/batch/${batch.data}/classroom`);
   return { ok: true, message: "Disconnected. Assignments already copied stay in Mera Safar." };
 }
+
+/**
+ * Adds chosen students from the "Needs linking" list to the batch (name and
+ * email from Classroom), then syncs so their hand-ins and marks come through.
+ * Only emails on this batch's list are accepted, and the database's own
+ * add_student_to_batch rules apply (as the signed-in person).
+ */
+export async function addFromClassroom(_: Result | null, form: FormData): Promise<Result> {
+  const batch = Batch.safeParse(form.get("batch"));
+  if (!batch.success) return { ok: false, message: "Unknown batch." };
+  const picked = [...new Set(form.getAll("email").map((e) => String(e).trim().toLowerCase()))];
+  if (!picked.length) return { ok: false, message: "Tick at least one student." };
+  if (picked.length > 300) return { ok: false, message: "Add at most 300 at a time." };
+  const a = await allowed(batch.data);
+  if (!a.ok) return a;
+  const supabase = await createClient();
+  const { data: list } = await supabase.from("classroom_unmatched").select("email, name").eq("batch_id", batch.data).in("email", picked);
+  const rows = (list ?? []).filter((r) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email));
+  if (!rows.length) return { ok: false, message: "None of the ticked students can be added (no email shared by Classroom)." };
+
+  let added = 0, already = 0;
+  const problems: string[] = [];
+  for (const r of rows) {
+    const name = (r.name ?? "").trim().length >= 2 ? r.name!.trim().slice(0, 120) : r.email.split("@")[0];
+    const { data, error } = await supabase.rpc("add_student_to_batch", { p_batch: batch.data, p_email: r.email, p_name: name, p_background: {} });
+    if (error) problems.push(`${r.email}: ${error.message.slice(0, 120)}`);
+    else if (data === "already" || data === "already_pending") already++;
+    else added++;
+  }
+  const s = await syncBatch(batch.data);
+  revalidatePath(`/batch/${batch.data}/classroom`);
+  revalidatePath(`/batch/${batch.data}/people`);
+  revalidatePath(`/batch/${batch.data}/assignments`);
+  const summary = [`${added} added`, already ? `${already} already in the batch` : "", problems.length ? `${problems.length} not added` : ""].filter(Boolean).join(", ");
+  return {
+    ok: problems.length === 0 && s.ok,
+    message: `${summary}. ${s.message}${problems.length ? " Not added: " + problems.slice(0, 8).join(" · ") : ""}`,
+  };
+}

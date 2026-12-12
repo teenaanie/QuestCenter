@@ -32,3 +32,19 @@ test("a forged Google return is refused", async ({ page }) => {
   await page.goto("/api/classroom/callback?code=x&state=forged.state");
   await expect(page).not.toHaveURL(/\/classroom\?connected/);
 });
+
+test("Needs linking list has tick boxes and Select all (nothing is added)", async ({ page }) => {
+  await signIn(page, "teacher.panaah");
+  await page.goto("/batch/ab49c335-d443-42ee-b5bf-b6095f502031/classroom");
+  const main = page.locator("main:visible").first();
+  await main.getByRole("heading", { name: "Google Classroom", level: 1 }).waitFor();
+  const heading = main.getByRole("heading", { name: /Needs linking/ });
+  test.skip(!(await heading.count()), "No Needs linking list right now");
+  const boxes = main.locator('input[name="email"]:not(:disabled)');
+  const n = await boxes.count();
+  await main.getByLabel(/Select all/).check();
+  await expect(main.locator('input[name="email"]:checked')).toHaveCount(n);
+  await main.getByLabel(/Select all/).uncheck();
+  await expect(main.locator('input[name="email"]:checked')).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Add ticked students to this batch" })).toBeVisible();
+});
