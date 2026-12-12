@@ -5,14 +5,20 @@ import { signIn, menu } from "./helpers";
 test.describe("Placement team", () => {
   test.beforeEach(async ({ page }) => signIn(page, "placement"));
 
-  test("dashboard tiles and only ready students, by partner and batch", async ({ page }) => {
-    await expect(page).toHaveURL(/\/placement/);
-    expect(await menu(page)).toEqual(expect.arrayContaining(["Reports", "Talk to Us"]));
-    const main = page.locator("main:visible").first();
-    await expect(main.getByRole("heading", { name: "Ready students", level: 1 })).toBeVisible();
+  test("dashboard is numbers and charts; ready students are a separate list", async ({ page }) => {
+    await expect(page).toHaveURL(/\/placement\/dashboard/);
+    expect(await menu(page)).toEqual(expect.arrayContaining(["Dashboard", "Ready students", "Reports", "Talk to Us"]));
+    let main = page.locator("main:visible").first();
+    await expect(main.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
     for (const t of ["Ready for placement", "Suggested, not yet ready", "Job interviews this month", "Offers to confirm", "Placed (confirmed)", "Average monthly salary"]) {
       await expect(main.locator(".stat-tile", { hasText: t })).toBeVisible();
     }
+    await expect(main.getByRole("heading", { name: "Job search progress" })).toBeVisible();
+    await expect(main.locator("table:not(.sr-only)")).toHaveCount(0);
+    await page.goto("/placement");
+    main = page.locator("main:visible").first();
+    await expect(main.getByRole("heading", { name: "Ready students", level: 1 })).toBeVisible();
+    await expect(main.locator(".stat-tile")).toHaveCount(0);
     await expect(main.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
     await expect(main.getByRole("columnheader", { name: "Attendance" }).first()).toBeVisible();
     // Every student listed carries the ready badge; not-ready students aren't here.
@@ -26,6 +32,7 @@ test.describe("Placement team", () => {
   });
 
   test("not-ready students are on a read-only view, suggested first", async ({ page }) => {
+    await page.goto("/placement");
     const main = page.locator("main:visible").first();
     await main.getByRole("link", { name: /^Not yet ready/ }).click();
     await expect(page).toHaveURL(/view=not-ready/);
@@ -35,6 +42,7 @@ test.describe("Placement team", () => {
   });
 
   test("student page shows English practice and mock interviews", async ({ page }) => {
+    await page.goto("/placement");
     await page.goto("/placement?view=not-ready");
     await page.locator("main:visible").first().getByRole("link", { name: "Demo Student" }).first().click();
     const main = page.locator("main:visible").first();
@@ -50,6 +58,7 @@ test.describe("Placement team", () => {
   });
 
   test("job interviews and offers page", async ({ page }) => {
+    await page.goto("/placement");
     const main = page.locator("main:visible").first();
     await main.getByRole("link", { name: "Job interviews and offers" }).first().click();
     await expect(page).toHaveURL(/\/placement\/interviews/);
@@ -62,9 +71,10 @@ test.describe("Placement team", () => {
   });
 
   test("partner, programme and batch filters", async ({ page }) => {
+    await page.goto("/placement");
     const main = page.locator("main:visible").first();
     await main.getByLabel("Partner").selectOption("Panaah");
-    await main.getByRole("button", { name: "Show" }).click();
+    await main.getByRole("button", { name: "Apply filters" }).click();
     await expect(page).toHaveURL(/partner=Panaah/);
     await expect(main.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
     await expect(main.getByRole("heading", { name: /Sample Arts and Science College ›/ })).toHaveCount(0);
@@ -74,6 +84,7 @@ test.describe("Placement team", () => {
   });
 
   test("students who finished the course stay visible", async ({ page }) => {
+    await page.goto("/placement");
     await page.goto("/placement?view=not-ready");
     const main = page.locator("main:visible").first();
     const row = main.getByRole("row", { name: /Demo Alumni/ }).first();

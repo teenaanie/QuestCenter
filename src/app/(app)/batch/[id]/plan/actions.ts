@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { checkCaps, AiUnavailable } from "@/lib/ai";
-import { getBatch, draftBatchPlan, draftStudentPlan, loadPlan, breaksFor } from "@/lib/plans";
+import { getBatch, draftBatchPlan, draftStudentPlan, loadPlan, breaksFor, moduleBatchPlan } from "@/lib/plans";
 import { previewShift, type Break } from "@/lib/schedule";
 
 export type Result = { ok: true; message?: string } | { ok: false; message: string };
@@ -33,6 +33,21 @@ export async function generateBatchPlan(_: Result | null, form: FormData): Promi
   }
   revalidatePath(`/batch/${batchId.data}/plan`);
   return { ok: true, message: "Draft ready. Review it below, edit anything, then approve it." };
+}
+
+export async function startPlanFromModules(_: Result | null, form: FormData): Promise<Result> {
+  const me = await requireRole(...STAFF);
+  const batchId = Id.safeParse(form.get("batchId"));
+  if (!batchId.success) return { ok: false, message: "Reload the page and try again." };
+  try {
+    const batch = await getBatch(batchId.data);
+    if (!batch) return { ok: false, message: "You don't have access to this batch." };
+    await moduleBatchPlan(batch, me.profileId);
+  } catch (e) {
+    return fail(e, "Couldn't start the plan. Please try again.");
+  }
+  revalidatePath(`/batch/${batchId.data}/plan`);
+  return { ok: true, message: "Draft ready from the course modules. Edit any unit, then approve it." };
 }
 
 export async function generateStudentPlan(_: Result | null, form: FormData): Promise<Result> {

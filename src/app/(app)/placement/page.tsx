@@ -3,10 +3,8 @@ import { requireRole } from "@/lib/session";
 import type { BatchReport } from "@/lib/report";
 import { STAGES } from "@/lib/tracking";
 import { furthestStage } from "@/lib/stages";
-import { StatTiles } from "../stat-tiles";
-import { StageChart } from "./stage-chart";
 import { ReadyToggle } from "./ready-toggle";
-import { awaitingConfirmation, istMonth, loadPlacement } from "./data";
+import { loadPlacement } from "./data";
 import { PlacementFilters } from "./filters";
 
 export const metadata: Metadata = { title: "Ready students · Placement" };
@@ -15,7 +13,6 @@ export const metadata: Metadata = { title: "Ready students · Placement" };
 // prefetch; the page renders per request (loading.tsx covers the wait).
 export const instant = false;
 
-const rupees = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
 /**
  * Placement's home (journey 4): the numbers that matter, then the students
@@ -33,14 +30,6 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
   const ready = d.lines.filter((l) => l.student.placementReady);
   const notReady = d.lines.filter((l) => !l.student.placementReady);
   const suggested = notReady.filter((l) => l.suggested);
-  const month = istMonth(d.now);
-  const thisMonth = d.interviews.filter((i) => i.heldOn.slice(0, 7) === month).length;
-  const awaiting = d.interviews.filter(awaitingConfirmation).length;
-  const confirmedPlaced = d.interviews.filter((i) => i.stage === "placed" && i.confirmed);
-  const placedStudents = new Set(confirmedPlaced.map((i) => i.studentId)).size;
-  const salaries = d.interviews.filter((i) => (i.stage === "placed" || i.stage === "offer") && i.confirmed && i.salary).map((i) => i.salary!);
-  const avgSalary = salaries.length ? salaries.reduce((a, b) => a + b, 0) / salaries.length : null;
-
   const byStudent = new Map<string, { stage: string; heldOn: string }[]>();
   for (const i of d.interviews) byStudent.set(i.studentId, [...(byStudent.get(i.studentId) ?? []), { stage: i.stage, heldOn: i.heldOn }]);
   const furthest = new Map([...byStudent].map(([id, list]) => [id, { n: list.length, stage: furthestStage(list) ?? "" }]));
@@ -80,22 +69,6 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
   return (
     <>
       <h1>{notReadyView ? "Students not yet marked ready" : "Ready students"}</h1>
-      {!notReadyView && (
-        <StatTiles tiles={[
-          { label: "Ready for placement", value: ready.length, tone: "ok" },
-          { label: "Suggested, not yet ready", value: suggested.length, href: d.href("/placement", { view: "not-ready" }), tone: suggested.length ? "warn" : undefined },
-          { label: "Job interviews this month", value: thisMonth, href: d.href("/placement/interviews") },
-          { label: "Offers to confirm", value: awaiting, href: d.href("/placement/interviews", { show: "unconfirmed" }), tone: awaiting ? "warn" : undefined },
-          { label: "Placed (confirmed)", value: placedStudents, hint: "students", tone: "ok" },
-          { label: "Average monthly salary", value: avgSalary != null ? rupees(avgSalary) : "–", hint: salaries.length ? `${salaries.length} confirmed offer${salaries.length === 1 ? "" : "s"}` : "no confirmed offers yet" },
-        ]} />
-      )}
-      {!notReadyView && (
-        <section className="card stack" aria-labelledby="progress">
-          <h2 id="progress" style={{ margin: 0 }}>Job search progress</h2>
-          <StageChart interviews={d.interviews} />
-        </section>
-      )}
       <PlacementFilters d={d} keep={notReadyView ? { view: "not-ready" } : undefined} />
       <nav className="nav" aria-label="Placement pages">
         <a href={d.href("/placement")} aria-current={!notReadyView ? "page" : undefined}>Ready students ({ready.length})</a>

@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/session";
 import { visibleBatches } from "@/lib/data";
 import { getBatch, planForStudent } from "@/lib/plans";
 import { materialsByModule } from "@/lib/materials";
+import { StatTiles } from "../../stat-tiles";
 import { PlanUnits } from "../../batch/[id]/plan/plan-units";
 import { fmt } from "../../batch/[id]/plan/fmt";
 
@@ -38,11 +39,11 @@ export default async function MyPlan() {
           {plan.studentId && " · adjusted for you by your teacher"}
         </p>
       </div>
-      <section className="grid cols-3">
-        <div className="card"><div className="stat">{plan.doneCount}/{plan.units.length}</div><p className="small muted">done</p></div>
-        <div className="card"><div className="stat" style={{ textTransform: "capitalize" }}>{plan.pace.label}</div><p className="small muted">{plan.pace.unitsBehind > 0 ? `${plan.pace.unitsBehind} to catch up` : "keep going"}</p></div>
-        <div className="card"><div className="stat">{fmt(plan.endsOn, false)}</div><p className="small muted">finish date</p></div>
-      </section>
+      <StatTiles tiles={[
+        { label: "units done", value: `${plan.doneCount} of ${plan.units.length}` },
+        { label: plan.pace.unitsBehind > 0 ? `${plan.pace.unitsBehind} to catch up` : "keep going", value: plan.pace.label.charAt(0).toUpperCase() + plan.pace.label.slice(1), tone: plan.pace.unitsBehind > 0 ? "risk" : "ok" },
+        { label: "finish date", value: fmt(plan.endsOn, false) },
+      ]} />
       {plan.pace.atRisk && (
         <p className="notice error" role="alert">
           You&apos;re {plan.pace.unitsBehind} {plan.cadence === "weekly" ? "weeks" : "months"} behind. Talk to your teacher, or use Talk to Us, so we can help you catch up.

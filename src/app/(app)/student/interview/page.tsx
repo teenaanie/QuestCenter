@@ -5,9 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate, getSetting } from "@/lib/data";
 import { TOPICS } from "@/lib/interview/content";
 import { ActionForm } from "../../action-form";
-import { FormDialog } from "../../form-dialog";
+import { FormDialog, ListHead } from "../../form-dialog";
 import { startInterview } from "../../interview/actions";
-import { InterviewLog } from "../../placement/interview-log";
+import { InterviewLog, AddJobInterview } from "../../placement/interview-log";
 import { placementInterviews } from "@/lib/tracking";
 import { TechnicalStart } from "./technical-start";
 
@@ -38,7 +38,10 @@ export default async function StudentInterviewPage() {
   const allowance = (english as { used: number; allowed: number }[] | null)?.[0] ?? { used: 0, allowed: 2 };
   const left = Math.max(0, allowance.allowed - allowance.used);
   const active = rows.find((r) => r.kind === "english" && r.state === "active");
-  const englishRows = rows.filter((r) => r.kind === "english" && r.state !== "active");
+  const englishAll = rows.filter((r) => r.kind === "english" && r.state !== "active");
+  // Sessions left before any report are summed up in one line, not listed one by one.
+  const englishRows = englishAll.filter((r) => r.percent !== null || r.state === "scoring");
+  const leftEarly = englishAll.length - englishRows.length;
   const technicalRows = rows.filter((r) => r.kind === "technical");
   const techAllowance = (technical as { used: number; allowed: number }[] | null)?.[0] ?? { used: 0, allowed: 2 };
   const techLeft = Math.max(0, techAllowance.allowed - techAllowance.used);
@@ -82,9 +85,10 @@ export default async function StudentInterviewPage() {
         )}
       </section>
 
-      {englishRows.length > 0 && (
+      {englishAll.length > 0 && (
         <section className="card stack">
           <h2>Your English interviews</h2>
+          {englishRows.length === 0 && <p className="muted" style={{ margin: 0 }}>No finished interviews yet.</p>}
           <div className="table-wrap">
             <table className="table">
               <thead><tr><th>Attempt</th><th>Topic</th><th>Date</th><th>Result</th></tr></thead>
@@ -100,6 +104,7 @@ export default async function StudentInterviewPage() {
               </tbody>
             </table>
           </div>
+          {leftEarly > 0 && <p className="small muted" style={{ margin: 0 }}>{leftEarly} practice session{leftEarly === 1 ? "" : "s"} left before the end (no report).</p>}
         </section>
       )}
 
@@ -131,9 +136,9 @@ export default async function StudentInterviewPage() {
         )}
       </section>
       <section className="card stack">
-        <h2>My job interviews</h2>
+        <ListHead title="My job interviews"><AddJobInterview /></ListHead>
         <p className="small muted" style={{ margin: 0 }}>Record every real interview you attend. Your teacher and the placement team see this and can help you prepare for the next one.</p>
-        <InterviewLog rows={jobInterviews} />
+        <InterviewLog rows={jobInterviews} hideAdd />
       </section>
     </>
   );

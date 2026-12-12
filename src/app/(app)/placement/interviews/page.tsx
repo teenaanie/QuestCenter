@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { STAGES } from "@/lib/tracking";
-import { InterviewLog } from "../interview-log";
+import { InterviewLog, AddJobInterview } from "../interview-log";
 import { awaitingConfirmation, loadPlacement } from "../data";
 import { PlacementFilters } from "../filters";
 import { searchText, rowLimit, matches, moreHref, clearHref } from "@/lib/list-params";
@@ -29,6 +29,7 @@ export default async function PlacementInterviews({ searchParams }: PageProps<"/
   const byStage = Object.entries(STAGES).map(([k, v]) => ({ v, n: d.interviews.filter((i) => i.stage === k).length })).filter((s) => s.n);
   const awaiting = d.interviews.filter(awaitingConfirmation).length;
 
+  const students = d.lines.map((l) => ({ id: l.student.studentId, name: l.student.name, detail: `${l.student.email} · ${l.student.batchName}` }));
   return (
     <>
       <p className="small"><a href={d.href("/placement")}>← Ready students</a></p>
@@ -45,12 +46,14 @@ export default async function PlacementInterviews({ searchParams }: PageProps<"/
       <section className="card stack">
         <div className="list-head">
           <h2 style={{ margin: 0 }}>{unconfirmed ? "Offers to confirm" : "Pipeline"}</h2>
-          <a className="btn secondary small-btn" href="/placement/interviews/export" download>Download CSV</a>
+          <div className="list-head-actions">
+            <a className="btn secondary" href="/placement/interviews/export" download>Download CSV</a>
+            <AddJobInterview students={students} />
+          </div>
         </div>
         {unconfirmed && rows.length === 0
           ? <p className="muted" style={{ margin: 0 }}>No offers waiting for confirmation.</p>
-          : <InterviewLog rows={rows} showStudent canConfirm
-              students={d.lines.map((l) => ({ id: l.student.studentId, name: l.student.name, detail: `${l.student.email} · ${l.student.batchName}` }))} />}
+          : <InterviewLog rows={rows} showStudent canConfirm hideAdd students={students} />}
         {(search || picked.length > limit) && (
           <ListFoot shown={rows.length} hasMore={picked.length > limit} moreHref={moreHref("/placement/interviews", sp, limit)}
             searching={!!search} clearHref={clearHref("/placement/interviews", sp)} />

@@ -6,7 +6,7 @@ export type StatTile = { label: string; value: string | number; hint?: string; h
 
 export function StatTiles({ tiles }: { tiles: StatTile[] }) {
   return (
-    <ul className="stat-tiles" role="list">
+    <ul className="stat-tiles" role="list" style={{ "--n": tiles.length } as React.CSSProperties}>
       {tiles.map((t) => {
         const body = (
           <>

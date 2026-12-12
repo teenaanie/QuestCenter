@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod/v4";
 import { createClient } from "@/lib/supabase/server";
 import { structured } from "@/lib/ai";
+import { spreadModules } from "@/lib/plan-spread";
 import { getSetting, type Module, type Background } from "@/lib/data";
 import { schedule, unitsThatFit, pace, unitState, todayIST, type Break, type Cadence, type Slot, type UnitState, type Pace } from "@/lib/schedule";
 
@@ -202,6 +203,19 @@ export async function draftBatchPlan(batch: BatchInfo, profileId: string) {
   });
 }
 
+/** A draft plan with no AI: the programme's modules spread over the batch's weeks or months by hours. */
+export async function moduleBatchPlan(batch: BatchInfo, profileId: string) {
+  const breaks = await breaksFor(batch);
+  const count = unitsThatFit(batch.startsOn, batch.endsOn, batch.cadence, breaks);
+  if (count < 1) throw new Error("The batch dates leave no room for a plan. Check the start and end dates.");
+  const units = spreadModules(batch.modules, count);
+  return savePlan({
+    batchId: batch.id, studentId: null, cadence: batch.cadence, startsOn: batch.startsOn, source: "template",
+    summary: `Built from the ${batch.programmeCode} modules, spread over ${count} ${batch.cadence === "weekly" ? "weeks" : "months"} by their hours. Edit any unit before approving.`,
+    profileId, units: units.map((u) => ({ ...u, tips: "" })),
+  });
+}
+
 /** Asks Claude to adjust the approved batch plan for one student; saved as a draft. */
 export async function draftStudentPlan(batch: BatchInfo, studentId: string, profileId: string) {
   const base = await loadPlan(batch);
@@ -254,7 +268,7 @@ async function savePlan(p: {
   const { data: plan, error } = await supabase.from("learning_plan").insert({
     batch_id: p.batchId, student_id: p.studentId, cadence: p.cadence, starts_on: p.startsOn,
     status: "draft", source: p.source, summary: p.summary.slice(0, 2000), created_by: p.profileId,
-    prompt_version: p.source === "adjusted" ? ADJUST_PROMPT : PLAN_PROMPT,
+    prompt_version: p.source === "adjusted" ? ADJUST_PROMPT : p.source === "template" ? null : PLAN_PROMPT,
   }).select("id").single();
   if (error) {
     throw new Error(error.code === "23505"
@@ -263,7 +277,7 @@ async function savePlan(p: {
   }
   const { error: unitErr } = await supabase.from("plan_unit").insert(p.units.map((u, i) => ({
     plan_id: plan.id, seq: i + 1, title: u.title.slice(0, 160), module_title: u.module_title?.slice(0, 160) ?? null,
-    topics: u.topics.slice(0, 8), outcomes: u.outcomes.slice(0, 5), tips: u.tips?.slice(0, 1000) ?? null,
+    topics: u.topics.slice(0, 8), outcomes: u.outcomes.slice(0, 5), tips: u.tips?.slice(0, 1000) || null,
     change_note: u.change_note?.slice(0, 300) || null,
   })));
   if (unitErr) throw new Error(`Couldn't save the plan's units (${unitErr.code})`);

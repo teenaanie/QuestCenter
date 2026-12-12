@@ -166,12 +166,12 @@ pre.code code { background: none; padding: 0; color: inherit; }
 .register { list-style: none; margin: 0; padding: 0; }
 .register li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .register-buttons { display: flex; gap: 6px; flex-shrink: 0; }
-.mark { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-weight: 700; color: var(--muted); cursor: pointer; }
-.mark[aria-pressed="true"].present { background: var(--teal-500); border-color: var(--teal-500); color: #fff; }
-.mark[aria-pressed="true"].late { background: #fff4e5; border-color: #f0b46a; color: #7a3d00; }
-.mark[aria-pressed="true"].absent { background: var(--red-700); border-color: var(--red-700); color: #fff; }
-.mark[aria-pressed="true"].excused { background: var(--mint-100); border-color: var(--teal-700); color: var(--teal-700); }
-.mark:focus-visible { outline: 3px solid var(--orange-500); outline-offset: 2px; }
+button.mark { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-weight: 700; color: var(--muted); cursor: pointer; }
+button.mark[aria-pressed="true"].present { background: var(--teal-500); border-color: var(--teal-500); color: #fff; }
+button.mark[aria-pressed="true"].late { background: #fff4e5; border-color: #f0b46a; color: #7a3d00; }
+button.mark[aria-pressed="true"].absent { background: var(--red-700); border-color: var(--red-700); color: #fff; }
+button.mark[aria-pressed="true"].excused { background: var(--mint-100); border-color: var(--teal-700); color: var(--teal-700); }
+button.mark:focus-visible { outline: 3px solid var(--orange-500); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Side menu: fixed on the left on wide screens, a drawer on phones. */
@@ -460,3 +460,30 @@ table.cal td.mark-present, table.cal td.mark-late, table.cal td.mark-absent, tab
 li .btn { min-height: 34px; padding: 0 12px; font-size: 0.875rem; }
 /* Headings with their actions on the same line. */
 .list-head > h1, .list-head > h2 { flex: 1 1 auto; }
+
+/* Status chips never stretch to the height of their row. */
+.chip { align-self: flex-start; white-space: nowrap; line-height: 1.5; }
+/* Student calendar: future class days. */
+table.cal td.cal-upcoming { border-style: dashed; background: transparent; }
+.cal-note { font-size: 0.7rem; color: var(--muted); display: block; text-align: center; }
+/* A one-button form inside a table row sits inline beside the others. */
+.table td:last-child form.action-form { display: inline-flex; flex-direction: column; align-items: flex-end; vertical-align: middle; }
+.table td:last-child form.action-form > * + * { margin-top: 4px; }
+/* Filters on one row: equal columns, the button lined up with the boxes. */
+.filter-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+.filter-bar > label { margin: 0; }
+.filter-bar select, .filter-bar input { width: 100%; }
+.filter-bar > .btn { justify-self: start; }
+
+/* ---- Page alignment (testing feedback, 12 Dec) ---- */
+/* Signed-in pages start right beside the menu and use the width, up to a readable limit. */
+@media (min-width: 768px) {
+  .app-body main.shell { max-width: 1180px; margin: 0; padding: 24px 32px 48px; }
+}
+/* Tiles share one row on a wide screen (up to 6), so none sits alone below. */
+@media (min-width: 1100px) {
+  .stat-tiles { grid-template-columns: repeat(min(var(--n, 4), 6), minmax(0, 1fr)); }
+}
+.stat-tiles { margin-bottom: 0; }
+.card > .stat-tiles, .card > h2 + .stat-tiles { margin-top: 12px; }
+.stack > * + .stat-tiles { margin-top: var(--space); }

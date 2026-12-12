@@ -80,7 +80,7 @@ export default async function InterviewPage({ params }: PageProps<"/interview/[i
         <section className="card stack">
           <p className="stat">{s.percent ?? "–"}%</p>
           {s.band && <p style={{ margin: 0 }}>{s.band}</p>}
-          {s.notes && <p className="muted" style={{ margin: 0 }}>{s.notes}</p>}
+          {s.notes && <p className="muted" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{s.notes}</p>}
           <p className="small muted" style={{ margin: 0 }}>Entered by TQC staff from NG&apos;s result.</p>
         </section>
       )}

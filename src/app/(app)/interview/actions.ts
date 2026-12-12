@@ -183,7 +183,7 @@ const Technical = z.object({
   student: z.uuid(),
   percent: z.coerce.number().int().min(0, "Score must be 0–100.").max(100, "Score must be 0–100."),
   band: z.string().trim().max(60).optional(),
-  notes: z.string().trim().max(2000).optional(),
+  notes: z.string().trim().max(20000, "Keep the notes under 20,000 characters.").optional(),
   taken_on: z.iso.date("Pick the interview date.").optional().or(z.literal("")),
 });
 

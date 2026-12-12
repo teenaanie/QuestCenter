@@ -48,7 +48,8 @@ export default async function MyAttendance({ searchParams }: PageProps<"/student
   const since = addDays(today, -28);
   const month = pickMonth(sp.month, today);
   const minMonth = batch.startsOn.slice(0, 7);
-  const maxMonth = (batch.endsOn < today ? batch.endsOn : today).slice(0, 7);
+  // Students can look ahead to the end of the batch; future class days show as upcoming.
+  const maxMonth = batch.endsOn.slice(0, 7);
   const { data: slotRows } = await supabase.from("batch_class_slot").select("weekday").eq("batch_id", batch.id);
   const classWeekdays = new Set((slotRows ?? []).map((r) => r.weekday as number));
   const byDate = new Map(rows.filter((r) => r.date >= firstDay(month) && r.date <= lastDay(month)).map((r) => [r.date, r]));
@@ -89,6 +90,9 @@ export default async function MyAttendance({ searchParams }: PageProps<"/student
           {monthPct != null && <span className={`chip ${monthPct < threshold ? "risk" : "ok"}`}>{monthPct}% this month</span>}
         </div>
         <MonthNav month={month} base="/student/attendance" min={minMonth} max={maxMonth < minMonth ? minMonth : maxMonth} />
+        <p className="small muted" style={{ margin: 0 }}>
+          Your batch runs {formatDate(batch.startsOn)} to {formatDate(batch.endsOn)}. Use the arrows or pick a month to see another month.
+        </p>
         <MarkLegend />
         <table className="cal" aria-label={`Your attendance in ${monthLabel(month)}`}>
           <thead><tr>{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <th key={d} scope="col">{d}</th>)}</tr></thead>
@@ -99,13 +103,16 @@ export default async function MyAttendance({ searchParams }: PageProps<"/student
                   if (!d) return <td key={j} className="cal-empty" />;
                   const r = byDate.get(d);
                   const st = r?.status as Mark | null | undefined;
-                  const classDay = !r && classWeekdays.has(isoWeekday(d)) && d >= batch.startsOn && d <= today && d <= batch.endsOn;
+                  const onClassDay = !r && classWeekdays.has(isoWeekday(d)) && d >= batch.startsOn && d <= batch.endsOn;
+                  const classDay = onClassDay && d <= today;
+                  const upcoming = onClassDay && d > today;
                   return (
-                    <td key={j} className={st ? `cal-day mark-${st}` : classDay ? "cal-day cal-class" : "cal-day"}
-                      title={st ? `${formatDate(d)}: ${LABEL[st].text}${r?.topic ? ` · ${r.topic}` : ""}` : classDay ? `${formatDate(d)}: not taken yet` : formatDate(d)}>
+                    <td key={j} className={st ? `cal-day mark-${st}` : classDay ? "cal-day cal-class" : upcoming ? "cal-day cal-upcoming" : "cal-day"}
+                      title={st ? `${formatDate(d)}: ${LABEL[st].text}${r?.topic ? ` · ${r.topic}` : ""}` : classDay ? `${formatDate(d)}: not taken yet` : upcoming ? `${formatDate(d)}: class coming up` : formatDate(d)}>
                       <span className="cal-num">{Number(d.slice(8))}</span>
                       {st && <span className="cal-mark">{MARK_SHORT[st]}</span>}
                       {!st && r && <span className="cal-mark muted">–</span>}
+                      {upcoming && <span className="cal-note">Class</span>}
                     </td>
                   );
                 })}

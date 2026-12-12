@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/session";
 import { getBatch, loadPlan, breaksFor, type PlanView } from "@/lib/plans";
 import { visibleStudents } from "@/lib/data";
 import { ActionForm } from "../../../action-form";
-import { generateBatchPlan, approvePlan, discardDraft, deleteBreak } from "./actions";
+import { generateBatchPlan, approvePlan, discardDraft, deleteBreak, startPlanFromModules } from "./actions";
 import { PlanUnits } from "./plan-units";
 import { materialsByModule, type Material } from "@/lib/materials";
 import { BreakForm } from "./break-form";
@@ -51,19 +51,13 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
 
       {!approved && !draft && (
         <section className="card accent stack">
-          <h2>No plan yet</h2>
-          <p>
-            Claude drafts a {batch.cadence} plan from the {batch.programmeCode} modules, the batch dates, any breaks, and the
-            batch&apos;s mix of English levels and scores. No student names are sent. You review and edit it before students see it.
+          <ListHead title="No plan yet">
+            <AddPlan batchId={batch.id} cadence={batch.cadence} code={batch.programmeCode} label="+ Add plan" />
+          </ListHead>
+          <p style={{ margin: 0 }}>
+            Add a {batch.cadence} plan for this batch: let AI draft it, or start from the {batch.programmeCode} modules and fill in the
+            details yourself. Either way it starts as a draft you can edit; students see it only after you approve it.
           </p>
-          <ActionForm
-            action={generateBatchPlan}
-            hidden={{ batchId: batch.id }}
-            label="Draft a plan with AI"
-            pendingLabel="Drafting…"
-            variant="primary"
-            note="This takes up to a minute."
-          />
         </section>
       )}
 
@@ -143,11 +137,36 @@ function PlanSection({ plan, title, batchId, hasDraft, materials }: { plan: Plan
           </div>
         )}
         {!draft && !hasDraft && (
-          <ActionForm action={generateBatchPlan} hidden={{ batchId }} label="Draft a new version with AI" pendingLabel="Drafting…" note="Up to a minute." />
+          <AddPlan batchId={batchId} label="+ New version" />
         )}
       </div>
       {plan.summary && <p className="small" style={{ margin: 0 }}>{plan.summary}</p>}
       <PlanUnits units={plan.units} cadence={plan.cadence} mode={draft ? "edit" : "view"} materials={draft ? undefined : materials} />
     </section>
+  );
+}
+
+/** Two ways to start a plan: AI drafts it, or the course modules spread over the batch's dates. */
+function AddPlan({ batchId, label, cadence, code }: { batchId: string; label: string; cadence?: string; code?: string }) {
+  return (
+    <FormDialog label={label} title="Add a plan">
+      <div className="stack" style={{ gap: 16 }}>
+        <div className="stack" style={{ gap: 6 }}>
+          <h3 style={{ margin: 0 }}>Draft with AI</h3>
+          <p className="small muted" style={{ margin: 0 }}>
+            Claude writes a {cadence ?? "weekly or monthly"} plan from the {code ?? "programme"} modules, the dates, any breaks and the batch&apos;s
+            mix of English levels and scores. No student names are sent.
+          </p>
+          <ActionForm action={generateBatchPlan} hidden={{ batchId }} label="Draft with AI" pendingLabel="Drafting…" variant="primary" note="This takes up to a minute." />
+        </div>
+        <div className="stack" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+          <h3 style={{ margin: 0 }}>Start from the course modules</h3>
+          <p className="small muted" style={{ margin: 0 }}>
+            No AI. Each module gets weeks or months in line with its hours, with its topics shared out. You add outcomes and tips.
+          </p>
+          <ActionForm action={startPlanFromModules} hidden={{ batchId }} label="Start from modules" pendingLabel="Building…" />
+        </div>
+      </div>
+    </FormDialog>
   );
 }

@@ -19,7 +19,7 @@ export const HOME: Record<Role, string> = {
   teacher: "/teacher",
   ops: "/ops",
   super_admin: "/ops",
-  placement: "/placement",
+  placement: "/placement/dashboard",
   partner: "/partner",
 };
 

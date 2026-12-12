@@ -1,4 +1,4 @@
-import { FormDialog } from "../../../form-dialog";
+import { FormDialog, ListHead } from "../../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,6 +8,7 @@ import { visibleStudents } from "@/lib/data";
 import { getBatch } from "@/lib/plans";
 import { ActionForm } from "../../../action-form";
 import { grantAttempt, recordTechnical } from "../../../interview/actions";
+import { AddTechnicalResult } from "../../../technical-result";
 
 export const metadata: Metadata = { title: "Interviews" };
 export const instant = false;
@@ -48,6 +49,9 @@ export default async function BatchInterviewsPage({ params }: PageProps<"/batch/
       </div>
 
       <section className="card stack">
+        <ListHead title="Students">
+          <AddTechnicalResult students={students.map((s) => ({ id: s.studentId, label: s.name, detail: s.email }))} />
+        </ListHead>
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Student</th><th>English attempts</th><th>Best English</th><th>Latest technical</th><th></th></tr></thead>

@@ -61,6 +61,7 @@ const NAV: Record<Role, Groups> = {
   ops: TQC_STAFF,
   super_admin: TQC_STAFF,
   placement: [{ items: [
+    { href: "/placement/dashboard", label: "Dashboard" },
     { href: "/placement", label: "Ready students" },
     { href: "/placement/interviews", label: "Job interviews and offers" },
     { href: "/report", label: "Reports" },

@@ -1147,3 +1147,6 @@ select pg_temp.expect('rupee budget accepted', (app.check_setting('ai.monthly_ca
 select pg_temp.expect('negative rupee budget refused', (app.check_setting('ai.monthly_cap_inr', '-1'::jsonb) is not null)::int, 1);
 select pg_temp.expect('exchange rate accepted', (app.check_setting('ai.inr_per_usd', '86'::jsonb) is null)::int, 1);
 select pg_temp.expect('silly exchange rate refused', (app.check_setting('ai.inr_per_usd', '5'::jsonb) is not null)::int, 1);
+
+-- ---- 0026 longer technical notes
+select pg_temp.expect('notes limit is 20000', (select count(*) from pg_constraint where conname = 'interview_session_notes_check' and pg_get_constraintdef(oid) like '%20000%'), 1);

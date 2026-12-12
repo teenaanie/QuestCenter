@@ -11,6 +11,7 @@ import { ReadyToggle } from "../../ready-toggle";
 import { ActionForm } from "../../../action-form";
 import { FormDialog } from "../../../form-dialog";
 import { grantAttempt } from "../../../interview/actions";
+import { AddTechnicalResult } from "../../../technical-result";
 
 export const metadata: Metadata = { title: "Student · Placement" };
 export const instant = false;
@@ -117,6 +118,7 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
         <div className="list-head">
           <h2 id="practice-h" style={{ margin: 0 }}>English practice and mock interviews</h2>
           <div className="list-head-actions">
+            <AddTechnicalResult student={profile.id} name={profile.full_name} />
             <FormDialog label="Grant one more attempt" title={`One more English attempt for ${profile.full_name}`} variant="secondary">
               <ActionForm action={grantAttempt} hidden={{ student: profile.id, kind: "english" }} label="Grant attempt" variant="primary">
                 <label className="small">Reason (the student sees this)
