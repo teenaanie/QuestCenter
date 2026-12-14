@@ -74,6 +74,12 @@ test.describe("Student", () => {
     await go(page, "Interviews");
     await expect(page.getByText(/attempts left, and an attempt counts as soon as you start it/)).toBeVisible();
     const start = page.getByRole("button", { name: /Start the technical interview/ });
+    // The demo student may have used both attempts (e.g. in a demo): then the page must say so instead.
+    if (await page.getByText("No attempts left").isVisible()) {
+      await expect(start).toHaveCount(0);
+      await expect(page.getByText("Your teacher can give you another one.")).toBeVisible();
+      return;
+    }
     await expect(start).toBeVisible();
     // Cancelling the confirmation records nothing and opens no tab.
     let opened = false;
