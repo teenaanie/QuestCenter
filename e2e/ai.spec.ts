@@ -36,7 +36,8 @@ test("student reads a tutor answer in Hindi and Marathi; the translation is kept
   await expect(answer.getByTestId("answer-text")).toContainText(/[\u0900-\u097F]{3,}/, { timeout: 60_000 });
   console.log("Marathi:", (await answer.getByTestId("answer-text").innerText()).slice(0, 300));
   await answer.getByRole("button", { name: "English" }).click();
-  await expect(answer.getByTestId("answer-text")).toHaveText(english);
+  await expect(answer.getByTestId("answer-text")).toHaveAttribute("lang", "en");
+  expect(await answer.getByTestId("answer-text").innerText()).toBe(english);
   // Saved: after a reload it appears at once, without calling the AI again.
   await page.reload();
   const again = page.locator(".bubble.tutor").last();
