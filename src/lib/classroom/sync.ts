@@ -4,7 +4,7 @@ import { accessTokenFrom, getCourse, listStudents, listSubmissions, listWork, li
 import { mapSubmission, mapWork, matchStudents, materialItems } from "./map";
 
 /**
- * Copies one batch's Google Classroom class into TheQuestConnect (read-only):
+ * Copies one batch's Google Classroom class into QuestConnect (read-only):
  * roster → match by email, coursework → coursework rows, submissions →
  * submission rows. Runs with the service key; callers check permission first.
  */

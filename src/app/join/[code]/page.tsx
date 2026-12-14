@@ -43,7 +43,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[code]">) {
             )}
             {me !== null && me !== "uninvited" && (
               <>
-                <p>You&apos;re already in TheQuestConnect.</p>
+                <p>You&apos;re already in QuestConnect.</p>
                 <Link className="btn primary" href={HOME[me.role]}>Go to my page</Link>
               </>
             )}

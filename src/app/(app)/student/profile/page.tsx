@@ -52,7 +52,7 @@ export default async function MyDetailsPage() {
             <span className="chip warn">Under 18</span>{" "}
             {d?.parent_consent_on
               ? `Your parent's consent was recorded on ${formatDate(d.parent_consent_on)}.`
-              : "A parent or guardian needs to agree to you using TheQuestConnect. Your teacher will record it."}
+              : "A parent or guardian needs to agree to you using QuestConnect. Your teacher will record it."}
           </p>
         </section>
       )}

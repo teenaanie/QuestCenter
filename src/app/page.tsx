@@ -4,7 +4,7 @@ import { getMe, HOME } from "@/lib/session";
 
 export default function Home() {
   return (
-    <Suspense fallback={<p className="shell muted" role="status">Opening TheQuestConnect…</p>}>
+    <Suspense fallback={<p className="shell muted" role="status">Opening QuestConnect…</p>}>
       <SendHome />
     </Suspense>
   );

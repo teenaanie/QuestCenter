@@ -1,5 +1,5 @@
 /**
- * Turns Classroom answers into TheQuestConnect's coursework and submission rows.
+ * Turns Classroom answers into QuestConnect's coursework and submission rows.
  * Pure functions (no network), so they are unit-tested on their own.
  */
 

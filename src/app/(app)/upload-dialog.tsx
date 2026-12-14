@@ -17,7 +17,7 @@ export function UploadDialog({ kind, context = "", title }: { kind: UploadKind; 
       <p className="small" style={{ margin: 0 }}>
         Columns: <code>{spec.columns.join(", ")}</code>. {spec.help} Up to {MAX_UPLOAD_ROWS} rows at a time; each row is checked the same way as the Add form.
       </p>
-      <p style={{ margin: 0 }}><a className="btn secondary small-btn" href={template} download={`thequestconnect-${kind}-template.csv`}>Download the template (CSV)</a></p>
+      <p style={{ margin: 0 }}><a className="btn secondary small-btn" href={template} download={`questconnect-${kind}-template.csv`}>Download the template (CSV)</a></p>
       <label className="small">Choose a CSV file (save the sheet as CSV from Excel or Google Sheets)
         <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onChange={async (e) => {
           const f = e.target.files?.[0];

@@ -2,7 +2,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { openRequest, type Result } from "../../talk/actions";
 
-const DRAFT_KEY = "thequestconnect:talk-draft";
+const DRAFT_KEY = "questconnect:talk-draft";
 type Draft = { topic?: string; mode?: string; subject?: string; body?: string; preferredTime?: string; aboutTeacher?: string };
 
 /**

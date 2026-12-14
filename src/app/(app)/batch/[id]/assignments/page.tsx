@@ -57,7 +57,7 @@ export default async function AssignmentsPage({ params }: PageProps<"/batch/[id]
       <div>
         <p className="small muted"><Link href={HOME[me.role]}>← Back</Link></p>
         <h1>Assignments</h1>
-        <p className="muted">{batch.name}. Copied from Google Classroom; TheQuestConnect never changes anything in Classroom.</p>
+        <p className="muted">{batch.name}. Copied from Google Classroom; QuestConnect never changes anything in Classroom.</p>
         {fromClassroom && cs && (
           <p className="notice info">
             From Google Classroom, last synced {cs.last_synced_at ? new Date(cs.last_synced_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) + " IST" : "never"}.

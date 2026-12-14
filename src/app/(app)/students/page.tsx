@@ -69,9 +69,9 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
                 <strong>{a.name}</strong> · {a.email} <span className="small muted">({formatDate(a.created_at.slice(0, 10))})</span>
                 {a.note && <div className="small">“{a.note}”</div>}
                 <details>
-                  <summary className="small">Link to someone already in TheQuestConnect</summary>
+                  <summary className="small">Link to someone already in QuestConnect</summary>
                   <ActionForm action={addSignInEmail} hidden={{ extra: a.email }} label="Link this email">
-                    <label className="small">Their email in TheQuestConnect <input name="main" type="email" required placeholder="e.g. their college email" /></label>
+                    <label className="small">Their email in QuestConnect <input name="main" type="email" required placeholder="e.g. their college email" /></label>
                   </ActionForm>
                 </details>
               </li>

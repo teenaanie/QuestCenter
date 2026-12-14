@@ -6,7 +6,7 @@ import { say, type Result } from "@/lib/forms";
 const SAID: Record<string, string> = {
   asked: "Thanks. We've told the TQC team. They'll add you, usually within a working day.",
   already_asked: "You've already asked today. The TQC team will get back to you.",
-  already_in: "You're already in TheQuestConnect. Reload the page.",
+  already_in: "You're already in QuestConnect. Reload the page.",
 };
 
 /** "Ask TQC to add me": tells ops which email this person signed in with (once a day at most). */

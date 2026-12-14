@@ -65,7 +65,7 @@ export async function disconnect(_: Result | null, form: FormData): Promise<Resu
   }
   await db.from("audit_event").insert({ actor_id: a.me.profileId, action: "classroom_disconnect", entity: "batch", entity_id: batch.data });
   revalidatePath(`/batch/${batch.data}/classroom`);
-  return { ok: true, message: "Disconnected. Assignments already copied stay in TheQuestConnect." };
+  return { ok: true, message: "Disconnected. Assignments already copied stay in QuestConnect." };
 }
 
 /**

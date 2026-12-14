@@ -18,10 +18,10 @@ const body = Hanken_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: { default: "TheQuestConnect", template: "%s · TheQuestConnect" },
+  title: { default: "QuestConnect", template: "%s · QuestConnect" },
   description: "Your journey with The Quest Center: plan, learn, practise and get placed.",
-  applicationName: "TheQuestConnect",
-  appleWebApp: { capable: true, title: "TheQuestConnect", statusBarStyle: "default" },
+  applicationName: "QuestConnect",
+  appleWebApp: { capable: true, title: "QuestConnect", statusBarStyle: "default" },
   icons: { apple: "/apple-touch-icon.png" },
 };
 

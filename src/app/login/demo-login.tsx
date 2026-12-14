@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
 import { nextFromLocation } from "@/lib/next-path";
 
-export const DEMO_DOMAIN = "@demo.thequestconnect.example";
+export const DEMO_DOMAIN = "@demo.questconnect.example";
 
 /**
  * Password sign-in for the made-up test accounts only (prototype). Real people

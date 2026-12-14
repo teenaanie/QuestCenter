@@ -68,7 +68,7 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
         <p className="small muted" style={{ margin: 0 }}><Link href={`/batch/${id}`}>← {batch.name}</Link></p>
         <h1 style={{ margin: 0 }}>Google Classroom</h1>
         <p className="muted" style={{ margin: 0 }}>
-          TheQuestConnect copies this batch&apos;s class list, assignments, due dates, hand-ins and marks from Classroom. It only reads; nothing is changed in Classroom.
+          QuestConnect copies this batch&apos;s class list, assignments, due dates, hand-ins and marks from Classroom. It only reads; nothing is changed in Classroom.
         </p>
       </div>
 
