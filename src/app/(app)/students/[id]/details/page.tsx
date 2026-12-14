@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireRole } from "@/lib/session";
+import { ResumeCard } from "../../../resume";
 import { InterviewAttempts } from "../../../interview-attempts";
 import { myPartnerLevel } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
@@ -49,6 +50,7 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
         <h1>{profile.full_name}</h1>
         <p className="muted" style={{ marginTop: 0 }}><a href={`mailto:${profile.email}`}>{profile.email}</a></p>
       </div>
+      <ResumeCard studentId={profile.id} />
       {me.role !== "partner" && <InterviewAttempts studentId={profile.id} name={profile.full_name} canGrant />}
 
       {!readOnly && (

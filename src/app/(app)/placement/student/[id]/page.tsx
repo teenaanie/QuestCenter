@@ -12,6 +12,7 @@ import { ActionForm } from "../../../action-form";
 import { FormDialog } from "../../../form-dialog";
 import { grantAttempt } from "../../../interview/actions";
 import { AddTechnicalResult } from "../../../technical-result";
+import { ResumeCard } from "../../../resume";
 
 export const metadata: Metadata = { title: "Student · Placement" };
 export const instant = false;
@@ -79,6 +80,8 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
         {typeof phone.data === "string" && phone.data && <> · <a href={`tel:${phone.data}`}>{phone.data.replace("+91", "")}</a></>}
         {me.role !== "placement" && <> · <a href={`/students/${id}/details`}>Details</a></>}
       </p>
+
+      <ResumeCard studentId={id} />
 
       <section className="card stack">
         <h2 style={{ margin: 0 }}>Placement readiness</h2>

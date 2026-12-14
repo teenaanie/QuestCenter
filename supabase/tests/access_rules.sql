@@ -1201,3 +1201,34 @@ reset role;
 select pg_temp.login('stranger@example.org');
 select pg_temp.expect('a stranger sees no topics', (select count(*) from public.classroom_topic), 0);
 reset role;
+
+-- ---- 0032 Student resumes
+reset role;
+select pg_temp.login('student01@example.org');
+select public.set_my_resume(app.me()::text || '/00000000-0000-0000-0000-000000000001.pdf', 'My CV.pdf', 'application/pdf', 12345);
+select pg_temp.expect('student sees their own resume', (select count(*) from public.student_resume), 1);
+select pg_temp.expect('replacing returns the old file', (select (public.set_my_resume(app.me()::text || '/00000000-0000-0000-0000-000000000002.pdf', 'My CV v2.pdf', 'application/pdf', 2345) like '%0001.pdf')::int), 1);
+select pg_temp.expect_refused('student cannot record a file in someone else''s folder',
+  'select public.set_my_resume(''00000000-0000-0000-0000-0000000000ff/00000000-0000-0000-0000-000000000003.pdf'', ''x.pdf'', ''application/pdf'', 10)');
+select pg_temp.expect_refused('student cannot write the table directly',
+  'insert into public.student_resume (profile_id, path, file_name, mime_type, size_bytes) values (app.me(), ''x'', ''x'', ''application/pdf'', 1)');
+reset role;
+select pg_temp.login((select t.email from public.batch_teacher bt join public.profile t on t.id = bt.teacher_id
+  join public.enrolment e on e.batch_id = bt.batch_id join public.profile s on s.id = e.student_id
+  where s.email = 'student01@example.org' limit 1));
+select pg_temp.expect('the student''s teacher can see the resume', (select count(*) from public.student_resume), 1);
+select pg_temp.expect_refused('a teacher cannot upload a resume', 'select public.set_my_resume(''x'', ''x'', ''application/pdf'', 1)');
+reset role;
+select pg_temp.login('placement.demo@example.org');
+select pg_temp.expect('placement can see the resume', (select count(*) from public.student_resume), 1);
+reset role;
+select pg_temp.login('student02@example.org');
+select pg_temp.expect('another student cannot see it', (select count(*) from public.student_resume), 0);
+reset role;
+select pg_temp.login('stranger@example.org');
+select pg_temp.expect('a stranger cannot see it', (select count(*) from public.student_resume), 0);
+reset role;
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('removing returns the file to delete', (select (public.remove_my_resume() like '%0002.pdf')::int), 1);
+select pg_temp.expect('the resume is gone', (select count(*) from public.student_resume), 0);
+reset role;

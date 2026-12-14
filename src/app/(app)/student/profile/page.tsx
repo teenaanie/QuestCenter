@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate, todayIST } from "@/lib/data";
 import { batchDetail } from "@/lib/batch";
 import { ageOn, DETAIL_COLUMNS, DetailsForm, type StudentDetail } from "../../student-details/details-form";
+import { MyResume } from "../../resume";
 
 export const metadata: Metadata = { title: "My details" };
 export const instant = false;
@@ -59,6 +60,7 @@ export default async function MyDetailsPage() {
       <section className="card stack" style={{ maxWidth: 640 }}>
         <DetailsForm studentId={me.profileId} d={d} self />
       </section>
+      <MyResume studentId={me.profileId} />
     </>
   );
 }

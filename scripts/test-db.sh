@@ -22,4 +22,5 @@ psql -f "$ROOT/supabase/tests/auth_stub.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do psql -f "$f"; done
 psql -f "$ROOT/supabase/seed.sql"
 psql -f "$ROOT/supabase/tests/access_rules.sql" 2>&1 | sed -E "s/^psql:[^ ]+ (NOTICE|ERROR):  /\1 /"
+psql -f "$ROOT/supabase/tests/access_online.sql" 2>&1 | sed -E "s/^psql:[^ ]+ (NOTICE|ERROR):  /\1 /"
 echo "All access-rule tests passed."

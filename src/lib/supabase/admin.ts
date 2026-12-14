@@ -4,7 +4,7 @@ import { publicEnv, classroomEnv } from "@/lib/env";
 
 /**
  * A Supabase client with the service key: it bypasses row-level security.
- * Used only by the Classroom sync, after the caller's own permission has
+ * Used only by the Classroom sync and student resumes, after the caller's own permission has
  * been checked with their signed-in client. Never import into a client component.
  */
 export function createAdminClient() {

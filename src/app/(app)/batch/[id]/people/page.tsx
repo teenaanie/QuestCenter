@@ -16,6 +16,7 @@ import { SearchPicker } from "../../../search-picker";
 import { addStudentToBatch, decideJoin, endStudentPlace, setJoinLink } from "./actions";
 import { ReadyToggle } from "../../../placement/ready-toggle";
 import { JoinQr } from "./join-qr";
+import { resumesFor, ResumeLink } from "../../../resume";
 
 export const metadata: Metadata = { title: "Students and teachers" };
 export const instant = false;
@@ -36,6 +37,7 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
     supabase.from("batch_join").select("code, active").eq("batch_id", batch.id).maybeSingle(),
   ]);
   const signedIn = new Set((logins.data ?? []).map((p) => p.id));
+  const resumes = await resumesFor(students.map((s) => s.studentId));
   const teachers = (assigned.data ?? []).flatMap((r) => {
     const t = (Array.isArray(r.teacher) ? r.teacher[0] : r.teacher) as { id: string; full_name: string; email: string } | null;
     return t ? [{ ...t, isLead: r.is_lead as boolean }] : [];
@@ -161,7 +163,7 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
         {students.length > 8 && <ListSearch value={q} label="Search students" placeholder="Type part of a name or email" />}
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Name</th><th>Email</th><th>Background</th><th>Signed in</th><th>Placement</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Background</th><th>Signed in</th><th>Resume</th><th>Placement</th><th></th></tr></thead>
             <tbody>
               {students.filter((s) => matches(q, s.name, s.email)).map((s) => (
                 <tr key={s.enrolmentId}>
@@ -169,6 +171,7 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
                   <td className="small">{s.email}</td>
                   <td className="small">{[s.background.degree, s.background.year, s.background.english_level && `English ${s.background.english_level}`].filter(Boolean).join(" · ") || <span className="muted">–</span>}</td>
                   <td className="small">{signedIn.has(s.studentId) ? "Yes" : <span className="muted">Not yet</span>}</td>
+                  <td className="small"><ResumeLink studentId={s.studentId} has={resumes.has(s.studentId)} /></td>
                   <td>
                     {s.placementReady && <span className="chip ok">Ready</span>}
                     {canMarkReady && <ReadyToggle enrolmentId={s.enrolmentId} ready={s.placementReady} name={s.name} batchId={batch.id} />}
