@@ -15,7 +15,7 @@ export async function addSignInEmail(_: Result | null, form: FormData): Promise<
   if (!p.success) return { ok: false, message: p.error.issues[0]?.message };
   const supabase = await createClient();
   const { data: person } = await supabase.from("profile").select("id, full_name").ilike("email", p.data.main).maybeSingle();
-  if (!person) return { ok: false, message: `No one in Mera Safar uses ${p.data.main}. Add them to a batch first.` };
+  if (!person) return { ok: false, message: `No one in TheQuestConnect uses ${p.data.main}. Add them to a batch first.` };
   const { error } = await supabase.rpc("add_sign_in_email", { p_profile: person.id, p_email: p.data.extra });
   const r = say(error, "That couldn't be saved.");
   if (!r.ok) return r;

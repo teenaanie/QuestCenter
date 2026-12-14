@@ -24,7 +24,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/tqc-logo.svg" alt="The Quest Center" style={{ height: 36, width: "auto" }} />
         <div>
-          <h1>Mera Safar</h1>
+          <h1>TheQuestConnect</h1>
           <p className="muted">Your journey with The Quest Center: your plan, your classes, your practice interviews, all in one place.</p>
         </div>
         <Suspense fallback={null}>
@@ -36,7 +36,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         </div>
         {DEMO && <DemoLogin />}
         <p className="small muted">
-          Mera Safar is open to students, teachers and partners invited by The Quest Center.
+          TheQuestConnect is open to students, teachers and partners invited by The Quest Center.
         </p>
       </div>
     </main>

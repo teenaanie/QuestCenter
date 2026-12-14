@@ -154,7 +154,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
               </ActionForm>
             
 </FormDialog>)}</ListHead>
-        {access && <p className="small muted" style={{ margin: 0 }}>Portal access lets a contact sign in to Mera Safar with their email. An admin can change everything on this page; a viewer can only look.</p>}
+        {access && <p className="small muted" style={{ margin: 0 }}>Portal access lets a contact sign in to TheQuestConnect with their email. An admin can change everything on this page; a viewer can only look.</p>}
         {contactRows.length ? (
           <div className="table-wrap">
             <table className="table">

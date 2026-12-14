@@ -48,7 +48,7 @@ test.describe("Partner admin (Panaah)", () => {
 
   test("edits details with About, website and a Maps link; a bad link is explained", async ({ page }) => {
     await go(page, "Our organisation");
-    await expect(page.locator("p").filter({ hasText: /Sample partner for the Mera Safar demo/ })).toBeVisible();
+    await expect(page.locator("p").filter({ hasText: /Sample partner for the TheQuestConnect demo/ })).toBeVisible();
     await expect(page.getByRole("link", { name: "Open in Maps ↗" }).first()).toBeVisible();
     await page.getByRole("button", { name: "Edit details" }).click();
     const dlg = page.getByRole("dialog", { name: "Edit details" });

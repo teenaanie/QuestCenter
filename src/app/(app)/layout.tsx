@@ -104,10 +104,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <div className="app-frame">
       <header className="topbar">
         <div className="inner">
-          <Link href="/" prefetch={false} className="brand" aria-label="Mera Safar home">
+          <Link href="/" prefetch={false} className="brand" aria-label="TheQuestConnect home">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/tqc-icon.svg" alt="" width={28} height={28} />
-            <span>Mera Safar</span>
+            <span>TheQuestConnect</span>
           </Link>
           <div className="topbar-actions">
             <Suspense fallback={null}>

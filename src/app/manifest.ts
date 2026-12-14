@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next";
 
-/** Lets students add Mera Safar to their phone's home screen with the TQC icon (FR-UI-3). */
+/** Lets students add TheQuestConnect to their phone's home screen with the TQC icon (FR-UI-3). */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Mera Safar · The Quest Center",
-    short_name: "Mera Safar",
+    name: "TheQuestConnect · The Quest Center",
+    short_name: "TheQuestConnect",
     description: "Your journey with The Quest Center: plan, learn, practise and get placed.",
     start_url: "/",
     scope: "/",

@@ -1,4 +1,4 @@
-# Mera Safar
+# TheQuestConnect
 
 The Quest Center's student-journey portal: learning plans, AI tutor, practice
 interviews, Classroom assignments, attendance and reports for students,
@@ -54,7 +54,7 @@ People are invited by creating a `profile` row with their email. Their first sig
 The prototype has one made-up test account per kind of user (founder, ops,
 TQC teacher, partner teacher, partner admin, partner viewer, a second
 partner's admin, placement, student, and a student who completed). They use
-the `demo.merasafar.example` domain. Their people and sample activity come from
+the `demo.thequestconnect.example` domain. Their people and sample activity come from
 `scripts/demo-accounts.sql`; their passwords exist only in the git-ignored
 `demo-logins.local.md` / `demo-logins.local.json`. Sign in under **Test
 accounts** on the login page.

@@ -84,7 +84,7 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
           {!readOnly && <ActionForm action={recordParentConsent} hidden={{ student: id }} label={d?.parent_consent_on ? "Update" : "Record consent"}>
             <label className="small" style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <input type="checkbox" name="recorded" defaultChecked={!!d?.parent_consent_on} />
-              A parent or guardian has agreed to {profile.full_name} using Mera Safar
+              A parent or guardian has agreed to {profile.full_name} using TheQuestConnect
             </label>
           </ActionForm>}
         </section>

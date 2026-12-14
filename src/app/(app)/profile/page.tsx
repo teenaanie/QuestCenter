@@ -42,7 +42,7 @@ export default async function MyProfile() {
     <>
       <div>
         <h1>My profile</h1>
-        <p className="muted" style={{ marginTop: 0 }}>How Mera Safar knows you. Keep your phone number up to date so TQC can reach you.</p>
+        <p className="muted" style={{ marginTop: 0 }}>How TheQuestConnect knows you. Keep your phone number up to date so TQC can reach you.</p>
       </div>
       <section className="card stack" style={{ maxWidth: 640 }} aria-labelledby="about-me">
         <h2 id="about-me" style={{ margin: 0 }}>About you</h2>

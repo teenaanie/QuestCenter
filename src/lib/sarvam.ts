@@ -2,7 +2,7 @@
  * Sarvam AI speech for the English mock interview: speech-to-text (Saaras) and
  * read-aloud (Bulbul). Copied from NayiDisha's `src/modules/adapters/sarvam.ts`
  * (origin/main 356ab63), keeping only speech, with its usage meter swapped for
- * Mera Safar's ai_usage log (done by the caller).
+ * TheQuestConnect's ai_usage log (done by the caller).
  *
  * Optional: without SARVAM_API_KEY the interview uses the browser's own speech
  * recognition and voice. Model ids and the base URL can be changed by env, so a

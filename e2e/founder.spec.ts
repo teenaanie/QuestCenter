@@ -141,7 +141,7 @@ test.describe("Founder", () => {
     await page.goto("/admin/partners");
     await page.getByRole("link", { name: "Panaah", exact: true }).first().click();
     await page.waitForURL(/\/admin\/partners\/[0-9a-f-]{36}/);
-    await expect(page.locator("p").filter({ hasText: /Sample partner for the Mera Safar demo/ })).toBeVisible();
+    await expect(page.locator("p").filter({ hasText: /Sample partner for the TheQuestConnect demo/ })).toBeVisible();
     const maps = page.getByRole("link", { name: "Open in Maps ↗" }).first();
     await expect(maps).toHaveAttribute("href", /google\.com\/maps/);
     await expect(maps).toHaveAttribute("target", "_blank");

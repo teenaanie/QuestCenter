@@ -11,7 +11,7 @@ test.describe("Upload a list", () => {
     const contacts = page.locator("section").filter({ has: page.getByRole("heading", { name: "2. Contacts" }) });
     await contacts.getByRole("button", { name: "Upload list" }).click();
     const dlg = page.getByRole("dialog", { name: "Upload a list of contacts" });
-    await expect(dlg.getByRole("link", { name: "Download the template (CSV)" })).toHaveAttribute("download", "mera-safar-contact-template.csv");
+    await expect(dlg.getByRole("link", { name: "Download the template (CSV)" })).toHaveAttribute("download", "thequestconnect-contact-template.csv");
     // Columns in a different order, with a header, one good row and one without a phone or email.
     await dlg.getByLabel(/Or paste rows here/).fill(`email,name,phone,role,access\nup@example.org,${name},+91 90000 00098,Test,\n,No Way To Reach,,,`);
     await dlg.getByRole("button", { name: "Upload" }).click();

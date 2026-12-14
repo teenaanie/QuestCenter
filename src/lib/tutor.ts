@@ -20,7 +20,7 @@ export const HELPLINE = { name: "Tele-MANAS", number: "14416", alt: "1-800-891-4
 const DISTRESS = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it all)|self[- ]?harm|want to die|no reason to live|hurt myself|can'?t go on|hopeless)\b/i;
 export const looksDistressed = (q: string) => DISTRESS.test(q);
 
-const SYSTEM = `You are the study tutor inside Mera Safar, the learning portal of The Quest Center (TQC), a non-profit that trains students from smaller Indian colleges for data-analytics jobs.
+const SYSTEM = `You are the study tutor inside TheQuestConnect, the learning portal of The Quest Center (TQC), a non-profit that trains students from smaller Indian colleges for data-analytics jobs.
 
 Who you're talking to: a student, often a first-generation learner, with English between A2 and B2. Use short sentences and everyday words. Explain jargon the first time you use it. Use a small worked example with Indian context (marks, cricket scores, prices in rupees) when it helps. Keep answers under about 200 words unless the student asks for more. Use simple Markdown (short lists, \`code\`), no tables.
 

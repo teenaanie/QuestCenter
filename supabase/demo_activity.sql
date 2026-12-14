@@ -133,11 +133,11 @@ where not exists (select 1 from public.placement_interview pi where pi.student_i
 
 -- ---- 0022 details links (made-up sample values; safe to rerun)
 update public.partner_org set
-  about = 'Sample partner for the Mera Safar demo. A non-profit that runs skills programmes for young women and first-generation learners.',
+  about = 'Sample partner for the TheQuestConnect demo. A non-profit that runs skills programmes for young women and first-generation learners.',
   website = 'https://example.org/panaah', maps_link = 'https://www.google.com/maps/search/?api=1&query=Kothrud%2C+Pune'
  where name = 'Panaah' and about is null;
 update public.partner_org set
-  about = 'Sample college for the Mera Safar demo. An arts and science college whose final-year students take the TQC data analytics course.',
+  about = 'Sample college for the TheQuestConnect demo. An arts and science college whose final-year students take the TQC data analytics course.',
   website = 'https://example.org/college', maps_link = 'https://www.google.com/maps/search/?api=1&query=Nashik'
  where name = 'Sample Arts and Science College' and about is null;
 update public.partner_org set
