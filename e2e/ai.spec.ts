@@ -27,21 +27,21 @@ test("student reads a tutor answer in Hindi and Marathi; the translation is kept
   await page.goto("/student/tutor");
   const answer = page.locator(".bubble.tutor").last();
   await expect(answer).toBeVisible();
-  const english = await answer.locator("[lang=en]").first().innerText();
+  const english = await answer.getByTestId("answer-text").innerText();
   await answer.getByRole("button", { name: "हिंदी" }).click();
   await expect(answer.getByRole("button", { name: "हिंदी" })).toHaveAttribute("aria-pressed", "true", { timeout: 60_000 });
-  await expect(answer.locator("[lang=hi]").first()).toContainText(/[\u0900-\u097F]{3,}/);
-  console.log("Hindi:", (await answer.locator("[lang=hi]").first().innerText()).slice(0, 300));
+  await expect(answer.getByTestId("answer-text")).toContainText(/[\u0900-\u097F]{3,}/);
+  console.log("Hindi:", (await answer.getByTestId("answer-text").innerText()).slice(0, 300));
   await answer.getByRole("button", { name: "मराठी" }).click();
-  await expect(answer.locator("[lang=mr]").first()).toContainText(/[\u0900-\u097F]{3,}/, { timeout: 60_000 });
-  console.log("Marathi:", (await answer.locator("[lang=mr]").first().innerText()).slice(0, 300));
+  await expect(answer.getByTestId("answer-text")).toContainText(/[\u0900-\u097F]{3,}/, { timeout: 60_000 });
+  console.log("Marathi:", (await answer.getByTestId("answer-text").innerText()).slice(0, 300));
   await answer.getByRole("button", { name: "English" }).click();
-  await expect(answer.locator("[lang=en]").first()).toHaveText(english);
+  await expect(answer.getByTestId("answer-text")).toHaveText(english);
   // Saved: after a reload it appears at once, without calling the AI again.
   await page.reload();
   const again = page.locator(".bubble.tutor").last();
   await again.getByRole("button", { name: "हिंदी" }).click();
-  await expect(again.locator("[lang=hi]").first()).toContainText(/[\u0900-\u097F]{3,}/, { timeout: 2_000 });
+  await expect(again.getByTestId("answer-text")).toContainText(/[\u0900-\u097F]{3,}/, { timeout: 2_000 });
 });
 
 test("teacher translates a Try-the-tutor answer", async ({ page }) => {
@@ -53,7 +53,7 @@ test("teacher translates a Try-the-tutor answer", async ({ page }) => {
   const answer = page.locator(".bubble.tutor").last();
   await expect(answer).toBeVisible({ timeout: 60_000 });
   await answer.getByRole("button", { name: "हिंदी" }).click();
-  await expect(answer.locator("[lang=hi]").first()).toContainText(/[\u0900-\u097F]{3,}/, { timeout: 60_000 });
+  await expect(answer.getByTestId("answer-text")).toContainText(/[\u0900-\u097F]{3,}/, { timeout: 60_000 });
 });
 
 test("tutor explains its last answer more simply when asked", async ({ page }) => {

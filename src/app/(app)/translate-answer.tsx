@@ -30,7 +30,7 @@ export function TranslatedAnswer({ text, messageId, saved = {} }: { text: string
   const shown = lang === "en" ? text : done[lang] ?? text;
   return (
     <div className="stack" style={{ gap: 6 }}>
-      <div lang={lang === "en" ? "en" : lang}><SimpleMarkdown text={shown} /></div>
+      <div data-testid="answer-text" lang={lang === "en" ? "en" : lang}><SimpleMarkdown text={shown} /></div>
       <div className="translate-bar" role="group" aria-label="Read this answer in">
         <span className="small muted">Read in:</span>
         {(["en", "hi", "mr"] as const).map((l) => (
