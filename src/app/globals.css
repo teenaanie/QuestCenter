@@ -495,3 +495,7 @@ table.cal td.cal-upcoming { border-style: dashed; background: transparent; }
 /* Classroom modules */
 details.module { border-top: 1px solid var(--line); padding-top: 10px; }
 details.module > summary { cursor: pointer; }
+
+/* Assignment reminders: title on the left, buttons on the right; stacked on phones. */
+.remind-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line, #e3ecea); }
+.remind-row:first-child { border-top: 0; }

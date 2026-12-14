@@ -1232,3 +1232,87 @@ select pg_temp.login('student01@example.org');
 select pg_temp.expect('removing returns the file to delete', (select (public.remove_my_resume() like '%0002.pdf')::int), 1);
 select pg_temp.expect('the resume is gone', (select count(*) from public.student_resume), 0);
 reset role;
+
+-- ---- 0034 Reminders
+reset role;
+create temp table t_b as
+  select e.batch_id from public.enrolment e join public.profile p on p.id = e.student_id
+   where p.email = 'student01@example.org' and e.status = 'active' limit 1;
+grant select on t_b to public;
+update public.batch set starts_on = current_date - 30, ends_on = current_date + 30, archived = false where id = (select batch_id from t_b);
+delete from public.plan_break where current_date + 1 >= starts_on and current_date - 1 <= ends_on;
+-- A class starting in exactly the reminder lead time (60 minutes) from now, India time.
+insert into public.batch_class_slot (batch_id, weekday, start_time, end_time)
+select (select batch_id from t_b), extract(isodow from x.t)::int, date_trunc('minute', x.t)::time,
+       least(date_trunc('minute', x.t)::time + interval '1 hour', time '23:59')
+  from (select (now() at time zone 'Asia/Kolkata') + interval '60 minutes' as t) x
+ where date_trunc('minute', x.t)::time < time '23:00';
+select app.send_class_reminders();
+select pg_temp.expect('class reminder reaches the student',
+  (select case when date_trunc('minute', (now() at time zone 'Asia/Kolkata') + interval '60 minutes')::time >= time '23:00' then 1
+     else (select count(*) from public.notification n join public.profile p on p.id = n.profile_id
+       where p.email = 'student01@example.org' and n.kind = 'class_reminder')::int end), 1);
+select pg_temp.expect('the class reminder is not sent twice', (select app.send_class_reminders()), 0);
+select pg_temp.expect('the batch''s teacher also gets it',
+  case when (select count(*) from public.notification n join public.batch_teacher bt on bt.teacher_id = n.profile_id
+    where bt.batch_id = (select batch_id from t_b) and n.kind = 'class_reminder') >= 1 or
+  (select count(*) from public.batch_teacher where batch_id = (select batch_id from t_b)) = 0 or
+  date_trunc('minute', (now() at time zone 'Asia/Kolkata') + interval '60 minutes')::time >= time '23:00' then 1 else 0 end, 1);
+
+-- Assignment due tomorrow (India time), not handed in: one reminder, sent once.
+insert into public.coursework (id, batch_id, source, external_id, title, due_at)
+values ('00000000-0000-0000-0000-00000000c034', (select batch_id from t_b), 'sample', 'r34', 'Reminder test assignment',
+        ((now() at time zone 'Asia/Kolkata')::date + 1 + time '18:00') at time zone 'Asia/Kolkata');
+insert into public.submission (coursework_id, student_id, state)
+select '00000000-0000-0000-0000-00000000c034', id, 'assigned' from public.profile where email = 'student01@example.org';
+select app.send_due_reminders();
+select pg_temp.expect('due-tomorrow reminder sent', (select count(*) from public.notification
+  where kind = 'due_soon' and link = '/student#cw-00000000-0000-0000-0000-00000000c034'), 1);
+select app.send_due_reminders();
+select pg_temp.expect('due reminder not repeated', (select count(*) from public.notification
+  where kind = 'due_soon' and link = '/student#cw-00000000-0000-0000-0000-00000000c034'), 1);
+update public.app_setting set value = '0'::jsonb where key = 'reminder.assignment_days_before';
+update public.notification set kind = 'x' where kind = 'due_soon' and link = '/student#cw-00000000-0000-0000-0000-00000000c034';
+select pg_temp.expect('0 days turns early reminders off', (select app.send_due_reminders()), 0);
+update public.app_setting set value = '1'::jsonb where key = 'reminder.assignment_days_before';
+
+-- Remind now: the batch's teacher can; a student can't; not twice within an hour.
+select pg_temp.login('student01@example.org');
+select pg_temp.expect_refused('a student cannot send reminders', 'select public.remind_assignment_now(''00000000-0000-0000-0000-00000000c034'')');
+reset role;
+select pg_temp.login((select t.email from public.batch_teacher bt join public.profile t on t.id = bt.teacher_id
+  where bt.batch_id = (select batch_id from t_b) limit 1));
+select pg_temp.expect('teacher reminds students who have not handed in', (select public.remind_assignment_now('00000000-0000-0000-0000-00000000c034')), 1);
+select pg_temp.expect_refused('not twice within an hour', 'select public.remind_assignment_now(''00000000-0000-0000-0000-00000000c034'')');
+reset role;
+select pg_temp.login('stranger@example.org');
+select pg_temp.expect('a stranger cannot send reminders (permission, not the hourly limit)', (select count(*) from public.coursework where id = '00000000-0000-0000-0000-00000000c034' and coalesce(app.can_edit_batch(batch_id), false)), 0);
+select pg_temp.expect_refused('a stranger cannot send reminders', 'select public.remind_assignment_now(''00000000-0000-0000-0000-00000000c034'')');
+reset role;
+
+-- Phone sign-ups and channel choices are private to their owner.
+select pg_temp.login('student01@example.org');
+select public.save_push_subscription('https://push.example.org/abc', repeat('k', 40), repeat('a', 16), 'test');
+select public.set_notification_pref(true, false);
+select pg_temp.expect('student sees their own phone sign-up', (select count(*) from public.push_subscription), 1);
+select pg_temp.expect('student sees their own choices', (select count(*) from public.notification_pref where not email), 1);
+select pg_temp.expect_refused('student cannot write sign-ups directly',
+  'insert into public.push_subscription (profile_id, endpoint, p256dh, auth) values (app.me(), ''https://x.example.org'', repeat(''k'',40), repeat(''a'',16))');
+reset role;
+select pg_temp.login('student02@example.org');
+select pg_temp.expect('another student cannot see it', (select count(*) from public.push_subscription), 0);
+select public.remove_push_subscription('https://push.example.org/abc');
+reset role;
+select pg_temp.expect('someone else cannot remove it', (select count(*) from public.push_subscription where endpoint = 'https://push.example.org/abc'), 1);
+select pg_temp.expect('a setting out of range is refused', (select (app.check_setting('reminder.class_minutes_before', '5000') is not null)::int), 1);
+select pg_temp.expect('class lead time accepts 60', (select (app.check_setting('reminder.class_minutes_before', '60') is null)::int), 1);
+reset role;
+
+-- ---- 0034b Delivery claim: signed-in people can't take or mark deliveries.
+select pg_temp.login('ops.demo@example.org');
+select pg_temp.expect_refused('ops cannot claim deliveries', 'select * from public.claim_deliveries(10)');
+select pg_temp.expect_refused('ops cannot mark deliveries', 'select public.mark_delivered(array[]::uuid[], array[]::uuid[])');
+reset role;
+insert into public.notification (profile_id, kind, title) select id, 'test_claim', 'Claim test' from public.profile where email = 'student01@example.org';
+select pg_temp.expect('the sender claims a waiting alert once', (select count(*) from public.claim_deliveries(500) where kind = 'test_claim'), 1);
+select pg_temp.expect('a second claim gets nothing', (select count(*) from public.claim_deliveries(500) where kind = 'test_claim'), 0);

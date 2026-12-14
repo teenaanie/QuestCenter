@@ -19,6 +19,10 @@ const GROUPS: { title: string; fields: Field[] }[] = [
     { key: "plan.behind_threshold_weeks", label: "Behind-plan warning", help: "A student this far behind their plan is marked at risk.", kind: "number", unit: "weeks" },
     { key: "support.response_days", label: "Talk to Us response target", help: "Requests waiting longer than this show as overdue.", kind: "number", unit: "working days" },
   ]},
+  { title: "Reminders", fields: [
+    { key: "reminder.class_minutes_before", label: "Class reminder", help: "Students and teachers are reminded this long before each class (holidays and breaks are skipped). 0 turns class reminders off.", kind: "number", unit: "minutes before" },
+    { key: "reminder.assignment_days_before", label: "Assignment reminder", help: "Students who haven't handed in are reminded this many days before the due date, and again if it's overdue. 0 sends only the overdue reminder.", kind: "number", unit: "days before" },
+  ]},
   { title: "Interviews", fields: [
     { key: "interview.max_attempts", label: "English interview attempts", help: "Per student. Teachers and ops can grant extra attempts to one student.", kind: "number" },
     { key: "interview.technical_url", label: "Technical interview link", help: "Where the technical interview button sends students (NG).", kind: "url" },

@@ -51,6 +51,23 @@ export function classroomEnv() {
   return { ...v, ready };
 }
 
+/**
+ * Optional values for phone notifications and email (PRD D57). Each channel
+ * works on its own: push needs the VAPID pair, email needs a Resend key.
+ * Until they're set, alerts still appear in the bell.
+ */
+export function notifyEnv() {
+  const v = {
+    vapidPublic: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? "",
+    vapidPrivate: process.env.VAPID_PRIVATE_KEY?.trim() ?? "",
+    vapidSubject: process.env.VAPID_SUBJECT?.trim() || "mailto:hello@thequestcenter.org",
+    resendKey: process.env.RESEND_API_KEY?.trim() ?? "",
+    emailFrom: process.env.EMAIL_FROM?.trim() || "QuestConnect <reminders@thequestcenter.org>",
+    secret: process.env.NOTIFY_SECRET?.trim() ?? "",
+  };
+  return { ...v, pushReady: Boolean(v.vapidPublic && v.vapidPrivate), emailReady: v.resendKey.startsWith("re_") };
+}
+
 /** Server-only values. Call from server code; never import into a client component. */
 export function serverEnv() {
   return check(serverSchema, { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY });

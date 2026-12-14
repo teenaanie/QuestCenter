@@ -6,6 +6,10 @@ import { visibleStudents, nowMs } from "@/lib/data";
 import { getBatch } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 import { courseworkForBatch, submissionLabel } from "@/lib/tracking";
+import { ActionForm } from "../../../action-form";
+import { remindNow } from "./actions";
+import { assignmentWhatsApp } from "@/lib/notify/text";
+import { waLink } from "@/lib/whatsapp";
 
 export const metadata: Metadata = { title: "Assignments" };
 export const instant = false;
@@ -52,6 +56,16 @@ export default async function AssignmentsPage({ params }: PageProps<"/batch/[id]
     if (last && last.label === label) last.count++; else months.push({ label, count: 1 });
   }
 
+  const canRemind = me.role !== "placement";
+  // Assignments worth reminding about: not handed in by someone, and due in the
+  // next 2 weeks, overdue in the last 2 weeks, or with no due date.
+  // Only students Classroom shows as not handed in can be reminded (the same rule the database uses).
+  const remindable = items.map((c) => ({
+    c,
+    waiting: students.filter((st) => { const sub = subs.get(`${c.id}:${st.studentId}`); return !!sub && (sub.state === "assigned" || sub.state === "missing"); }).length,
+  }))
+    .filter(({ c, waiting }) => waiting > 0 && (!c.dueAt || Math.abs(Date.parse(c.dueAt) - now) < 14 * 86400000));
+
   return (
     <>
       <div>
@@ -68,6 +82,32 @@ export default async function AssignmentsPage({ params }: PageProps<"/batch/[id]
         )}
         {sample && <p className="notice info">These are sample assignments. Real ones appear here once the batch&apos;s Google Classroom is connected (<Link href={`/batch/${batch.id}/classroom`}>Google Classroom sync</Link>).</p>}
       </div>
+      {canRemind && remindable.length > 0 && (
+        <section className="card stack" aria-labelledby="remind" style={{ gap: 8 }}>
+          <div className="list-head">
+            <h2 id="remind" style={{ margin: 0 }}>Remind students</h2>
+            <span className="small muted">Automatic reminders also go out before each due date</span>
+          </div>
+          <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }}>
+            {remindable.map(({ c, waiting }) => (
+              <li key={c.id} className="remind-row">
+                <div>
+                  <strong>{c.title}</strong>
+                  <div className="small muted">{c.dueAt ? `Due ${due(c.dueAt)}` : "No due date in Classroom"} · {waiting} not handed in</div>
+                </div>
+                <div className="form-actions">
+                  <ActionForm action={remindNow} hidden={{ coursework: c.id }} label="Remind now" pendingLabel="Sending…"
+                    confirm={`Send a reminder to the ${waiting} ${waiting === 1 ? "student" : "students"} who haven't handed in "${c.title}"?`} />
+                  <a className="btn secondary" target="_blank" rel="noopener noreferrer"
+                    href={waLink(null, assignmentWhatsApp({ title: c.title, dueAt: c.dueAt, batchName: batch.name, sender: me.name.split(" ")[0] }))}>
+                    WhatsApp message ↗
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {items.length === 0 ? <p className="card muted">No assignments yet.</p> : (
         <section className="card stack" aria-labelledby="term">
           <div className="list-head">

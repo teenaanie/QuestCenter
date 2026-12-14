@@ -9,7 +9,7 @@ import { publicEnv } from "@/lib/env";
  * role checks on each page.
  */
 // /api/classroom/cron checks its own CRON_SECRET.
-const PUBLIC_PATHS = ["/login", "/auth", "/not-invited", "/join", "/verify", "/api/classroom/cron"];
+const PUBLIC_PATHS = ["/login", "/auth", "/not-invited", "/join", "/verify", "/api/classroom/cron", "/api/notify/deliver", "/sw.js"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

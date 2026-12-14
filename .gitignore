@@ -53,3 +53,5 @@ next-env.d.ts
 /e2e/.auth/
 test-results-ai/
 /demo-logins-whatsapp.local.txt
+/notify-keys.local.md
+/notify-keys.local.json
