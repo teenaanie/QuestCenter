@@ -11,6 +11,7 @@ import { Register } from "./register";
 import { myPartnerLevel } from "@/lib/access";
 import { pickMonth, firstDay, lastDay, classDaysOf, canEditDay, monthLabel } from "@/lib/month";
 import { MonthGrid, MonthNav, MarkLegend, type Mark } from "./month-grid";
+import { checkMeet } from "@/lib/meet";
 
 export const metadata: Metadata = { title: "Attendance" };
 export const instant = false;
@@ -98,6 +99,18 @@ export default async function AttendancePage({ params, searchParams }: PageProps
   const initial = Object.fromEntries(((thisDay?.attendance_mark ?? []) as { student_id: string; status: string }[])
     .map((m) => [m.student_id, m.status])) as Record<string, "present" | "late" | "absent" | "excused">;
   const editable = !viewer && canEditDay(date, today, isStaff);
+  // "Fill the register with these" from the Google Meet check: suggested marks for a day with none saved yet.
+  let fromMeet: string | null = null;
+  const meetMin = Number(sp.meet);
+  if (editable && meetMin > 0 && Object.keys(initial).length === 0) {
+    const online = await supabase.from("batch").select("online_url").eq("id", batch.id).maybeSingle();
+    const r = await checkMeet({ batchId: batch.id, onlineUrl: online.data?.online_url ?? null, date, minMinutes: Math.min(240, meetMin), askerId: me.profileId });
+    if (r.ok) {
+      for (const m of r.marks) initial[m.profileId] = m.status;
+      fromMeet = `Filled from Google Meet (present if in the call ${Math.min(240, meetMin)}+ minutes). Check it, change anyone who needs it, then save.`;
+    }
+  }
+  const hasOnline = await supabase.from("batch").select("online_url").eq("id", batch.id).maybeSingle();
   const low = students.filter((s) => { const p = stats.get(s.studentId)?.percent; return p != null && p < threshold; });
 
   return (
@@ -111,7 +124,11 @@ export default async function AttendancePage({ params, searchParams }: PageProps
           <label>Class date <input type="date" name="date" defaultValue={date} max={today} /></label>
           <button className="btn secondary" type="submit">Open</button>
           {thisDay && <span className="chip ok">Already taken. Saving again updates it.</span>}
+          {editable && hasOnline.data?.online_url && (
+            <Link className="btn secondary" href={`/batch/${batch.id}/attendance/meet?date=${date}`}>Check Google Meet</Link>
+          )}
         </form>
+        {fromMeet && <p className="notice info small" role="status" style={{ margin: 0 }}>{fromMeet}</p>}
         {slots.length > 0 && <p className="small muted" style={{ margin: 0 }}>Class days: {describeSlots(slots)}</p>}
         {inBreak && (
           <p className="notice error small" role="alert" style={{ margin: 0 }}>
@@ -126,7 +143,7 @@ export default async function AttendancePage({ params, searchParams }: PageProps
             This class was more than 7 days ago, so the register is read-only for you. Ask TQC (ops) if it needs a change.
           </p>
         )}
-        <Register key={date} batchId={batch.id} date={date} topic={thisDay?.topic ?? ""} online={thisDay?.online ?? false}
+        <Register key={`${date}${fromMeet ? "-meet" : ""}`} batchId={batch.id} date={date} topic={thisDay?.topic ?? ""} online={thisDay?.online ?? Boolean(fromMeet)}
           readOnly={!editable} readOnlyNote={viewer ? undefined : "Read-only: this class was more than 7 days ago."}
           students={students.map((s) => ({ id: s.studentId, name: s.name }))} initial={initial} />
       </section>

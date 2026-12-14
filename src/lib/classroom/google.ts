@@ -20,6 +20,8 @@ export const SCOPES = [
   // Optional: topics ("modules") and materials. Older connections without them still sync assignments.
   "https://www.googleapis.com/auth/classroom.topics.readonly",
   "https://www.googleapis.com/auth/classroom.courseworkmaterials.readonly",
+  // Optional: who joined the batch's Google Meet calls and for how long (online attendance check).
+  "https://www.googleapis.com/auth/meetings.space.readonly",
 ];
 
 const API = "https://classroom.googleapis.com/v1";
