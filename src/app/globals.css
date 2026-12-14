@@ -499,3 +499,9 @@ details.module > summary { cursor: pointer; }
 /* Assignment reminders: title on the left, buttons on the right; stacked on phones. */
 .remind-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line, #e3ecea); }
 .remind-row:first-child { border-top: 0; }
+
+/* Tutor answer language switch (English · हिंदी · मराठी) */
+.translate-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.chip-btn { font: inherit; font-size: 0.85rem; padding: 4px 12px; min-height: 32px; border-radius: 999px; border: 1px solid var(--teal-200); background: var(--surface); color: var(--teal-700); cursor: pointer; }
+.chip-btn.on { background: var(--teal-700); color: #fff; border-color: var(--teal-700); }
+.chip-btn:disabled { opacity: 0.6; cursor: default; }

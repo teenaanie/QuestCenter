@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { previewTutor, type PreviewResult } from "./actions";
-import { SimpleMarkdown } from "../../simple-markdown";
+import { TranslatedAnswer } from "../../translate-answer";
 
 export function PreviewForm({ programmes }: { programmes: { id: string; title: string; chunks: number }[] }) {
   const [state, run, pending] = useActionState<PreviewResult | null, FormData>(previewTutor, null);
@@ -29,7 +29,7 @@ export function PreviewForm({ programmes }: { programmes: { id: string; title: s
         <section className="card stack" aria-live="polite">
           <div className="bubble me"><p style={{ margin: 0 }}>{state?.question}</p></div>
           <div className="bubble tutor stack" style={{ gap: 6 }}>
-            <SimpleMarkdown text={r.answer} />
+            <TranslatedAnswer key={r.answer} text={r.answer} />
             {r.citations.length > 0 && (
               <p className="small muted" style={{ margin: 0 }}>
                 From TQC material: {r.citations.map((c) => `${c.title}${c.heading ? ` (${c.heading})` : ""}`).join(" · ")}

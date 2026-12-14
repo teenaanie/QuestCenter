@@ -39,6 +39,7 @@ const GROUPS: { title: string; fields: Field[] }[] = [
     { key: "ai.monthly_cap_inr", label: "Monthly AI budget", help: "AI features pause for the rest of the month once this is spent.", kind: "number", unit: "₹", superOnly: true },
     { key: "ai.inr_per_usd", label: "Rupees per US dollar", help: "AI providers bill in dollars; spend is shown in rupees at this rate.", kind: "number", unit: "₹", superOnly: true },
     { key: "ai.model.tutor", label: "Tutor model", help: "Answers students' questions. Cheapest model that answers well.", kind: "model", superOnly: true },
+    { key: "ai.model.translate", label: "Translation model", help: "Translates tutor answers into Hindi or Marathi on request.", kind: "model", superOnly: true },
     { key: "ai.model.plan", label: "Learning plan model", help: "Drafts the weekly or monthly plans.", kind: "model", superOnly: true },
     { key: "ai.model.interview_partner", label: "Interviewer model", help: "Speaks as the interviewer during practice.", kind: "model", superOnly: true },
     { key: "ai.model.interview_evaluate", label: "Interview scoring model", help: "Writes the interview report.", kind: "model", superOnly: true },

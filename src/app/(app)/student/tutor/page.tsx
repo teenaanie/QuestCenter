@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { visibleBatches, getSetting } from "@/lib/data";
 import type { Citation } from "@/lib/tutor";
-import { SimpleMarkdown } from "../../simple-markdown";
+import { TranslatedAnswer } from "../../translate-answer";
 import { AskForm } from "./ask-form";
 import { FollowUps } from "./follow-ups";
 
@@ -13,7 +13,7 @@ export const instant = false;
 export const maxDuration = 60;
 
 type Row = {
-  id: string; question: string; answer: string; general: boolean; created_at: string;
+  id: string; question: string; answer: string; general: boolean; created_at: string; translations: Record<string, string> | null;
   citations: { items?: Citation[]; talkToUs?: boolean };
 };
 
@@ -24,7 +24,7 @@ export default async function TutorPage() {
     visibleBatches(),
     getSetting<number>("tutor.daily_question_cap", 30),
     supabase.rpc("my_ai_calls_today", { p_job: "tutor" }),
-    supabase.from("tutor_message").select("id, question, answer, general, created_at, citations")
+    supabase.from("tutor_message").select("id, question, answer, general, created_at, citations, translations")
       .eq("student_id", me.profileId).order("created_at", { ascending: false }).limit(20),
   ]);
   const rows = ((history.data ?? []) as Row[]).reverse();
@@ -57,7 +57,7 @@ export default async function TutorPage() {
           <li key={r.id} className="stack" style={{ gap: 6 }}>
             <div className="bubble me"><p style={{ margin: 0 }}>{r.question}</p></div>
             <div className="bubble tutor stack" style={{ gap: 6 }}>
-              <SimpleMarkdown text={r.answer} />
+              <TranslatedAnswer text={r.answer} messageId={r.id} saved={(r.translations ?? {}) as Record<"hi" | "mr", string>} />
               {r.citations.items && r.citations.items.length > 0 && (
                 <p className="small muted" style={{ margin: 0 }}>
                   From TQC material:{" "}

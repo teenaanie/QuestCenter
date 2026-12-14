@@ -1316,3 +1316,17 @@ reset role;
 insert into public.notification (profile_id, kind, title) select id, 'test_claim', 'Claim test' from public.profile where email = 'student01@example.org';
 select pg_temp.expect('the sender claims a waiting alert once', (select count(*) from public.claim_deliveries(500) where kind = 'test_claim'), 1);
 select pg_temp.expect('a second claim gets nothing', (select count(*) from public.claim_deliveries(500) where kind = 'test_claim'), 0);
+
+-- ---- 0035 Tutor translations
+reset role;
+insert into public.tutor_message (id, student_id, question, answer)
+select '00000000-0000-0000-0000-00000000a035', id, 'What is a mean?', 'The mean is the average.' from public.profile where email = 'student01@example.org';
+select pg_temp.login('student01@example.org');
+select public.save_tutor_translation('00000000-0000-0000-0000-00000000a035', 'hi', 'माध्य औसत होता है।');
+select pg_temp.expect('student keeps a Hindi translation', (select count(*) from public.tutor_message where translations ? 'hi'), 1);
+select pg_temp.expect_refused('only Hindi or Marathi', 'select public.save_tutor_translation(''00000000-0000-0000-0000-00000000a035'', ''fr'', ''x'')');
+reset role;
+select pg_temp.login('student02@example.org');
+select pg_temp.expect_refused('another student cannot write it', 'select public.save_tutor_translation(''00000000-0000-0000-0000-00000000a035'', ''mr'', ''x'')');
+reset role;
+select pg_temp.expect('the other student changed nothing', (select count(*) from public.tutor_message where id = '00000000-0000-0000-0000-00000000a035' and translations ? 'mr'), 0);

@@ -15,7 +15,7 @@ import { getSetting } from "@/lib/data";
  * - Refusals fall back server-side to another model, and are reported plainly.
  */
 
-export type AiJob = "plan" | "plan_adjust" | "tutor" | "interview_partner" | "interview_evaluate" | "report";
+export type AiJob = "plan" | "plan_adjust" | "tutor" | "translate" | "interview_partner" | "interview_evaluate" | "report";
 
 export class AiUnavailable extends Error {
   constructor(public reason: "cap" | "daily_cap" | "refused" | "failed" | "not_configured", message: string) {
@@ -33,6 +33,7 @@ const DEFAULT_MODEL: Record<AiJob, string> = {
   plan: "claude-opus-5-5",
   plan_adjust: "claude-opus-5-5",
   tutor: "claude-haiku-5-5",
+  translate: "claude-haiku-5-5",
   interview_partner: "claude-sonnet-5-5",
   interview_evaluate: "claude-opus-5-5",
   report: "claude-haiku-5-5",

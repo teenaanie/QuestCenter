@@ -21,6 +21,41 @@ test("tutor answers a course question from TQC material, with its source", async
   console.log("Tutor answer:", (await answer.innerText()).slice(0, 400));
 });
 
+test("student reads a tutor answer in Hindi and Marathi; the translation is kept", async ({ page }) => {
+  test.setTimeout(150_000);
+  await signIn(page, "student");
+  await page.goto("/student/tutor");
+  const answer = page.locator(".bubble.tutor").last();
+  await expect(answer).toBeVisible();
+  const english = await answer.locator("[lang=en]").first().innerText();
+  await answer.getByRole("button", { name: "हिंदी" }).click();
+  await expect(answer.getByRole("button", { name: "हिंदी" })).toHaveAttribute("aria-pressed", "true", { timeout: 60_000 });
+  await expect(answer.locator("[lang=hi]").first()).toContainText(/[\u0900-\u097F]{3,}/);
+  console.log("Hindi:", (await answer.locator("[lang=hi]").first().innerText()).slice(0, 300));
+  await answer.getByRole("button", { name: "मराठी" }).click();
+  await expect(answer.locator("[lang=mr]").first()).toContainText(/[\u0900-\u097F]{3,}/, { timeout: 60_000 });
+  console.log("Marathi:", (await answer.locator("[lang=mr]").first().innerText()).slice(0, 300));
+  await answer.getByRole("button", { name: "English" }).click();
+  await expect(answer.locator("[lang=en]").first()).toHaveText(english);
+  // Saved: after a reload it appears at once, without calling the AI again.
+  await page.reload();
+  const again = page.locator(".bubble.tutor").last();
+  await again.getByRole("button", { name: "हिंदी" }).click();
+  await expect(again.locator("[lang=hi]").first()).toContainText(/[\u0900-\u097F]{3,}/, { timeout: 2_000 });
+});
+
+test("teacher translates a Try-the-tutor answer", async ({ page }) => {
+  test.setTimeout(150_000);
+  await signIn(page, "teacher.tqc");
+  await page.goto("/ops/tutor");
+  await page.getByLabel(/Question, as a student would ask it/).fill("What is a mean?");
+  await page.getByRole("button", { name: "Ask" }).click();
+  const answer = page.locator(".bubble.tutor").last();
+  await expect(answer).toBeVisible({ timeout: 60_000 });
+  await answer.getByRole("button", { name: "हिंदी" }).click();
+  await expect(answer.locator("[lang=hi]").first()).toContainText(/[\u0900-\u097F]{3,}/, { timeout: 60_000 });
+});
+
 test("tutor explains its last answer more simply when asked", async ({ page }) => {
   test.setTimeout(90_000);
   await signIn(page, "student");
