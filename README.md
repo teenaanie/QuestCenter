@@ -64,7 +64,7 @@ test account and walk its journey:
 
 ```bash
 npm run dev            # in one terminal
-npm run e2e            # in another; or BASE_URL=https://mera-safar-nine.vercel.app npm run e2e
+npm run e2e            # in another; or BASE_URL=https://thequestconnect.vercel.app npm run e2e
 npx playwright show-report
 ```
 

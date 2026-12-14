@@ -24,7 +24,7 @@ if (process.env.VOICE_E2E && !process.env.VOICE_MIC_WAV) {
  * default; set BASE_URL to test the live site.
  *
  *   npm run e2e                        # local (starts nothing: run `npm run dev` first)
- *   BASE_URL=https://mera-safar-nine.vercel.app npm run e2e
+ *   BASE_URL=https://thequestconnect.vercel.app npm run e2e
  */
 export default defineConfig({
   testDir: "e2e",

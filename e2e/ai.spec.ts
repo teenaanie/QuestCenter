@@ -5,7 +5,7 @@ import { signIn } from "./helpers";
  * The AI features that call Claude, checked for real. Opt-in (AI_E2E=1),
  * because each run costs a few US cents and uses one of the demo student's
  * daily tutor questions.
- *   AI_E2E=1 BASE_URL=https://mera-safar-nine.vercel.app npx playwright test e2e/ai.spec.ts
+ *   AI_E2E=1 BASE_URL=https://thequestconnect.vercel.app npx playwright test e2e/ai.spec.ts
  */
 test.skip(!process.env.AI_E2E, "Set AI_E2E=1 to run the tests that call Claude.");
 
