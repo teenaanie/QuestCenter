@@ -3,7 +3,7 @@ import { formatDate } from "@/lib/data";
 import { daysBetween, describeSlots } from "@/lib/schedule";
 import { RESOURCE_ICON, RESOURCE_LABEL, type BatchDetail } from "@/lib/batch";
 import { ActionForm } from "../../action-form";
-import { postAnnouncement, removeResource, saveResource } from "./actions";
+import { postAnnouncement, removeResource, saveResource, setOnlineLink } from "./actions";
 
 /** Shared pieces of the batch home page and the student's "My batch" page. */
 
@@ -14,6 +14,40 @@ export function ClassroomButton({ url, block }: { url: string | null; block?: bo
       style={{ fontSize: "1.05rem" }}>
       Open Google Classroom ↗
     </a>
+  );
+}
+
+/** Big "Join online class" button (Google Meet or another call link). */
+export function OnlineClassButton({ url, block }: { url: string | null; block?: boolean }) {
+  if (!url) return null;
+  return (
+    <a className={`btn primary${block ? " block" : ""}`} href={url} target="_blank" rel="noopener noreferrer" style={{ fontSize: "1.05rem" }}>
+      Join online class ↗
+    </a>
+  );
+}
+
+/** Opens WhatsApp with a ready-written reminder; the sender checks it and presses send. */
+export function WhatsAppButton({ href, label, small }: { href: string; label: string; small?: boolean }) {
+  return (
+    <a className={`btn secondary${small ? " small-btn" : ""}`} href={href} target="_blank" rel="noopener noreferrer"
+      aria-label={label} title={label}>
+      <span aria-hidden="true">💬</span>{small ? "" : " WhatsApp reminder"}
+    </a>
+  );
+}
+
+/** Set or change the batch's online class link. */
+export function OnlineLinkDialog({ b }: { b: BatchDetail }) {
+  return (
+    <FormDialog label={b.onlineUrl ? "Change online class link" : "+ Online class link"} title="Online class link" variant="secondary">
+      <ActionForm action={setOnlineLink} hidden={{ batch: b.id }} label="Save link" pendingLabel="Saving…">
+        <label className="small">Google Meet (or other) link
+          <input name="online_url" type="url" maxLength={300} defaultValue={b.onlineUrl ?? ""} placeholder="https://meet.google.com/abc-defg-hij" />
+        </label>
+        <p className="small muted" style={{ margin: 0 }}>Students see a Join button and get an alert when it changes. Leave it empty to remove it. Mark which class times are online when you edit the batch.</p>
+      </ActionForm>
+    </FormDialog>
   );
 }
 

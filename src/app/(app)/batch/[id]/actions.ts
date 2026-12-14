@@ -83,3 +83,21 @@ export async function setBatchTeacher(_: Result | null, form: FormData): Promise
   done(p.data.batch);
   return { ok: true, message: p.data.on === "0" ? "Teacher removed from this batch." : p.data.lead === "1" ? "Lead teacher set." : "Teacher assigned." };
 }
+
+/** The batch's online class link (usually Google Meet). Teachers, partner admins, ops and founders. */
+export async function setOnlineLink(_: Result | null, form: FormData): Promise<Result> {
+  await requireRole("teacher", "ops", "super_admin", "partner");
+  const p = z.object({
+    batch: z.uuid(),
+    online_url: z.string().trim().max(300, "Keep the link under 300 characters.")
+      .refine((v) => v === "" || /^https:\/\/\S{4,}$/.test(v), "Paste the full link, starting https:// (for example https://meet.google.com/abc-defg-hij)."),
+  }).safeParse(Object.fromEntries(form));
+  if (!p.success) return first(p.error);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_batch_online", { p_batch: p.data.batch, p_url: p.data.online_url || null } as never);
+  const r = say(error, "The online class link couldn't be saved.");
+  if (!r.ok) return r;
+  done(p.data.batch);
+  revalidatePath(`/batch/${p.data.batch}/attendance`);
+  return { ok: true, message: p.data.online_url ? "Online class link saved. Students see a Join button." : "Online class link removed." };
+}

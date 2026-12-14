@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/session";
 import { visibleBatches, todayIST } from "@/lib/data";
 import { batchDetail } from "@/lib/batch";
 import { nextClassDates } from "@/lib/schedule";
-import { Announcements, ClassroomButton, ContentList, ProgrammeAbout, ScheduleFacts } from "../../batch/[id]/batch-parts";
+import { Announcements, ClassroomButton, ContentList, OnlineClassButton, ProgrammeAbout, ScheduleFacts } from "../../batch/[id]/batch-parts";
 import { NoBatch } from "../no-batch";
 import { ClassroomModules } from "../../batch/[id]/classroom-modules";
 
@@ -24,7 +24,12 @@ export default async function MyBatch() {
         <p className="muted" style={{ margin: 0 }}>{b.name} · {b.programme.title}</p>
       </div>
       <section className="card stack">
-        <ClassroomButton url={b.classroomUrl} />
+        {(b.onlineUrl || b.classroomUrl) && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <OnlineClassButton url={b.onlineUrl} />
+            <ClassroomButton url={b.classroomUrl} />
+          </div>
+        )}
         <ScheduleFacts b={b} nextDates={nextDates} />
       </section>
       {(b.programme.about || b.programme.website) && (

@@ -116,7 +116,7 @@ export function todayIST() {
 }
 
 /** A weekly class time: weekday 1 = Monday … 7 = Sunday, times as "HH:MM" or "HH:MM:SS". */
-export type ClassSlot = { weekday: number; start_time: string; end_time: string };
+export type ClassSlot = { weekday: number; start_time: string; end_time: string; online?: boolean };
 
 /** ISO weekday of a date: 1 = Monday … 7 = Sunday. */
 export function isoWeekday(d: string) {
@@ -160,8 +160,17 @@ const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export function describeSlots(slots: ClassSlot[]): string {
   const groups = new Map<string, number[]>();
   for (const s of [...slots].sort((a, b) => a.weekday - b.weekday)) {
-    const key = `${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)}`;
+    const key = `${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)}${s.online ? " (online)" : ""}`;
     groups.set(key, [...(groups.get(key) ?? []), s.weekday]);
   }
   return [...groups.entries()].map(([time, ds]) => `${ds.map((d) => WEEKDAY_NAMES[d - 1]).join(", ")} ${time}`).join(" · ");
+}
+
+/** The next class on or after `today` (with its time), skipping breaks; null if none before `until`. */
+export function nextClass(slots: ClassSlot[], breaks: Break[], today: string, until?: string): { date: string; slot: ClassSlot } | null {
+  const date = nextClassDates(slots, breaks, today, 1, until)[0];
+  if (!date) return null;
+  const day = isoWeekday(date);
+  const slot = [...slots].filter((s) => s.weekday === day).sort((a, b) => a.start_time.localeCompare(b.start_time))[0];
+  return slot ? { date, slot } : null;
 }

@@ -66,7 +66,8 @@ test.describe("Resume", () => {
     await page.goto("/student/profile");
     page.once("dialog", (d) => void d.accept());
     await page.getByRole("button", { name: "Remove resume" }).click();
-    await expect(page.getByText("Resume removed.")).toBeVisible();
+    // The section goes back to a plain upload form.
+    await expect(page.getByRole("button", { name: "Upload resume" })).toBeVisible();
     expect((await page.request.get(`/api/resume/${studentId}`)).status()).toBe(404);
     const s = await upload(page, "Demo Student resume.pdf", pdf);
     await expect(s.getByText(/Resume saved/)).toBeVisible();

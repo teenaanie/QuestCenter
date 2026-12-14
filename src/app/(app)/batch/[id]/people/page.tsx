@@ -9,7 +9,9 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { visibleStudents } from "@/lib/data";
 import { getBatch } from "@/lib/plans";
-import { availableTeachers, canEditBatch, canManageBatch } from "@/lib/batch";
+import { availableTeachers, batchDetail, canEditBatch, canManageBatch, reminderLink } from "@/lib/batch";
+import { todayIST } from "@/lib/data";
+import { WhatsAppButton } from "../batch-parts";
 import { ActionForm } from "../../../action-form";
 import { setBatchTeacher } from "../actions";
 import { SearchPicker } from "../../../search-picker";
@@ -38,6 +40,13 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
   ]);
   const signedIn = new Set((logins.data ?? []).map((p) => p.id));
   const resumes = await resumesFor(students.map((s) => s.studentId));
+  // WhatsApp reminders: the class time and links, and each student's phone where we have it.
+  const [detail, today, phones] = await Promise.all([
+    batchDetail(batch.id),
+    todayIST(),
+    supabase.from("student_detail").select("profile_id, phone").in("profile_id", students.map((s) => s.studentId).slice(0, 500)),
+  ]);
+  const phoneOf = new Map((phones.data ?? []).map((r) => [r.profile_id as string, r.phone as string | null]));
   const teachers = (assigned.data ?? []).flatMap((r) => {
     const t = (Array.isArray(r.teacher) ? r.teacher[0] : r.teacher) as { id: string; full_name: string; email: string } | null;
     return t ? [{ ...t, isLead: r.is_lead as boolean }] : [];
@@ -163,7 +172,7 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
         {students.length > 8 && <ListSearch value={q} label="Search students" placeholder="Type part of a name or email" />}
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Name</th><th>Email</th><th>Background</th><th>Signed in</th><th>Resume</th><th>Placement</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Background</th><th>Signed in</th><th>Resume</th><th>Placement</th><th>Remind</th><th></th></tr></thead>
             <tbody>
               {students.filter((s) => matches(q, s.name, s.email)).map((s) => (
                 <tr key={s.enrolmentId}>
@@ -175,6 +184,12 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
                   <td>
                     {s.placementReady && <span className="chip ok">Ready</span>}
                     {canMarkReady && <ReadyToggle enrolmentId={s.enrolmentId} ready={s.placementReady} name={s.name} batchId={batch.id} />}
+                  </td>
+                  <td>
+                    {canEdit && detail && (
+                      <WhatsAppButton small href={reminderLink(detail, today, me.name, { firstName: s.name.split(" ")[0], phone: phoneOf.get(s.studentId) ?? null })}
+                        label={phoneOf.get(s.studentId) ? `WhatsApp a class reminder to ${s.name}` : `WhatsApp a class reminder to ${s.name} (no phone saved: you choose the chat)`} />
+                    )}
                   </td>
                   <td>
                     {canEdit && <FormDialog label="More" title={`${s.name}: finish or remove`} variant="secondary" small>

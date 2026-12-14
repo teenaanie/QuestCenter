@@ -230,7 +230,7 @@ const BatchForm = z.object({
 }).refine((b) => b.ends_on > b.starts_on, { message: "The end date must be after the start date." });
 
 /** Timetable rows arrive as slot_day_0, slot_start_0, slot_end_0 ... */
-function readSlots(form: FormData): { slots: { weekday: number; start: string; end: string }[] } | { error: string } {
+function readSlots(form: FormData): { slots: { weekday: number; start: string; end: string; online: boolean }[] } | { error: string } {
   const slots = [];
   for (let i = 0; i < SLOT_ROWS; i++) {
     const day = String(form.get(`slot_day_${i}`) ?? "");
@@ -241,7 +241,7 @@ function readSlots(form: FormData): { slots: { weekday: number; start: string; e
       return { error: `Class ${i + 1}: choose a day, a start time and an end time.` };
     }
     if (end <= start) return { error: `Class ${i + 1}: the end time must be after the start time.` };
-    slots.push({ weekday: Number(day), start, end });
+    slots.push({ weekday: Number(day), start, end, online: form.get(`slot_online_${i}`) === "on" });
   }
   return { slots };
 }
@@ -261,6 +261,11 @@ export async function saveBatch(_: Result | null, form: FormData): Promise<Resul
   } as never);
   const r = say(error, "The batch couldn't be saved.");
   if (!r.ok) return r;
+  if (form.has("online_url")) {
+    const url = String(form.get("online_url") ?? "").trim();
+    const o = await supabase.rpc("set_batch_online", { p_batch: id, p_url: url || null } as never);
+    if (o.error) { refresh(d.partner); return { ok: false, message: `Batch saved, but not the online class link: ${say(o.error, "check it").message}` }; }
+  }
   if (form.has("location") || form.has("location_maps_link")) {
     const l = await supabase.rpc("set_batch_location", { p_batch: id, p_location: d.location, p_maps: d.location_maps_link } as never);
     if (l.error) { refresh(d.partner); return { ok: false, message: `Batch saved, but not the class location: ${say(l.error, "check it").message}` }; }

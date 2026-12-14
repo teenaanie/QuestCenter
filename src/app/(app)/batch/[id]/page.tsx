@@ -4,11 +4,11 @@ import { notFound } from "next/navigation";
 import { requireRole, HOME } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/data";
-import { batchDetail, canEditBatch, canManageBatch } from "@/lib/batch";
+import { batchDetail, canEditBatch, canManageBatch, reminderLink } from "@/lib/batch";
 import { ClassroomModules } from "./classroom-modules";
 import { getBatch, loadPlan } from "@/lib/plans";
 import { nextClassDates } from "@/lib/schedule";
-import { Announcements, ClassroomButton, ContentList, ProgrammeAbout, ScheduleFacts } from "./batch-parts";
+import { Announcements, ClassroomButton, ContentList, OnlineClassButton, OnlineLinkDialog, ProgrammeAbout, ScheduleFacts, WhatsAppButton } from "./batch-parts";
 
 export const metadata: Metadata = { title: "Batch" };
 export const instant = false;
@@ -68,12 +68,23 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
 
       <section className="card stack">
         <ScheduleFacts b={b} nextDates={nextDates} />
-        {b.classroomUrl ? (
-          <p style={{ margin: 0 }}><ClassroomButton url={b.classroomUrl} /></p>
-        ) : (
+        {(b.classroomUrl || b.onlineUrl) && (
+          <p style={{ margin: 0, display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <OnlineClassButton url={b.onlineUrl} />
+            <ClassroomButton url={b.classroomUrl} />
+          </p>
+        )}
+        {!b.classroomUrl && (
           <p className="small muted" style={{ margin: 0 }}>
             No Google Classroom link yet.{canManage && " Add it when you edit the batch."}
           </p>
+        )}
+        {canEdit && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <OnlineLinkDialog b={b} />
+            <WhatsAppButton href={reminderLink(b, today, me.name)} label="WhatsApp reminder for the class group" />
+            <span className="small muted">Opens WhatsApp with the class time and links filled in; choose the group and press send. Each student&apos;s own reminder is on the Students page.</span>
+          </div>
         )}
         {actions.length > 0 && (
           <nav aria-label="Batch actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

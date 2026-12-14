@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { Me } from "@/lib/session";
 import type { Module } from "@/lib/data";
 import { breaksFor, type BreakRow } from "@/lib/plans";
-import type { ClassSlot } from "@/lib/schedule";
+import { nextClass, type ClassSlot } from "@/lib/schedule";
+import { reminderText, waLink } from "@/lib/whatsapp";
 
 /**
  * Everything the batch home page and the student's "My batch" page show
@@ -32,6 +33,7 @@ export type BatchDetail = {
   teachers: BatchTeacher[];
   slots: ClassSlot[];
   classroomUrl: string | null;
+  onlineUrl: string | null;
   resources: Resource[];
   announcements: Announcement[];
   breaks: BreakRow[];
@@ -45,14 +47,14 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
   const supabase = await createClient();
   const { data: b } = await supabase
     .from("batch")
-    .select("id, name, partner_id, programme_id, starts_on, ends_on, planned_ends_on, archived, plan_cadence, location, location_maps_link, partner:partner_id(name), programme:programme_id(code, title, hours, modules, about, website)")
+    .select("id, name, partner_id, programme_id, starts_on, ends_on, planned_ends_on, archived, plan_cadence, location, location_maps_link, online_url, partner:partner_id(name), programme:programme_id(code, title, hours, modules, about, website)")
     .eq("id", batchId)
     .maybeSingle();
   if (!b) return null;
 
   const [teachers, slots, resources, announcements] = await Promise.all([
     supabase.from("batch_teacher").select("is_lead, teacher:teacher_id(id, full_name)").eq("batch_id", b.id),
-    supabase.from("batch_class_slot").select("weekday, start_time, end_time").eq("batch_id", b.id).order("weekday"),
+    supabase.from("batch_class_slot").select("weekday, start_time, end_time, online").eq("batch_id", b.id).order("weekday"),
     supabase.from("batch_resource").select("id, kind, title, url").eq("batch_id", b.id).eq("active", true).order("sort").limit(50),
     supabase.from("announcement").select("id, title, body, created_at, poster:posted_by(full_name)").eq("batch_id", b.id)
       .order("created_at", { ascending: false }).limit(10),
@@ -86,6 +88,7 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
     }).sort((x, y) => Number(y.isLead) - Number(x.isLead) || x.name.localeCompare(y.name)),
     slots: (slots.data ?? []) as ClassSlot[],
     classroomUrl: all.find((r) => r.kind === "classroom")?.url ?? null,
+    onlineUrl: b.online_url ?? null,
     resources: all.filter((r) => r.kind !== "classroom"),
     announcements: (announcements.data ?? []).map((a) => ({
       id: a.id, title: a.title, body: a.body, createdAt: a.created_at,
@@ -149,3 +152,14 @@ export async function availableTeachers(partnerId: string): Promise<{ id: string
 
 export const RESOURCE_ICON: Record<ResourceKind, string> = { classroom: "🎓", drive: "📁", video: "▶️", other: "🔗" };
 export const RESOURCE_LABEL: Record<Exclude<ResourceKind, "classroom">, string> = { drive: "Slides or Drive folder", video: "Video", other: "Other link" };
+
+/** A WhatsApp link with a class reminder for one student (with their phone) or, without a name, for the class group. */
+export function reminderLink(b: BatchDetail, today: string, sender: string, to?: { firstName: string; phone: string | null }) {
+  const n = nextClass(b.slots, b.breaks, today, b.endsOn);
+  const text = reminderText({
+    firstName: to?.firstName ?? null, batchName: b.name, sender: sender.trim() || "Your teacher",
+    next: n ? { date: n.date, start: n.slot.start_time, end: n.slot.end_time, online: n.slot.online } : null,
+    onlineUrl: b.onlineUrl, classroomUrl: b.classroomUrl,
+  });
+  return waLink(to?.phone ?? null, text);
+}

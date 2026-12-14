@@ -65,7 +65,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
     supabase.rpc("partner_contacts", { p_partner: partnerId } as never),
     supabase.from("profile").select("id, full_name, email, active, auth_user_id, updated_at").eq("role", "teacher").eq("partner_id", partnerId).order("full_name"),
     supabase.from("partner_teacher").select("teacher:teacher_id(id, full_name, email, active, auth_user_id, updated_at)").eq("partner_id", partnerId),
-    supabase.from("batch").select("id, name, starts_on, ends_on, planned_ends_on, plan_cadence, archived, updated_at, programme_id, location, location_maps_link, programme:programme_id(code, title), enrolment(count), batch_class_slot(weekday, start_time, end_time), batch_resource(kind, url, active)")
+    supabase.from("batch").select("id, name, starts_on, ends_on, planned_ends_on, plan_cadence, archived, updated_at, programme_id, location, location_maps_link, online_url, programme:programme_id(code, title), enrolment(count), batch_class_slot(weekday, start_time, end_time, online), batch_resource(kind, url, active)")
       .eq("partner_id", partnerId).eq("enrolment.status", "active").order("starts_on", { ascending: false }),
     supabase.from("programme").select("id, code, title").order("code"),
     staff ? supabase.from("profile").select("id, full_name, partner_id").eq("role", "teacher").eq("active", true).order("full_name") : Promise.resolve({ data: [] as { id: string; full_name: string; partner_id: string | null }[] }),
@@ -253,7 +253,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
 </FormDialog>)}</ListHead>
         {(batches.data ?? []).length ? (batches.data ?? []).map((b) => {
           const prog = one(b.programme as unknown as { code: string; title: string } | null);
-          const slots = ((b.batch_class_slot ?? []) as { weekday: number; start_time: string; end_time: string }[]).sort((x, y) => x.weekday - y.weekday);
+          const slots = ((b.batch_class_slot ?? []) as { weekday: number; start_time: string; end_time: string; online: boolean }[]).sort((x, y) => x.weekday - y.weekday);
           const classroom = ((b.batch_resource ?? []) as { kind: string; url: string; active: boolean }[]).find((r) => r.kind === "classroom" && r.active)?.url ?? "";
           const moved = b.ends_on !== b.planned_ends_on;
           return (
@@ -266,7 +266,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                     {moved && <> (planned {formatDate(b.planned_ends_on)}; moved for holidays)</>}
                   </div>
                   <div className="small">
-                    {slots.length ? slots.map((s) => `${DAYS[s.weekday]} ${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)}`).join(" · ") : <span className="muted">No class times yet</span>}
+                    {slots.length ? slots.map((s) => `${DAYS[s.weekday]} ${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)}${s.online ? " (online)" : ""}`).join(" · ") : <span className="muted">No class times yet</span>}
                   </div>
                   {(b.location || b.location_maps_link) && (
                     <div className="small">Class location: {b.location ?? ""} <MapsLink href={b.location_maps_link} /></div>
@@ -281,7 +281,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
               {canEdit && (
                 <FormDialog label="Edit" title="Edit batch" variant="secondary" small>
                     <ActionForm action={saveBatch} hidden={{ batch: b.id, partner: partner.id, seen_at: b.updated_at }} label="Save batch">
-                      <BatchFields programmes={programmes.data ?? []} v={{ ...b, planned_ends_on: b.planned_ends_on, classroom, slots, location: b.location, location_maps_link: b.location_maps_link }} />
+                      <BatchFields programmes={programmes.data ?? []} v={{ ...b, planned_ends_on: b.planned_ends_on, classroom, slots, location: b.location, location_maps_link: b.location_maps_link, online_url: b.online_url }} />
                     </ActionForm>
                     <div style={{ paddingTop: 8 }}>
                       <ActionForm action={setBatchArchived} hidden={{ batch: b.id, partner: partner.id, archived: b.archived ? "0" : "1" }}
@@ -357,8 +357,8 @@ function PersonFields({ v, showNotes, noQualification, notesLabel }: {
 export function BatchFields({ programmes, v, partners }: {
   programmes: { id: string; code: string; title: string }[];
   partners?: { id: string; name: string }[];
-  v?: { name: string; programme_id: string; starts_on: string; planned_ends_on: string; plan_cadence: string; classroom: string; slots: { weekday: number; start_time: string; end_time: string }[];
-    location?: string | null; location_maps_link?: string | null };
+  v?: { name: string; programme_id: string; starts_on: string; planned_ends_on: string; plan_cadence: string; classroom: string; slots: { weekday: number; start_time: string; end_time: string; online?: boolean }[];
+    location?: string | null; location_maps_link?: string | null; online_url?: string | null };
 }) {
   const rows = Array.from({ length: 4 }, (_, i) => v?.slots[i]);
   return (
@@ -383,6 +383,7 @@ export function BatchFields({ programmes, v, partners }: {
         <option value="monthly">Monthly (long programmes, e.g. college)</option>
       </select></label>
       <label className="small">Google Classroom link (optional) <input name="classroom_url" type="url" maxLength={300} placeholder="https://classroom.google.com/c/…" defaultValue={v?.classroom ?? ""} /></label>
+      <label className="small">Online class link (optional) <input name="online_url" type="url" maxLength={300} placeholder="https://meet.google.com/abc-defg-hij" defaultValue={v?.online_url ?? ""} /></label>
       <label className="small">Class location (optional) <input name="location" maxLength={300} placeholder="e.g. Room 4, Panaah Centre, Kothrud, Pune" defaultValue={v?.location ?? ""} /></label>
       <label className="small">Google Maps link for the class (optional) <input name="location_maps_link" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" defaultValue={v?.location_maps_link ?? ""} /></label>
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
@@ -395,6 +396,9 @@ export function BatchFields({ programmes, v, partners }: {
             </select></label>
             <label className="small"><span className="sr-only">Start</span><input type="time" name={`slot_start_${i}`} defaultValue={s?.start_time.slice(0, 5) ?? ""} aria-label={`Class ${i + 1} start`} /></label>
             <label className="small"><span className="sr-only">End</span><input type="time" name={`slot_end_${i}`} defaultValue={s?.end_time.slice(0, 5) ?? ""} aria-label={`Class ${i + 1} end`} /></label>
+            <label className="small" style={{ display: "flex", gap: 6, alignItems: "center", gridColumn: "1 / -1" }}>
+              <input type="checkbox" name={`slot_online_${i}`} defaultChecked={s?.online ?? false} /> Class {i + 1} is online
+            </label>
           </div>
         ))}
       </fieldset>
