@@ -41,11 +41,6 @@ export default async function PartnerStudents({ searchParams }: PageProps<"/part
 
       {tab === "students" ? (
         <>
-          {admin && batches.length > 0 && (
-            <div className="list-head-actions" style={{ justifyContent: "flex-end" }}>
-              <AddStudentAnyBatch batches={batches.map((b) => ({ id: b.id, name: b.name }))} />
-            </div>
-          )}
           {batches.length === 0 && <p className="notice info">No running batches yet.</p>}
           {q && shownStudents.length === 0 && <p className="muted">No students match &quot;{q}&quot;.</p>}
           {batches.map((b) => {
@@ -53,9 +48,12 @@ export default async function PartnerStudents({ searchParams }: PageProps<"/part
             if (q && rows.length === 0) return null;
             return (
               <section key={b.id} className="card stack">
-                <div>
-                  <h2 style={{ margin: 0 }}>{b.name}</h2>
-                  <p className="small muted" style={{ margin: 0 }}>{b.programmeTitle} · {formatDate(b.startsOn)} to {formatDate(b.endsOn)}</p>
+                <div className="list-head">
+                  <div>
+                    <h2 style={{ margin: 0 }}>{b.name}</h2>
+                    <p className="small muted" style={{ margin: 0 }}>{b.programmeTitle} · {formatDate(b.startsOn)} to {formatDate(b.endsOn)}</p>
+                  </div>
+                  {admin && <div className="list-head-actions"><AddStudentAnyBatch batches={[{ id: b.id, name: b.name }]} /></div>}
                 </div>
                 <StudentsTable rows={rows} linkDetails />
               </section>
