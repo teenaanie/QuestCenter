@@ -149,7 +149,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
       </FoldCard>
 
       {/* 2. Contacts */}
-      <FoldCard id="partner-contacts" title={<>2. Contacts</>} actions={<>{canEdit && <UploadDialog kind="contact" context={partner.id} />}{canEdit && (<FormDialog label="+ Add contact" title={"Add a contact"}>
+      <FoldCard id="partner-contacts" count={contactRows.length} title={<>2. Contacts</>} actions={<>{canEdit && <UploadDialog kind="contact" context={partner.id} />}{canEdit && (<FormDialog label="+ Add contact" title={"Add a contact"}>
               <ActionForm action={saveContact} hidden={{ partner: partner.id }} label="Add contact" variant="primary">
                 <ContactFields access={access} />
               </ActionForm>
@@ -190,7 +190,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
       </FoldCard>
 
       {/* 3. Teachers */}
-      <FoldCard id="partner-teachers" title={<>3. Teachers</>} actions={<>{staff && partner.kind !== "tqc" && linkable.length > 0 && (<FormDialog label="Link TQC teacher" title={"Link a TQC teacher"}>
+      <FoldCard id="partner-teachers" count={own.length + linked.length} title={<>3. Teachers</>} actions={<>{staff && partner.kind !== "tqc" && linkable.length > 0 && (<FormDialog label="Link TQC teacher" title={"Link a TQC teacher"}>
               <ActionForm action={setPartnerTeacher} hidden={{ partner: partner.id, on: "1" }} label="Link teacher">
                 <SearchPicker name="teacher" label="TQC teacher" required placeholder="Type part of the teacher's name"
                   options={linkable.filter((t) => !t.partner_id || t.partner_id !== partnerId).map((t) => ({ id: t.id, label: t.full_name }))} />
