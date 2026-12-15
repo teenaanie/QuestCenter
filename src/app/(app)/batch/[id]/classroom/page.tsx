@@ -7,7 +7,7 @@ import { getBatch } from "@/lib/plans";
 import { classroomEnv } from "@/lib/env";
 import { coursesForBatch } from "@/lib/classroom/sync";
 import { ActionForm } from "../../../action-form";
-import { chooseCourse, syncNow, disconnect, addFromClassroom } from "./actions";
+import { chooseCourse, syncNow, disconnect, addFromClassroom, addClassroomTeacher } from "./actions";
 import { SelectAll } from "./select-all";
 
 export const metadata: Metadata = { title: "Google Classroom" };
@@ -23,6 +23,16 @@ const ERRORS: Record<string, string> = {
   save: "The connection couldn't be saved. Try again.",
 };
 
+const TEACHER_STATUS: Record<string, string> = {
+  on_batch: "✓ Teaches this batch",
+  available: "Teacher, not on this batch yet",
+  tqc_unlinked: "TQC teacher, not linked to this partner yet",
+  other_partner: "Teacher of another partner",
+  other_role: "Uses QuestConnect in another role",
+  inactive: "Switched off",
+  new: "Not in QuestConnect yet",
+};
+
 function when(iso: string | null) {
   if (!iso) return "never";
   return new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) + " IST";
@@ -31,17 +41,19 @@ function when(iso: string | null) {
 type Link_ = { google_email: string; course_id: string | null; course_name: string | null; last_synced_at: string | null; last_status: string | null; last_message: string | null };
 
 export default async function ClassroomPage({ params, searchParams }: PageProps<"/batch/[id]/classroom">) {
-  await requireRole("teacher", "ops", "super_admin", "partner");
+  const me = await requireRole("teacher", "ops", "super_admin", "partner");
   const { id } = await params;
   const sp = await searchParams;
   const batch = await getBatch(id);
   if (!batch) notFound();
   const supabase = await createClient();
-  const [{ data: canManage }, { data: link }, { data: unmatched }] = await Promise.all([
+  const [{ data: canManage }, { data: link }, { data: unmatched }, { data: cTeachers }] = await Promise.all([
     supabase.rpc("can_manage_classroom", { p_batch: id }),
     supabase.from("classroom_sync").select("google_email, course_id, course_name, last_synced_at, last_status, last_message").eq("batch_id", id).maybeSingle(),
     supabase.from("classroom_unmatched").select("email, name").eq("batch_id", id).order("email"),
+    supabase.rpc("classroom_teacher_status", { p_batch: id }),
   ]);
+  const teachers = (cTeachers ?? []) as { email: string; name: string | null; profile_id: string | null; full_name: string | null; status: string }[];
   if (!canManage) notFound();
   const env = classroomEnv();
   const l = link as Link_ | null;
@@ -160,6 +172,35 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
             </div>
             <p className="small muted" style={{ margin: 0 }}>Signing in again keeps this batch&apos;s class and everything already synced.</p>
           </section>
+
+          {teachers.length > 0 && (
+            <section className="card stack" aria-labelledby="ct-h">
+              <h2 id="ct-h" style={{ margin: 0 }}>Teachers in Classroom ({teachers.length})</h2>
+              <p className="small muted" style={{ margin: 0 }}>
+                The class&apos;s teachers and co-teachers in Google Classroom, read at each sync. Ops, founders and partner admins can add the ones who teach this batch: someone new joins QuestConnect as a teacher of this batch&apos;s partner and signs in with the same email.
+              </p>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th>Name in Classroom</th><th>Email</th><th>In QuestConnect</th><th><span className="sr-only">Action</span></th></tr></thead>
+                  <tbody>
+                    {teachers.map((t) => (
+                      <tr key={t.email}>
+                        <td>{t.name ?? "–"}</td>
+                        <td className="small">{t.email}</td>
+                        <td className="small">{TEACHER_STATUS[t.status] ?? t.status}</td>
+                        <td>
+                          {me.role !== "teacher" && ["new", "available", "tqc_unlinked"].includes(t.status) && (
+                            <ActionForm action={addClassroomTeacher} hidden={{ batch: id, email: t.email }}
+                              label={t.status === "new" ? "Add as teacher" : "Add to this batch"} variant="secondary" pendingLabel="Adding…" />
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           {(unmatched ?? []).length > 0 && (
             <section className="card stack">

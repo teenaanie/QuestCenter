@@ -164,6 +164,7 @@ export type GSubmission = { courseWorkId: string; userId: string; state?: string
 export const listCourses = (t: string) => all<GCourse>(t, "/courses?courseStates=ACTIVE&teacherId=me", "courses");
 export const getCourse = (t: string, id: string) => get<GCourse>(t, `/courses/${encodeURIComponent(id)}`);
 export const listStudents = (t: string, id: string) => all<GStudent>(t, `/courses/${encodeURIComponent(id)}/students`, "students");
+export const listTeachers = (t: string, id: string) => all<GStudent>(t, `/courses/${encodeURIComponent(id)}/teachers`, "teachers");
 export const listWork = (t: string, id: string) => all<GWork>(t, `/courses/${encodeURIComponent(id)}/courseWork?courseWorkStates=PUBLISHED`, "courseWork");
 export const listSubmissions = (t: string, id: string) =>
   all<GSubmission>(t, `/courses/${encodeURIComponent(id)}/courseWork/-/studentSubmissions`, "studentSubmissions");

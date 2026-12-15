@@ -1378,3 +1378,23 @@ select pg_temp.login('student01@example.org');
 select pg_temp.expect_refused('a student cannot view as another student',
   $q$select public.log_view_as((select id from public.profile where email = 'student01@example.org'), true)$q$);
 reset role;
+
+-- ---- 0040 Classroom teachers
+reset role;
+insert into public.classroom_teacher (batch_id, email, name)
+select e.batch_id, 'teacher.one@example.org', 'Teacher One' from public.enrolment e
+  join public.profile s on s.id = e.student_id where s.email = 'student01@example.org' limit 1;
+insert into public.classroom_teacher (batch_id, email, name)
+select e.batch_id, 'classroom.only@example.org', 'Classroom Only' from public.enrolment e
+  join public.profile s on s.id = e.student_id where s.email = 'student01@example.org' limit 1;
+select pg_temp.login('ops.demo@example.org');
+select pg_temp.expect('ops sees both Classroom teachers',
+  (select count(*) from public.classroom_teacher_status((select e.batch_id from public.enrolment e join public.profile s on s.id = e.student_id where s.email = 'student01@example.org' limit 1))), 2);
+select pg_temp.expect('a new Classroom teacher is marked new',
+  (select count(*) from public.classroom_teacher_status((select e.batch_id from public.enrolment e join public.profile s on s.id = e.student_id where s.email = 'student01@example.org' limit 1)) where email = 'classroom.only@example.org' and status = 'new'), 1);
+reset role;
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('a student sees no Classroom teachers list',
+  (select count(*) from public.classroom_teacher_status((select e.batch_id from public.enrolment e join public.profile s on s.id = e.student_id where s.email = 'student01@example.org' limit 1))), 0);
+select pg_temp.expect('a student cannot read the Classroom teachers table', (select count(*) from public.classroom_teacher), 0);
+reset role;

@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { accessTokenFrom, getCourse, listStudents, listSubmissions, listWork, listCourses, listTopics, listMaterials, GoogleError } from "./google";
+import { accessTokenFrom, getCourse, listStudents, listTeachers, listSubmissions, listWork, listCourses, listTopics, listMaterials, GoogleError } from "./google";
 import { mapSubmission, mapWork, matchStudents, materialItems } from "./map";
 
 /**
@@ -122,6 +122,19 @@ export async function syncBatch(batchId: string): Promise<SyncResult> {
 
     // Real data replaces the demo assignments for this batch.
     if (rows.length) await db.from("coursework").delete().eq("batch_id", batchId).eq("source", "sample");
+
+    // The class's teachers and co-teachers, so the Classroom page can offer to add them (0040).
+    // Optional: a failure here never stops the sync.
+    try {
+      const gTeachers = await listTeachers(token, courseId);
+      const tRows = gTeachers
+        .map((t) => ({ email: (t.profile?.emailAddress ?? "").trim().toLowerCase(), name: t.profile?.name?.fullName ?? null }))
+        .filter((t) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t.email));
+      await db.from("classroom_teacher").delete().eq("batch_id", batchId);
+      if (tRows.length) {
+        await db.from("classroom_teacher").upsert(tRows.slice(0, 50).map((t) => ({ batch_id: batchId, email: t.email.slice(0, 254), name: t.name?.slice(0, 200) ?? null })));
+      }
+    } catch { /* keep the last list */ }
 
     await db.from("classroom_unmatched").delete().eq("batch_id", batchId);
     if (unmatched.length) {

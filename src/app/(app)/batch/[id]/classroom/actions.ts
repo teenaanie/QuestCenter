@@ -106,3 +106,49 @@ export async function addFromClassroom(_: Result | null, form: FormData): Promis
     message: `${summary}. ${s.message}${problems.length ? " Not added: " + problems.slice(0, 8).join(" · ") : ""}`,
   };
 }
+
+/**
+ * Add one of the Classroom class's teachers to this batch: an existing
+ * QuestConnect teacher is assigned; someone new is first created as a teacher
+ * of the batch's partner; a TQC teacher is linked to the partner first
+ * (founders and ops only). Everything goes through the usual database checks.
+ */
+export async function addClassroomTeacher(_: Result | null, form: FormData): Promise<Result> {
+  const batch = Batch.safeParse(form.get("batch"));
+  const email = z.string().email().max(254).safeParse(String(form.get("email") ?? "").trim().toLowerCase());
+  if (!batch.success || !email.success) return { ok: false, message: "Unknown teacher." };
+  const a = await allowed(batch.data);
+  if (!a.ok) return a;
+  const supabase = await createClient();
+  const { data: rows, error: e1 } = await supabase.rpc("classroom_teacher_status", { p_batch: batch.data });
+  const row = (rows as { email: string; name: string | null; profile_id: string | null; status: string }[] | null)?.find((r) => r.email === email.data);
+  if (e1 || !row) return { ok: false, message: "That teacher isn't in this class's Classroom list. Sync again." };
+  const { data: b } = await supabase.from("batch").select("partner_id").eq("id", batch.data).maybeSingle();
+  if (!b) return { ok: false, message: "Unknown batch." };
+
+  let teacher = row.profile_id;
+  if (row.status === "on_batch") return { ok: true, message: "Already teaching this batch." };
+  if (row.status === "other_role") return { ok: false, message: "This person uses QuestConnect in another role (for example a founder), so they can't be a batch teacher." };
+  if (row.status === "inactive") return { ok: false, message: "This teacher is switched off. Switch them on under Teachers first." };
+  if (row.status === "other_partner") return { ok: false, message: "This teacher belongs to another partner." };
+  if (row.status === "new") {
+    const name = (row.name ?? "").trim().length >= 2 ? row.name!.trim().slice(0, 120) : row.email.split("@")[0];
+    const { data: id, error } = await supabase.rpc("save_staff", {
+      p_profile: null, p_role: "teacher", p_email: row.email, p_name: name, p_home: b.partner_id, p_level: null, p_active: true,
+      p_phone: null, p_qualification: null, p_notes: "Added from Google Classroom.", p_address_line: null, p_city: null, p_state: null, p_pin: null,
+    } as never);
+    if (error) return { ok: false, message: error.code === "42501" ? "Only a partner admin, ops or a founder can add new teachers." : error.message.slice(0, 200) };
+    teacher = id as string;
+  }
+  if (row.status === "tqc_unlinked") {
+    const { error } = await supabase.rpc("set_partner_teacher", { p_partner: b.partner_id, p_teacher: teacher, p_on: true });
+    if (error) return { ok: false, message: error.code === "42501" ? "This is a TQC teacher. Ask ops or a founder to link them to this partner." : error.message.slice(0, 200) };
+  }
+  const { error } = await supabase.rpc("set_batch_teacher", { p_batch: batch.data, p_teacher: teacher, p_on: true, p_lead: false });
+  if (error) return { ok: false, message: error.code === "42501" ? "You can't assign teachers to this batch." : error.message.slice(0, 200) };
+  revalidatePath(`/batch/${batch.data}/classroom`);
+  revalidatePath(`/batch/${batch.data}/people`);
+  revalidatePath(`/batch/${batch.data}`);
+  revalidatePath("/teachers");
+  return { ok: true, message: row.status === "new" ? `${row.name ?? row.email} added as a teacher and assigned to this batch. They sign in with ${row.email}.` : `${row.name ?? row.email} now teaches this batch.` };
+}
