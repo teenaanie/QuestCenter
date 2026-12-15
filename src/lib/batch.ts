@@ -26,6 +26,7 @@ export type BatchDetail = {
   endsOn: string;
   plannedEndsOn: string;
   archived: boolean;
+  isSample: boolean;
   cadence: "weekly" | "monthly";
   programme: { code: string; title: string; hours: number; modules: Module[]; about: string | null; website: string | null };
   location: string | null;
@@ -47,7 +48,7 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
   const supabase = await createClient();
   const { data: b } = await supabase
     .from("batch")
-    .select("id, name, partner_id, programme_id, starts_on, ends_on, planned_ends_on, archived, plan_cadence, location, location_maps_link, online_url, partner:partner_id(name), programme:programme_id(code, title, hours, modules, about, website)")
+    .select("id, name, partner_id, programme_id, starts_on, ends_on, planned_ends_on, archived, is_sample, plan_cadence, location, location_maps_link, online_url, partner:partner_id(name), programme:programme_id(code, title, hours, modules, about, website)")
     .eq("id", batchId)
     .maybeSingle();
   if (!b) return null;
@@ -69,6 +70,7 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
   return {
     id: b.id,
     name: b.name,
+    isSample: !!b.is_sample,
     partnerId: b.partner_id,
     partnerName: one(b.partner as { name: string } | { name: string }[] | null)?.name ?? "",
     startsOn: b.starts_on,

@@ -17,14 +17,14 @@ test.describe("Student", () => {
     // A simple home: one next step, the numbers, shortcuts and history.
     await expect(page.getByText("Your next step")).toBeVisible();
     await expect(page.getByRole("heading", { name: "My history" })).toBeVisible();
-    await expect(page.getByRole("cell", { name: "Panaah Data Analytics 2026-27" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Sample Data Analytics 2026-27" })).toBeVisible();
   });
 
   test("my details shows the batch read-only", async ({ page }) => {
     await go(page, "My details");
     await expect(page.getByRole("heading", { name: "Your batch" })).toBeVisible();
     const block = page.locator("section", { has: page.getByRole("heading", { name: "Your batch" }) });
-    await expect(block.getByText("Panaah", { exact: true })).toBeVisible();
+    await expect(block.getByText("Sample NGO", { exact: true })).toBeVisible();
     await expect(block.locator("input, select, textarea")).toHaveCount(0);
   });
 

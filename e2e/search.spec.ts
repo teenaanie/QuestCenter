@@ -15,12 +15,12 @@ test.describe("Search on lists (founder)", () => {
     await expect(main.getByRole("link", { name: "Bhavesh Shaikh" })).toHaveCount(0);
 
     await page.goto("/students?status=all");
-    await main.locator("form.list-filters").getByLabel("Partner").selectOption({ label: "Panaah" });
+    await main.locator("form.list-filters").getByLabel("Partner").selectOption({ label: "Sample NGO" });
     await main.getByRole("button", { name: "Apply filters" }).click();
     await expect(page).toHaveURL(/partner=/);
     const partnerCells = main.locator("tbody tr td:nth-child(3)");
-    await expect(partnerCells.first()).toHaveText("Panaah");
-    expect(new Set(await partnerCells.allInnerTexts())).toEqual(new Set(["Panaah"]));
+    await expect(partnerCells.first()).toHaveText("Sample NGO");
+    expect(new Set(await partnerCells.allInnerTexts())).toEqual(new Set(["Sample NGO"]));
 
     await page.goto("/students?status=all");
     await expect(main.getByText(/^Showing 50\./)).toBeVisible();
@@ -44,19 +44,19 @@ test.describe("Search on lists (founder)", () => {
     await expect(main.getByRole("cell", { name: /Meena Teacher/ })).toBeVisible();
     await expect(main.getByRole("cell", { name: /Ravi Teacher/ })).toHaveCount(0);
     await page.goto("/teachers?kind=partner");
-    await expect(main.getByRole("cell", { name: /Demo Teacher \(Panaah\)/ })).toBeVisible();
+    await expect(main.getByRole("cell", { name: /Demo Teacher \(Partner\)/ })).toBeVisible();
     await expect(main.getByRole("cell", { name: /Meena Teacher/ })).toHaveCount(0);
 
     await page.goto("/admin/partners");
     await main.getByRole("searchbox", { name: /Partner name or city/ }).fill("pana");
-    await expect(main.getByRole("link", { name: "Panaah", exact: true })).toBeVisible();
+    await expect(main.getByRole("link", { name: "Sample NGO", exact: true })).toBeVisible();
     await expect(main.getByRole("link", { name: "Sample Arts and Science College" })).toHaveCount(0);
 
     await page.goto("/admin/batches");
     await main.locator("form.list-filters").getByLabel("Programme").selectOption({ label: "TQDA-03" });
     await main.getByRole("button", { name: "Apply filters" }).click();
     await expect(main.getByRole("link", { name: "TQC Python Cohort 1" })).toBeVisible();
-    await expect(main.getByRole("link", { name: "Panaah Data Analytics 2026-27" })).toHaveCount(0);
+    await expect(main.getByRole("link", { name: "Sample Data Analytics 2026-27" })).toHaveCount(0);
   });
 
   test("Talk to Us inbox can be searched", async ({ page }) => {

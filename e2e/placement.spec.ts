@@ -19,7 +19,7 @@ test.describe("Placement team", () => {
     main = page.locator("main:visible").first();
     await expect(main.getByRole("heading", { name: "Ready students", level: 1 })).toBeVisible();
     await expect(main.locator(".stat-tile")).toHaveCount(0);
-    await expect(main.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
+    await expect(main.getByRole("heading", { name: /Sample NGO ›/ })).toBeVisible();
     await expect(main.getByRole("columnheader", { name: "Attendance" }).first()).toBeVisible();
     // Every student listed carries the ready badge; not-ready students aren't here.
     const rows = main.locator("section.card table:not(.sr-only) tbody tr");
@@ -73,14 +73,14 @@ test.describe("Placement team", () => {
   test("partner, programme and batch filters", async ({ page }) => {
     await page.goto("/placement");
     const main = page.locator("main:visible").first();
-    await main.getByLabel("Partner").selectOption("Panaah");
+    await main.getByLabel("Partner").selectOption("Sample NGO");
     await main.getByRole("button", { name: "Apply filters" }).click();
-    await expect(page).toHaveURL(/partner=Panaah/);
-    await expect(main.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
+    await expect(page).toHaveURL(/partner=Sample(\+|%20)NGO/);
+    await expect(main.getByRole("heading", { name: /Sample NGO ›/ })).toBeVisible();
     await expect(main.getByRole("heading", { name: /Sample Arts and Science College ›/ })).toHaveCount(0);
     // The interviews page keeps the chosen partner.
     await main.getByRole("link", { name: "Job interviews and offers" }).first().click();
-    await expect(page).toHaveURL(/\/placement\/interviews\?.*partner=Panaah/);
+    await expect(page).toHaveURL(/\/placement\/interviews\?.*partner=Sample(\+|%20)NGO/);
   });
 
   test("students who finished the course stay visible", async ({ page }) => {

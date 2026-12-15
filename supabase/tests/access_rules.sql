@@ -1348,3 +1348,22 @@ select pg_temp.expect('the alert never carries the question',
 select pg_temp.login('ops.demo@example.org');
 select pg_temp.expect('ops still cannot read the question', (select count(*) from public.tutor_message where question = 'I feel hopeless'), 0);
 reset role;
+
+-- ---- 0037 Sample data marker
+reset role;
+select pg_temp.expect('test people are marked sample automatically',
+  (select count(*) from public.profile where email = 'student01@example.org' and is_sample), 1);
+select pg_temp.expect('a real address is not sample',
+  (select count(*) from public.profile where email like '%@example.org' and not is_sample), 0);
+insert into public.partner_org (name, kind, is_sample) values ('Sample Test Partner', 'nonprofit', true);
+insert into public.batch (partner_id, programme_id, name, starts_on, ends_on, plan_cadence)
+select (select id from public.partner_org where name = 'Sample Test Partner'), (select id from public.programme limit 1),
+       'Sample Test Batch', current_date, current_date + 30, 'weekly';
+select pg_temp.expect('a batch under a sample partner is sample', (select count(*) from public.batch where name = 'Sample Test Batch' and is_sample), 1);
+select pg_temp.login('ops.demo@example.org');
+select pg_temp.expect('impact numbers count sample batches by default', (select ((public.impact_numbers()->>'enrolled')::int > 0)::int), 1);
+select pg_temp.expect('real-only impact numbers leave them out',
+  (select ((public.impact_numbers(null, true)->>'enrolled')::int
+         = (select count(distinct e.student_id) from public.enrolment e join public.batch b on b.id = e.batch_id
+             where e.status <> 'pending' and not b.is_sample))::int), 1);
+reset role;

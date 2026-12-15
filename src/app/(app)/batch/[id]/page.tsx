@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SampleTag } from "../../sample-tag";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole, HOME } from "@/lib/session";
@@ -52,7 +53,7 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
     <>
       <div className="stack" style={{ gap: 8 }}>
         <p className="small muted" style={{ margin: 0 }}><Link href={back}>← Back</Link></p>
-        <h1 style={{ margin: 0 }}>{b.name}</h1>
+        <h1 style={{ margin: 0 }}>{b.name}<SampleTag on={b.isSample} /></h1>
         <p className="muted" style={{ margin: 0 }}>
           {b.partnerName} · {b.programme.title} · {students.count ?? 0} student{students.count === 1 ? "" : "s"}
           {b.archived && <span className="chip warn" style={{ marginLeft: 8 }}>Archived</span>}

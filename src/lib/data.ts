@@ -24,6 +24,8 @@ export type StudentRow = {
   batchId: string;
   batchName: string;
   placementReady: boolean;
+  /** Demo data (made-up email), removed at go-live. */
+  isSample: boolean;
   background: Background;
   /** True for a student who finished the batch (alumni); only when asked for. */
   completed?: boolean;
@@ -38,7 +40,7 @@ export async function visibleStudents(opts: { batchId?: string; includeCompleted
   const supabase = await createClient();
   let query = supabase
     .from("enrolment")
-    .select("id, status, placement_ready, background, batch:batch_id(id, name), student:student_id(id, full_name, email)")
+    .select("id, status, placement_ready, background, batch:batch_id(id, name), student:student_id(id, full_name, email, is_sample)")
     .in("status", opts.includeCompleted ? ["active", "completed"] : ["active"])
     .limit(LIST_LIMIT);
   if (opts.batchId) query = query.eq("batch_id", opts.batchId);
@@ -59,6 +61,7 @@ export async function visibleStudents(opts: { batchId?: string; includeCompleted
         batchId: batch.id,
         batchName: batch.name,
         placementReady: r.placement_ready,
+        isSample: !!student.is_sample,
         background: (r.background ?? {}) as Background,
         completed: r.status === "completed",
       }];
@@ -77,13 +80,15 @@ export type BatchRow = {
   programmeCode: string;
   programmeTitle: string;
   modules: Module[];
+  /** Demo batch, removed at go-live. */
+  isSample: boolean;
 };
 
 export async function visibleBatches(): Promise<BatchRow[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("batch")
-    .select("id, name, starts_on, ends_on, plan_cadence, partner:partner_id(name), programme:programme_id(id, code, title, modules)")
+    .select("id, name, starts_on, ends_on, plan_cadence, is_sample, partner:partner_id(name), programme:programme_id(id, code, title, modules)")
     .order("name")
     .limit(LIST_LIMIT);
   if (error) throw new Error(`Couldn't load batches (${error.code})`);
@@ -102,6 +107,7 @@ export async function visibleBatches(): Promise<BatchRow[]> {
       programmeCode: programme?.code ?? "",
       programmeTitle: programme?.title ?? "",
       modules: (programme?.modules ?? []) as Module[],
+      isSample: !!b.is_sample,
     };
   });
 }

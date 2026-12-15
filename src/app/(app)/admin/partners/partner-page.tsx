@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SampleTag } from "../../sample-tag";
 import { notFound } from "next/navigation";
 import type { Me } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -65,7 +66,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
     supabase.rpc("partner_contacts", { p_partner: partnerId } as never),
     supabase.from("profile").select("id, full_name, email, active, auth_user_id, updated_at").eq("role", "teacher").eq("partner_id", partnerId).order("full_name"),
     supabase.from("partner_teacher").select("teacher:teacher_id(id, full_name, email, active, auth_user_id, updated_at)").eq("partner_id", partnerId),
-    supabase.from("batch").select("id, name, starts_on, ends_on, planned_ends_on, plan_cadence, archived, updated_at, programme_id, location, location_maps_link, online_url, programme:programme_id(code, title), enrolment(count), batch_class_slot(weekday, start_time, end_time, online), batch_resource(kind, url, active)")
+    supabase.from("batch").select("id, name, starts_on, ends_on, planned_ends_on, plan_cadence, archived, is_sample, updated_at, programme_id, location, location_maps_link, online_url, programme:programme_id(code, title), enrolment(count), batch_class_slot(weekday, start_time, end_time, online), batch_resource(kind, url, active)")
       .eq("partner_id", partnerId).eq("enrolment.status", "active").order("starts_on", { ascending: false }),
     supabase.from("programme").select("id, code, title").order("code"),
     staff ? supabase.from("profile").select("id, full_name, partner_id").eq("role", "teacher").eq("active", true).order("full_name") : Promise.resolve({ data: [] as { id: string; full_name: string; partner_id: string | null }[] }),
@@ -260,7 +261,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
             <div key={b.id} className="stack" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                 <div>
-                  <strong><Link href={`/batch/${b.id}`}>{b.name}</Link></strong> {b.archived && <span className="chip risk">archived</span>}
+                  <strong><Link href={`/batch/${b.id}`}>{b.name}</Link></strong><SampleTag on={b.is_sample} /> {b.archived && <span className="chip risk">archived</span>}
                   <div className="small muted">
                     {prog?.code} · {formatDate(b.starts_on)} to {formatDate(b.ends_on)}
                     {moved && <> (planned {formatDate(b.planned_ends_on)}; moved for holidays)</>}

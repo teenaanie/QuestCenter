@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SampleTag } from "../sample-tag";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -58,7 +59,7 @@ export default async function TeacherHome() {
         return (
           <section key={b.id} className="card stack">
             <div>
-              <h2><Link href={`/batch/${b.id}`}>{b.name}</Link></h2>
+              <h2><Link href={`/batch/${b.id}`}>{b.name}</Link><SampleTag on={b.isSample} /></h2>
               <p className="small muted">
                 {b.partnerName} · {b.programmeTitle} · {formatDate(b.startsOn)} to {formatDate(b.endsOn)} · {rows.length} students
               </p>

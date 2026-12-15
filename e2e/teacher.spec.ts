@@ -11,7 +11,7 @@ for (const who of ["teacher.panaah", "teacher.tqc"] as const) {
       await expect(page).toHaveURL(/\/teacher/);
       expect(await menu(page)).toEqual(expect.arrayContaining(["Dashboard", "Reports", "Talk to Us"]));
       await expect(page.getByText("students at risk")).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Panaah Data Analytics 2026-27" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Sample Data Analytics 2026-27" })).toBeVisible();
     });
 
     test("batch page shows programme, timetable, content and announcements", async ({ page }) => {

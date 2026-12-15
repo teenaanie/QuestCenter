@@ -15,7 +15,7 @@ test("teacher opens the batch's Google Classroom page", async ({ page }) => {
 test("partner viewer has no Classroom sync link", async ({ page }) => {
   await signIn(page, "partner.viewer");
   await page.goto("/partner/students");
-  const batchLink = page.locator("main:visible").getByRole("link", { name: /Panaah Data Analytics/ }).first();
+  const batchLink = page.locator("main:visible").getByRole("link", { name: /Sample Data Analytics/ }).first();
   if (await batchLink.count()) {
     await batchLink.click();
     await expect(page.getByRole("link", { name: "Google Classroom sync" })).toHaveCount(0);
@@ -34,8 +34,12 @@ test("a forged Google return is refused", async ({ page }) => {
 });
 
 test("Needs linking list has tick boxes and Select all (nothing is added)", async ({ page }) => {
-  await signIn(page, "teacher.panaah");
-  await page.goto("/batch/ab49c335-d443-42ee-b5bf-b6095f502031/classroom");
+  // The real Panaah batch holds the Classroom link (0037); only a founder or its own teacher can see it.
+  await signIn(page, "founder");
+  await page.goto("/admin/batches");
+  await page.locator("main:visible").getByRole("link", { name: "Panaah Data Analytics 2026-27", exact: true }).first().click();
+  await page.waitForURL(/\/batch\/[0-9a-f-]{36}$/);
+  await page.goto(`${page.url()}/classroom`);
   const main = page.locator("main:visible").first();
   await main.getByRole("heading", { name: "Google Classroom", level: 1 }).waitFor();
   const heading = main.getByRole("heading", { name: /Needs linking/ });

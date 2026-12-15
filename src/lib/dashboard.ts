@@ -19,8 +19,9 @@ export type BatchSummary = {
   englishTaken: number;
 };
 
-export async function batchSummary(): Promise<BatchSummary> {
-  const [batches, now] = await Promise.all([visibleBatches(), nowMs()]);
+export async function batchSummary(opts: { realOnly?: boolean } = {}): Promise<BatchSummary> {
+  const [all, now] = await Promise.all([visibleBatches(), nowMs()]);
+  const batches = opts.realOnly ? all.filter((b) => !b.isSample) : all;
   const reports = (await Promise.all(batches.map((b) => batchReport(b, now)))).filter((r): r is BatchReport => !!r);
   const lines = reports.flatMap((r) => r.lines);
   const att = lines.map((l) => l.attendance?.percent).filter((v): v is number => typeof v === "number");

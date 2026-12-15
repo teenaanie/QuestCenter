@@ -91,7 +91,7 @@ test.describe("Feedback forms for ops", () => {
   test("ops sees who answered each form; a teacher does not", async ({ page }) => {
     await signIn(page, "ops");
     await page.goto("/ops");
-    const batchLink = page.locator("main:visible").getByRole("link", { name: "Panaah Data Analytics 2026-27" }).first();
+    const batchLink = page.locator("main:visible").getByRole("link", { name: "Sample Data Analytics 2026-27" }).first();
     const href = await batchLink.getAttribute("href");
     const batchId = href!.match(/batch\/([0-9a-f-]{36})/)![1];
     await page.goto(`/batch/${batchId}/feedback`);
@@ -103,7 +103,7 @@ test.describe("Feedback forms for ops", () => {
 
   test("a teacher's feedback page shows no names", async ({ page }) => {
     await signIn(page, "teacher.panaah");
-    await page.getByRole("link", { name: "Panaah Data Analytics 2026-27" }).first().click();
+    await page.getByRole("link", { name: "Sample Data Analytics 2026-27" }).first().click();
     await page.getByRole("link", { name: "Feedback", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Feedback", level: 1 })).toBeVisible();
     await expect(page.getByText(/Who answered/)).toHaveCount(0);

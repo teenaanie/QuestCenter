@@ -20,7 +20,7 @@ test.describe("Operations", () => {
 
   test("placement page is read-only for ops", async ({ page }) => {
     await page.goto("/placement");
-    await expect(page.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Sample NGO ›/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Mark ready/ })).toHaveCount(0);
   });
 });

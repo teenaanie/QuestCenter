@@ -83,7 +83,7 @@ test("tutor labels an answer that isn't in TQC material", async ({ page }) => {
 test("teacher asks AI to adjust one student's plan, then discards it", async ({ page }) => {
   test.setTimeout(150_000);
   await signIn(page, "teacher.panaah");
-  await page.getByRole("link", { name: /Panaah/ }).first().click();
+  await page.getByRole("link", { name: /Sample Data Analytics/ }).first().click();
   await page.getByRole("link", { name: /Learning plan/ }).first().click();
   const adjust = page.locator("section").filter({ has: page.getByRole("heading", { name: "Adjust for one student" }) });
   await adjust.getByRole("link").first().click();

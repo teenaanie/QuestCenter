@@ -1,4 +1,5 @@
 import { FormDialog } from "../../form-dialog";
+import { SampleTag } from "../../sample-tag";
 import { UploadDialog } from "../../upload-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -27,7 +28,7 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
   const supabase = await createClient();
   const today = await todayIST();
   let q = supabase.from("batch")
-    .select("id, name, starts_on, ends_on, planned_ends_on, archived, partner:partner_id(id, name), programme:programme_id(code), enrolment(count)")
+    .select("id, name, starts_on, ends_on, planned_ends_on, archived, is_sample, partner:partner_id(id, name), programme:programme_id(code), enrolment(count)")
     .eq("enrolment.status", "active").order("starts_on", { ascending: false }).limit(limit + 1);
   if (!showArchived) q = q.eq("archived", false);
   if (search) q = q.ilike("name", `%${ilikeText(search)}%`);
@@ -95,7 +96,7 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
                 const p = one(b.partner as unknown as { id: string; name: string } | null);
                 return (
                   <tr key={b.id}>
-                    <td><Link href={`/batch/${b.id}`}>{b.name}</Link> {b.archived && <span className="chip risk">archived</span>}</td>
+                    <td><Link href={`/batch/${b.id}`}>{b.name}</Link><SampleTag on={b.is_sample} /> {b.archived && <span className="chip risk">archived</span>}</td>
                     <td>{p && <Link href={`/admin/partners/${p.id}`}>{p.name}</Link>}</td>
                     <td className="small">{one(b.programme as unknown as { code: string } | null)?.code}</td>
                     <td className="small">{formatDate(b.starts_on)} to {formatDate(b.ends_on)}{b.ends_on !== b.planned_ends_on && <div className="muted">planned {formatDate(b.planned_ends_on)}</div>}</td>

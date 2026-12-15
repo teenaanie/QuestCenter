@@ -7,7 +7,7 @@ test.describe("Upload a list", () => {
     const name = `${stamp()} upload`;
     await signIn(page, "founder");
     await page.goto("/admin/partners");
-    await page.getByRole("link", { name: "Panaah", exact: true }).first().click();
+    await page.getByRole("link", { name: "Sample NGO", exact: true }).first().click();
     const contacts = page.locator("section").filter({ has: page.getByRole("heading", { name: "2. Contacts" }) });
     await contacts.getByRole("button", { name: "Upload list" }).click();
     const dlg = page.getByRole("dialog", { name: "Upload a list of contacts" });

@@ -17,19 +17,27 @@ export const metadata: Metadata = { title: "Dashboard" };
 // prefetch; the page renders per request (loading.tsx covers the wait).
 export const instant = false;
 
-export default async function OpsHome() {
+export default async function OpsHome({ searchParams }: PageProps<"/ops">) {
   const me = await requireRole("ops", "super_admin");
   const supabase = await createClient();
+  // "Hide sample data" leaves out demo batches, partners and people (0037).
+  const realOnly = (await searchParams).sample === "hide";
+  const enrolments = () => {
+    const q = supabase.from("enrolment").select("id, batch:batch_id!inner(is_sample)", { count: "exact", head: true }).eq("status", "active");
+    return realOnly ? q.eq("batch.is_sample", false) : q;
+  };
+  const partnersQ = supabase.from("partner_org").select("id", { count: "exact", head: true }).eq("active", true).neq("kind", "tqc");
+  const teachersQ = supabase.from("profile").select("id", { count: "exact", head: true }).eq("role", "teacher").eq("active", true);
   // Counts come straight from the database (head + exact count), so they stay right past the 200-row list limit.
   const [batches, today, studentCount, readyCount, impactRes, access, summary, waiting, partnerCount, teacherCount] = await Promise.all([
-    visibleBatches(), todayIST(),
-    supabase.from("enrolment").select("id", { count: "exact", head: true }).eq("status", "active"),
-    supabase.from("enrolment").select("id", { count: "exact", head: true }).eq("status", "active").eq("placement_ready", true),
-    supabase.rpc("impact_numbers", {}),
+    visibleBatches().then((all) => (realOnly ? all.filter((b) => !b.isSample) : all)), todayIST(),
+    enrolments(),
+    enrolments().eq("placement_ready", true),
+    supabase.rpc("impact_numbers", { p_real_only: realOnly }),
     supabase.from("access_request").select("email", { count: "exact", head: true }),
-    batchSummary(), waitingCounts(me.profileId),
-    supabase.from("partner_org").select("id", { count: "exact", head: true }).eq("active", true).neq("kind", "tqc"),
-    supabase.from("profile").select("id", { count: "exact", head: true }).eq("role", "teacher").eq("active", true),
+    batchSummary({ realOnly }), waitingCounts(me.profileId),
+    realOnly ? partnersQ.eq("is_sample", false) : partnersQ,
+    realOnly ? teachersQ.eq("is_sample", false) : teachersQ,
   ]);
   const impact = impactRes.data as Impact | null;
   const ready = readyCount.count ?? 0;
@@ -48,7 +56,12 @@ export default async function OpsHome() {
 
   return (
     <>
-      <h1>Dashboard</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
+        <h1 style={{ margin: 0 }}>Dashboard</h1>
+        <p className="small" style={{ margin: 0 }}>
+          {realOnly ? <>Showing real data only · <Link href="/ops">Show sample data</Link></> : <>Includes sample data · <Link href="/ops?sample=hide">Hide sample data</Link></>}
+        </p>
+      </div>
       <section className="card stack" aria-labelledby="glance">
         <h2 id="glance" style={{ margin: 0 }}>At a glance</h2>
         <StatTiles tiles={[
@@ -67,7 +80,7 @@ export default async function OpsHome() {
       {impact && (
         <section className="card stack" aria-labelledby="impact">
           <h2 id="impact" style={{ margin: 0 }}>Impact so far</h2>
-          <p className="small muted" style={{ margin: 0 }}>Every batch, all partners. Placed counts only offers the placement team has confirmed, using each student&apos;s latest job stage.</p>
+          <p className="small muted" style={{ margin: 0 }}>{realOnly ? "Real batches only." : "Every batch, all partners, including sample data."} Placed counts only offers the placement team has confirmed, using each student&apos;s latest job stage.</p>
           <StatTiles tiles={[
             { label: "students trained", value: impact.enrolled, hint: `${impact.active} still learning` },
             { label: "completion", value: pct(impact.completed, impact.completed + impact.dropped), hint: `${impact.completed} completed, ${impact.dropped} dropped` },

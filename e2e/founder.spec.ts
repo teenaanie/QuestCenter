@@ -22,7 +22,7 @@ test.describe("Founder", () => {
 
   test("partner page walks details, contacts (with portal access), teachers and batches", async ({ page }) => {
     await page.goto("/admin/partners");
-    await page.getByRole("link", { name: "Panaah", exact: true }).first().click();
+    await page.getByRole("link", { name: "Sample NGO", exact: true }).first().click();
     await page.waitForURL(/\/admin\/partners\/[0-9a-f-]{36}/);
     for (const h of ["1. Details", "2. Contacts", "3. Teachers", "4. Batches"]) {
       await expect(page.getByRole("heading", { name: h })).toBeVisible();
@@ -30,16 +30,16 @@ test.describe("Founder", () => {
     // People who sign in for the partner are contacts with portal access; there's no separate list.
     await expect(page.getByRole("heading", { name: /People who sign in/ })).toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Portal access" })).toBeVisible();
-    const admin = page.getByRole("row").filter({ hasText: "Demo Panaah Admin" });
+    const admin = page.getByRole("row").filter({ hasText: "Demo Partner Admin" });
     await expect(admin).toContainText("Admin");
     await expect(admin).toContainText("Signed in");
-    await expect(page.getByText("Panaah Data Analytics 2026-27").first()).toBeVisible();
+    await expect(page.getByText("Sample Data Analytics 2026-27").first()).toBeVisible();
   });
 
   test("adds a contact with a phone number, then removes it", async ({ page }) => {
     const name = `${stamp()} contact`;
     await go(page, "Partners");
-    await page.getByRole("link", { name: "Panaah", exact: true }).first().click();
+    await page.getByRole("link", { name: "Sample NGO", exact: true }).first().click();
     // The form opens from the list's Add button, not under the list.
     await page.getByRole("button", { name: "+ Add contact" }).click();
     const form = page.getByRole("dialog", { name: "Add a contact" });
@@ -65,7 +65,7 @@ test.describe("Founder", () => {
     const name = `${stamp()} access`;
     const email = `e2e-access-${Date.now()}@example.org`;
     await page.goto("/admin/partners");
-    await page.getByRole("link", { name: "Panaah", exact: true }).first().click();
+    await page.getByRole("link", { name: "Sample NGO", exact: true }).first().click();
     await page.getByRole("button", { name: "+ Add contact" }).click();
     const form = page.getByRole("dialog", { name: "Add a contact" });
     await form.getByLabel("Name").fill(name);
@@ -121,14 +121,14 @@ test.describe("Founder", () => {
     await expect(page.getByRole("heading", { name: /TQDA-01/ })).toBeVisible();
     await go(page, "Teachers");
     await expect(page.getByRole("heading", { name: "Teachers", level: 1 })).toBeVisible();
-    await expect(page.getByText("Demo Teacher (Panaah)").first()).toBeVisible();
+    await expect(page.getByText("Demo Teacher (Partner)").first()).toBeVisible();
     await go(page, "Students");
     await expect(page.getByRole("heading", { name: "Students", level: 1 })).toBeVisible();
     await page.locator("main:visible").first().getByRole("searchbox", { name: /Name or email/ }).fill("Demo Student");
     await expect(page).toHaveURL(/q=Demo/);
     await expect(page.getByRole("link", { name: "Demo Student" })).toBeVisible();
     await page.goto("/placement");
-    await expect(page.getByRole("heading", { name: /Panaah ›/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Sample NGO ›/ })).toBeVisible();
   });
 
   test("sees feedback about teachers in Talk to Us", async ({ page }) => {
@@ -139,14 +139,14 @@ test.describe("Founder", () => {
   test("partner page shows About, website and Maps links; a contact gets a Maps link", async ({ page }) => {
     const name = `${stamp()} maps contact`;
     await page.goto("/admin/partners");
-    await page.getByRole("link", { name: "Panaah", exact: true }).first().click();
+    await page.getByRole("link", { name: "Sample NGO", exact: true }).first().click();
     await page.waitForURL(/\/admin\/partners\/[0-9a-f-]{36}/);
     await expect(page.locator("p").filter({ hasText: /Sample partner for the QuestConnect demo/ })).toBeVisible();
     const maps = page.getByRole("link", { name: "Open in Maps ↗" }).first();
     await expect(maps).toHaveAttribute("href", /google\.com\/maps/);
     await expect(maps).toHaveAttribute("target", "_blank");
     await expect(page.getByRole("link", { name: "Website ↗" })).toHaveAttribute("href", "https://example.org/panaah");
-    await expect(page.getByText(/Class location: Training room, Panaah centre/)).toBeVisible();
+    await expect(page.getByText(/Class location: Training room, Sample NGO centre/)).toBeVisible();
     // A contact's Maps link: a non-Google link is explained, a Google one is saved.
     await page.getByRole("button", { name: "+ Add contact" }).click();
     const form = page.getByRole("dialog", { name: "Add a contact" });

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SampleTag } from "../../sample-tag";
 import Link from "next/link";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -25,7 +26,7 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
   const kind = str(sp.kind);
   const supabase = await createClient();
   let q = supabase.from("partner_org")
-    .select("id, name, kind, city, active, batch(count), partner_contact(name, phone, email, is_primary, active)")
+    .select("id, name, kind, city, active, is_sample, batch(count), partner_contact(name, phone, email, is_primary, active)")
     .eq("batch.archived", false).order("kind").order("name").limit(limit + 1);
   if (!showArchived) q = q.eq("active", true);
   if (search) { const safe = ilikeText(search); q = q.or(`name.ilike.%${safe}%,city.ilike.%${safe}%`); }
@@ -91,7 +92,7 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
                     .find((x) => x.is_primary && x.active);
                   return (
                     <tr key={p.id}>
-                      <td><Link href={`/admin/partners/${p.id}`}>{p.name}</Link> {!p.active && <span className="chip risk">archived</span>}</td>
+                      <td><Link href={`/admin/partners/${p.id}`}>{p.name}</Link><SampleTag on={p.is_sample} /> {!p.active && <span className="chip risk">archived</span>}</td>
                       <td>{KIND[p.kind]}</td>
                       <td className="small">{p.city ?? ""}</td>
                       <td className="small">

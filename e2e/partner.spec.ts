@@ -8,7 +8,7 @@ test.describe("Partner admin (Panaah)", () => {
   test("menu and own organisation", async ({ page }) => {
     expect(await menu(page)).toEqual(expect.arrayContaining(["Dashboard", "Our students", "Our organisation", "Our teachers", "Reports"]));
     await go(page, "Our organisation");
-    await expect(page.getByRole("heading", { name: "Panaah", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sample NGO", level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Add contact" })).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Add batch" })).toBeVisible();
     // Only TQC changes the partner type or archives it.
@@ -18,9 +18,9 @@ test.describe("Partner admin (Panaah)", () => {
   test("contacts show who can sign in; an admin can't change their own access", async ({ page }) => {
     await go(page, "Our organisation");
     await expect(page.getByRole("columnheader", { name: "Portal access" })).toBeVisible();
-    const viewer = page.getByRole("row").filter({ hasText: "Demo Panaah Viewer" });
+    const viewer = page.getByRole("row").filter({ hasText: "Demo Partner Viewer" });
     await expect(viewer).toContainText("Viewer");
-    const self = page.getByRole("row").filter({ hasText: "Demo Panaah Admin" });
+    const self = page.getByRole("row").filter({ hasText: "Demo Partner Admin" });
     await self.getByRole("button", { name: "Edit" }).click();
     const dlg = page.getByRole("dialog", { name: "Edit contact" });
     await expect(dlg.getByText("you can't change your own")).toBeVisible();
@@ -29,7 +29,7 @@ test.describe("Partner admin (Panaah)", () => {
 
   test("sees only Panaah students", async ({ page }) => {
     await go(page, "Our students");
-    await expect(page.locator("main:visible").getByRole("heading", { name: "Panaah Data Analytics 2026-27" })).toBeVisible();
+    await expect(page.locator("main:visible").getByRole("heading", { name: "Sample Data Analytics 2026-27" })).toBeVisible();
     await expect(page.getByText("College Data Analytics 2026-28")).toHaveCount(0);
   });
 
@@ -42,8 +42,8 @@ test.describe("Partner admin (Panaah)", () => {
 
   test("can open the batch's students page and the join link", async ({ page }) => {
     await go(page, "Our organisation");
-    await page.getByRole("link", { name: "Panaah Data Analytics 2026-27" }).first().click();
-    await expect(page.getByRole("heading", { name: "Panaah Data Analytics 2026-27" })).toBeVisible();
+    await page.getByRole("link", { name: "Sample Data Analytics 2026-27" }).first().click();
+    await expect(page.getByRole("heading", { name: "Sample Data Analytics 2026-27" })).toBeVisible();
   });
 
   test("edits details with About, website and a Maps link; a bad link is explained", async ({ page }) => {
@@ -66,7 +66,7 @@ test.describe("Partner admin (Panaah)", () => {
     const edit = page.getByRole("button", { name: "Edit", exact: true }).last();
     await edit.click();
     const dlg = page.getByRole("dialog", { name: "Edit batch" });
-    await expect(dlg.getByLabel("Class location (optional)")).toHaveValue(/Panaah centre/);
+    await expect(dlg.getByLabel("Class location (optional)")).toHaveValue(/Sample NGO centre/);
     await expect(dlg.getByLabel("Google Maps link for the class (optional)")).toHaveValue(/google\.com\/maps/);
     await dlg.getByRole("button", { name: "Close" }).click();
   });
@@ -77,10 +77,10 @@ test.describe("Partner viewer (Panaah)", () => {
 
   test("reads but cannot change anything", async ({ page }) => {
     await go(page, "Our organisation");
-    await expect(page.getByRole("heading", { name: "Panaah", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sample NGO", level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Add contact" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "+ Add batch" })).toHaveCount(0);
-    await expect(page.getByRole("row").filter({ hasText: "Demo Panaah Admin" })).toContainText("Signed in");
+    await expect(page.getByRole("row").filter({ hasText: "Demo Partner Admin" })).toContainText("Signed in");
   });
 
   test("sees a student's details read-only", async ({ page }) => {
@@ -97,7 +97,7 @@ test.describe("Partner admin (college)", () => {
 
   test("never sees Panaah's data", async ({ page }) => {
     await go(page, "Our students");
-    await expect(page.getByText("Panaah Data Analytics 2026-27")).toHaveCount(0);
+    await expect(page.getByText("Sample Data Analytics 2026-27")).toHaveCount(0);
     await page.goto("/admin/partners");
     await expect(page).not.toHaveURL(/\/admin\/partners/);
   });

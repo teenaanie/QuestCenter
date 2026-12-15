@@ -5,9 +5,9 @@ import { signIn, type Who } from "./helpers";
 // details, "My profile" and Sign out.
 const PEOPLE: [Who, RegExp, RegExp][] = [
   ["founder", /Founder/, /The Quest Center/],
-  ["teacher.panaah", /Teacher/, /Panaah/],
-  ["partner.panaah", /Partner admin/, /Panaah/],
-  ["student", /Student/, /Panaah/],
+  ["teacher.panaah", /Teacher/, /Sample NGO/],
+  ["partner.panaah", /Partner admin/, /Sample NGO/],
+  ["student", /Student/, /Sample NGO/],
 ];
 
 for (const [who, role, org] of PEOPLE) {

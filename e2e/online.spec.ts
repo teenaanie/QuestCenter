@@ -3,7 +3,7 @@ import { signIn } from "./helpers";
 
 // Online classes (PRD D55): the batch's Meet link, a Join button, WhatsApp
 // reminders written for the teacher, and the Google Meet attendance check.
-const B = "ab49c335-d443-42ee-b5bf-b6095f502031"; // Panaah Data Analytics 2026-27 (demo batch)
+const B = "ab49c335-d443-42ee-b5bf-b6095f502031"; // Sample Data Analytics 2026-27 (demo batch)
 const LINK = "https://meet.google.com/tqc-demo-qcx";
 
 test.describe("Online class", () => {

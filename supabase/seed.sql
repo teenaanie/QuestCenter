@@ -118,3 +118,7 @@ insert into public.ai_price (provider, model, input_per_mtok, output_per_mtok, c
   ('anthropic', 'claude-haiku-5-5',  0.10,  0.50, 0.01, 'USD', '2026-12-01'),
   ('anthropic', 'claude-sonnet-5-5', 2.00, 10.00, 0.10, 'USD', '2026-12-01'),
   ('anthropic', 'claude-opus-5-5',   4.00, 20.00, 0.20, 'USD', '2026-12-01');
+
+-- Sample data marker (0037): every seeded partner except TQC and Panaah, and every seeded batch, is sample.
+update public.partner_org set is_sample = true where kind <> 'tqc' and name <> 'Panaah';
+update public.batch set is_sample = true;

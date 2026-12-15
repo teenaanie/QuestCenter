@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SampleTag } from "./sample-tag";
 import type { StudentRow } from "@/lib/data";
 
 /** One table for every role that lists students, so they all read the same way. */
@@ -31,7 +32,7 @@ export function StudentsTable({
         <tbody>
           {rows.map((r) => (
             <tr key={r.enrolmentId}>
-              <td>{linkDetails ? <Link href={`/students/${r.studentId}/details`}>{r.name}</Link> : r.name}</td>
+              <td>{linkDetails ? <Link href={`/students/${r.studentId}/details`}>{r.name}</Link> : r.name}<SampleTag on={r.isSample} /></td>
               {showBatch && <td className="small">{r.batchName}</td>}
               <td className="small">{[r.background.degree, r.background.year].filter(Boolean).join(", ") || "-"}</td>
               <td className="small">{r.background.english_level ?? "-"}</td>

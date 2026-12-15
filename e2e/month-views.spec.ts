@@ -68,7 +68,7 @@ test.describe("Operations", () => {
   });
 
   test("downloads attendance, students and job interviews as CSV", async ({ page }) => {
-    const id = await batchIdByName(page, "Panaah Data Analytics 2026-27");
+    const id = await batchIdByName(page, "Sample Data Analytics 2026-27");
     for (const [url, header] of [
       [`/batch/${id}/attendance/export?month=2026-12`, '"Student","Email"'],
       [`/batch/${id}/attendance/export`, '"Date","Topic","Online","Student","Email","Status"'],
