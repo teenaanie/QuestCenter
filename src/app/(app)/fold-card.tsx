@@ -3,8 +3,9 @@ import { useEffect, useId, useState } from "react";
 
 /**
  * A card that folds away (accordion). The title stays visible with a count, so
- * people can see there is more on the page. Each card remembers, on this device,
- * whether it was last left open or closed. A link to an element inside it opens it.
+ * people can see there is more on the page. Every section starts closed each
+ * time a page loads (nothing is remembered between visits), so a long page
+ * reads as a short list of headings. A link to an element inside it opens it.
  */
 export function FoldCard({ id, title, count, defaultOpen = false, actions, children }: {
   /** Stable name for remembering open/closed, e.g. "batch-content". */
@@ -16,25 +17,25 @@ export function FoldCard({ id, title, count, defaultOpen = false, actions, child
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  // defaultOpen is kept for older call sites but no longer opens a section.
+  void defaultOpen;
+  const [open, setOpen] = useState(false);
   const bodyId = useId();
-  const key = `fold:${id}`;
+  // Only the end-to-end tests set this (to see every section open); the app never writes it.
+  const key = `fold-test:${id}`;
 
   /* eslint-disable react-hooks/set-state-in-effect -- restoring the saved open/closed state once, after mount */
   useEffect(() => {
-    const saved = window.localStorage.getItem(key);
+    const saved = window.localStorage.getItem(key) ?? window.sessionStorage.getItem(key);
     const hash = window.location.hash.slice(1);
     const holdsTarget = !!hash && !!document.getElementById(bodyId)?.querySelector(`#${CSS.escape(hash)}`);
     if (holdsTarget) setOpen(true);
-    else if (saved === "1" || saved === "0") setOpen(saved === "1");
+    else if (saved === "1") setOpen(true);
   }, [key, bodyId]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   function toggle() {
-    setOpen((o) => {
-      window.localStorage.setItem(key, o ? "0" : "1");
-      return !o;
-    });
+    setOpen((o) => !o);
   }
 
   return (

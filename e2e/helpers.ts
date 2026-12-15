@@ -30,7 +30,7 @@ async function openAllFolds(page: Page) {
     const get = Storage.prototype.getItem;
     Storage.prototype.getItem = function (key: string) {
       const v = get.call(this, key);
-      if (this !== window.localStorage || !key.startsWith("fold:") || v !== null) return v;
+      if (this !== window.localStorage || !key.startsWith("fold-test:") || v !== null) return v;
       return get.call(window.sessionStorage, "e2e:keep-folds") === "1" ? null : "1";
     };
   });
