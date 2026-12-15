@@ -15,7 +15,7 @@ export default async function MyPlan() {
   const [b] = await studentBatches(me);
   const batch = b ? await getBatch(b.id) : null;
   const [plan, materials] = batch
-    ? await Promise.all([planForStudent(batch, me.profileId), materialsByModule(batch.programmeId, batch.modules.map((m) => m.title))])
+    ? await Promise.all([planForStudent(batch, me.profileId), materialsByModule(batch.programmeIds, batch.modules.map((m) => m.title))])
     : [null, undefined];
 
   if (!batch || !plan) {

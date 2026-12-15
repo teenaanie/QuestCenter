@@ -69,7 +69,7 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
             <FormDialog label="Edit batch details" title={`Edit ${b.name}`} variant="secondary" small>
               <ActionForm action={saveBatch} hidden={{ batch: b.id, partner: b.partnerId, seen_at: b.updatedAt }} label="Save batch">
                 <BatchFields programmes={programmes.data ?? []} v={{
-                  name: b.name, programme_id: b.programmeId, starts_on: b.startsOn, planned_ends_on: b.plannedEndsOn, plan_cadence: b.cadence,
+                  name: b.name, programme_ids: b.programmeIds, starts_on: b.startsOn, planned_ends_on: b.plannedEndsOn, plan_cadence: b.cadence,
                   classroom: b.classroomUrl ?? "", slots: b.slots, location: b.location, location_maps_link: b.locationMapsLink, online_url: b.onlineUrl,
                 }} />
               </ActionForm>
@@ -116,19 +116,27 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
 
       <section className="card stack">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-          <h2 style={{ margin: 0 }}>Programme</h2>
-          {isStaffMe && <Link className="small" href={`/programmes#programme-${b.programme.code}`}>Edit programme and modules ↗</Link>}
+          <h2 style={{ margin: 0 }}>{b.programmes.length > 1 ? `Programmes (${b.programmes.length})` : "Programme"}</h2>
+          {isStaffMe && b.programmes.length === 1 && <Link className="small" href={`/programmes#programme-${b.programme.code}`}>Edit programme and modules ↗</Link>}
         </div>
         <p className="small muted" style={{ margin: 0 }}>
-          {b.programme.code} · {b.programme.title} · about {b.programme.hours} hours
+          {b.programmes.length > 1 ? `${b.programme.title} · about ${b.programme.hours} hours in all` : `${b.programme.code} · ${b.programme.title} · about ${b.programme.hours} hours`}
           {currentUnit && <> · this {plan?.cadence === "weekly" ? "week" : "month"}: <strong>{currentUnit.title}</strong></>}
         </p>
-        <ProgrammeAbout b={b} />
-        {b.programme.modules.length === 0 ? (
+        {b.programmes.map((p) => (
+          <div key={p.id} className="stack" style={{ gap: 6 }}>
+            {b.programmes.length > 1 && (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--line)", paddingTop: 8 }}>
+                <h3 style={{ margin: 0 }}>{p.code} · {p.title} <span className="muted small">· about {p.hours} hours</span></h3>
+                {isStaffMe && <Link className="small" href={`/programmes#programme-${p.code}`}>Edit programme and modules ↗</Link>}
+              </div>
+            )}
+            <ProgrammeAbout p={p} />
+        {p.modules.length === 0 ? (
           <p className="muted small" style={{ margin: 0 }}>No modules listed for this programme yet.</p>
         ) : (
           <ol className="stack" style={{ paddingLeft: 20, margin: 0, gap: 6 }}>
-            {b.programme.modules.map((m) => {
+            {p.modules.map((m) => {
               const now = currentUnit?.moduleTitle === m.title;
               return (
                 <li key={m.title} aria-current={now ? "step" : undefined}
@@ -141,6 +149,8 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
             })}
           </ol>
         )}
+          </div>
+        ))}
       </section>
 
       <ClassroomModules batchId={b.id} />

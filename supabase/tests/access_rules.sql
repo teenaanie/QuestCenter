@@ -1398,3 +1398,33 @@ select pg_temp.expect('a student sees no Classroom teachers list',
   (select count(*) from public.classroom_teacher_status((select e.batch_id from public.enrolment e join public.profile s on s.id = e.student_id where s.email = 'student01@example.org' limit 1))), 0);
 select pg_temp.expect('a student cannot read the Classroom teachers table', (select count(*) from public.classroom_teacher), 0);
 reset role;
+
+-- ---- 0041 Several programmes per batch
+reset role;
+select pg_temp.expect('every batch lists its main programme',
+  (select count(*) from public.batch b where not exists (select 1 from public.batch_programme bp where bp.batch_id = b.id and bp.programme_id = b.programme_id)), 0);
+create temp table t_bp as
+  select e.batch_id as b, (select programme_id from public.batch where id = e.batch_id) as main,
+         (select id from public.programme p where p.id <> (select programme_id from public.batch where id = e.batch_id) order by code limit 1) as extra
+    from public.enrolment e join public.profile s on s.id = e.student_id where s.email = 'student01@example.org' limit 1;
+grant select on t_bp to authenticated;
+select pg_temp.login('ops.demo@example.org');
+select public.set_batch_programmes((select b from t_bp), array[(select extra from t_bp), (select main from t_bp)]);
+select pg_temp.expect('ops gives a batch two programmes',
+  (select count(*) from public.batch_programme where batch_id = (select b from t_bp)), 2);
+select pg_temp.expect('the first one becomes the main programme',
+  (select count(*) from public.batch where id = (select b from t_bp) and programme_id = (select extra from t_bp)), 1);
+reset role;
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('a student sees both programmes of their batch',
+  (select count(*) from public.batch_programme where batch_id = (select b from t_bp)), 2);
+select pg_temp.expect_refused('a student cannot change programmes',
+  $q$select public.set_batch_programmes((select b from t_bp), array[(select main from t_bp)])$q$);
+reset role;
+select pg_temp.login('ops.demo@example.org');
+select pg_temp.expect_refused('a batch needs at least one programme',
+  $q$select public.set_batch_programmes((select b from t_bp), array[]::uuid[])$q$);
+select public.set_batch_programmes((select b from t_bp), array[(select main from t_bp)]);
+select pg_temp.expect('back to one programme',
+  (select count(*) from public.batch_programme where batch_id = (select b from t_bp)), 1);
+reset role;

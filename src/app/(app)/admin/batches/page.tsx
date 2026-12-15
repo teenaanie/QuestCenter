@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { nestedProgrammes } from "@/lib/batch-programmes";
 import { formatDate, todayIST } from "@/lib/data";
 import { searchText, rowLimit, ilikeText, moreHref, clearHref, str } from "@/lib/list-params";
 import { ListSearch } from "../../list-search";
@@ -28,12 +29,16 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
   const supabase = await createClient();
   const today = await todayIST();
   let q = supabase.from("batch")
-    .select("id, name, starts_on, ends_on, planned_ends_on, archived, is_sample, partner:partner_id(id, name), programme:programme_id(code), enrolment(count)")
+    .select("id, name, starts_on, ends_on, planned_ends_on, archived, is_sample, partner:partner_id(id, name), programme:programme_id(code), batch_programme(position, programme:programme_id(code)), enrolment(count)")
     .eq("enrolment.status", "active").order("starts_on", { ascending: false }).limit(limit + 1);
   if (!showArchived) q = q.eq("archived", false);
   if (search) q = q.ilike("name", `%${ilikeText(search)}%`);
   if (partnerId) q = q.eq("partner_id", partnerId);
-  if (programmeId) q = q.eq("programme_id", programmeId);
+  if (programmeId) {
+    // Any batch that runs this programme, main or not (0041).
+    const { data: withProg } = await supabase.from("batch_programme").select("batch_id").eq("programme_id", programmeId).limit(2000);
+    q = q.in("id", (withProg ?? []).map((r) => r.batch_id));
+  }
   if (when === "running") q = q.lte("starts_on", today).gte("ends_on", today);
   if (when === "upcoming") q = q.gt("starts_on", today);
   if (when === "finished") q = q.lt("ends_on", today);
@@ -98,7 +103,7 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
                   <tr key={b.id}>
                     <td><Link href={`/batch/${b.id}`}>{b.name}</Link><SampleTag on={b.is_sample} /> {b.archived && <span className="chip risk">archived</span>}</td>
                     <td>{p && <Link href={`/admin/partners/${p.id}`}>{p.name}</Link>}</td>
-                    <td className="small">{one(b.programme as unknown as { code: string } | null)?.code}</td>
+                    <td className="small">{nestedProgrammes(b as never).map((p) => p.code).join(" + ")}</td>
                     <td className="small">{formatDate(b.starts_on)} to {formatDate(b.ends_on)}{b.ends_on !== b.planned_ends_on && <div className="muted">planned {formatDate(b.planned_ends_on)}</div>}</td>
                     <td className="small">{teachersOf.get(b.id)?.join(", ") ?? <span className="chip warn">none</span>}</td>
                     <td><Link href={`/batch/${b.id}/people`}>{(b.enrolment as { count: number }[] | null)?.[0]?.count ?? 0}</Link></td>

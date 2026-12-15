@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireStudentView } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
+import { nestedProgrammes } from "@/lib/batch-programmes";
 import { formatDate } from "@/lib/data";
 
 export const metadata: Metadata = { title: "My certificates" };
@@ -14,12 +15,14 @@ export default async function MyCertificates() {
   const me = await requireStudentView();
   const supabase = await createClient();
   const { data } = await supabase.from("enrolment")
-    .select("id, ended_on, batch:batch_id(name, starts_on, programme:programme_id(title, hours))")
+    .select("id, ended_on, batch:batch_id(name, starts_on, programme:programme_id(title, hours), batch_programme(position, programme:programme_id(title, hours)))")
     .eq("student_id", me.profileId).eq("status", "completed").order("ended_on", { ascending: false }).limit(50);
   const rows = (data ?? []).map((r) => {
-    const b = one(r.batch) as { name: string; starts_on: string; programme: unknown } | null;
-    const p = b ? (one(b.programme as never) as { title: string; hours: number | null } | null) : null;
-    return { id: r.id, endedOn: r.ended_on as string | null, batch: b?.name ?? "", startsOn: b?.starts_on ?? null, title: p?.title ?? "Course", hours: p?.hours ?? null };
+    const b = one(r.batch) as { name: string; starts_on: string; programme: unknown; batch_programme: unknown } | null;
+    const ps = nestedProgrammes(b);
+    const hours = ps.reduce((n, p) => n + (p.hours ?? 0), 0);
+    return { id: r.id, endedOn: r.ended_on as string | null, batch: b?.name ?? "", startsOn: b?.starts_on ?? null,
+      title: ps.length ? ps.map((p) => p.title).join(" + ") : "Course", hours: hours || null };
   });
 
   return (

@@ -84,13 +84,13 @@ export function ScheduleFacts({ b, nextDates }: { b: BatchDetail; nextDates: str
   );
 }
 
-/** The programme's About text and web page, for the batch page and My batch. */
-export function ProgrammeAbout({ b }: { b: BatchDetail }) {
-  if (!b.programme.about && !b.programme.website) return null;
+/** A programme's About text and web page, for the batch page and My batch. */
+export function ProgrammeAbout({ p }: { p: { about: string | null; website: string | null } }) {
+  if (!p.about && !p.website) return null;
   return (
     <>
-      {b.programme.about && <p className="programme-about" style={{ margin: 0, whiteSpace: "pre-line" }}>{b.programme.about}</p>}
-      {b.programme.website && <p className="small" style={{ margin: 0 }}><a href={b.programme.website} target="_blank" rel="noopener noreferrer">Course page ↗</a></p>}
+      {p.about && <p className="programme-about" style={{ margin: 0, whiteSpace: "pre-line" }}>{p.about}</p>}
+      {p.website && <p className="small" style={{ margin: 0 }}><a href={p.website} target="_blank" rel="noopener noreferrer">Course page ↗</a></p>}
     </>
   );
 }
@@ -101,6 +101,11 @@ export function ContentList({ b, editable }: { b: BatchDetail; editable: boolean
       <ListHead title="Batch content">
         {editable && <FormDialog label="+ Add link" title="Add a link to the batch content"><ResourceFields batchId={b.id} /></FormDialog>}
       </ListHead>
+      <p className="small muted" style={{ margin: 0 }}>
+        {editable
+          ? "Links students need beyond the programme and Google Classroom: slides folders, YouTube videos, reading or practice sites. Students see them on My batch."
+          : "Links from your teacher: slides, videos and other material for this batch."}
+      </p>
       {b.resources.length === 0 ? (
         <p className="muted small" style={{ margin: 0 }}>
           {editable ? "No links yet. Add the slides folder, videos or anything else the batch needs." : "Your teacher hasn't added any links yet."}
@@ -108,16 +113,26 @@ export function ContentList({ b, editable }: { b: BatchDetail; editable: boolean
       ) : (
         <ul className="stack" style={{ margin: 0, paddingLeft: 0, listStyle: "none", gap: 8 }}>
           {b.resources.map((r) => (
-            <li key={r.id}>
-              <span aria-hidden="true">{RESOURCE_ICON[r.kind]} </span>
-              <a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a>
-              <span className="small muted"> · {r.kind === "classroom" ? "Classroom" : RESOURCE_LABEL[r.kind]}</span>
+            <li key={r.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span>
+                <span aria-hidden="true">{RESOURCE_ICON[r.kind]} </span>
+                <a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a>
+                <span className="small muted"> · {r.kind === "classroom" ? "Classroom" : RESOURCE_LABEL[r.kind]}</span>
+              </span>
               {editable && (
-                <> {" "}<FormDialog label="Edit" title={`Edit "${r.title}"`} variant="secondary" small>
+                <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <FormDialog label="Edit" title={`Edit "${r.title}"`} variant="secondary" small>
                     <ResourceFields batchId={b.id} resource={r} />
-                    <ActionForm action={removeResource} hidden={{ batch: b.id, resource: r.id }} label="Remove link"
-                      confirm={`Remove "${r.title}" from the batch content?`} />
-                </FormDialog></>
+                  </FormDialog>
+                  {r.kind === "classroom" ? (
+                    <span className="small muted" title="Change or clear it under Edit batch details">Set in batch details</span>
+                  ) : (
+                    <FormDialog label="Remove" title={`Remove "${r.title}"?`} variant="secondary" small>
+                      <p style={{ margin: 0 }}>Students will no longer see this link. You can add it again later.</p>
+                      <ActionForm action={removeResource} hidden={{ batch: b.id, resource: r.id }} label="Remove link" />
+                    </FormDialog>
+                  )}
+                </span>
               )}
             </li>
           ))}

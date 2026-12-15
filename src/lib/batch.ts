@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Me } from "@/lib/session";
 import type { Module } from "@/lib/data";
 import { breaksFor, type BreakRow } from "@/lib/plans";
+import { programmesFor, combine, type ProgrammeInfo } from "@/lib/batch-programmes";
 import { nextClass, type ClassSlot } from "@/lib/schedule";
 import { reminderText, waLink } from "@/lib/whatsapp";
 
@@ -30,7 +31,11 @@ export type BatchDetail = {
   programmeId: string;
   updatedAt: string;
   cadence: "weekly" | "monthly";
+  /** All of the batch's programmes combined: names joined, hours added, modules in order. */
   programme: { code: string; title: string; hours: number; modules: Module[]; about: string | null; website: string | null };
+  /** Each programme on its own, main first (0041). */
+  programmes: ProgrammeInfo[];
+  programmeIds: string[];
   location: string | null;
   locationMapsLink: string | null;
   teachers: BatchTeacher[];
@@ -55,18 +60,22 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
     .maybeSingle();
   if (!b) return null;
 
-  const [teachers, slots, resources, announcements] = await Promise.all([
+  const [teachers, slots, resources, announcements, progs] = await Promise.all([
     supabase.from("batch_teacher").select("is_lead, teacher:teacher_id(id, full_name)").eq("batch_id", b.id),
     supabase.from("batch_class_slot").select("weekday, start_time, end_time, online").eq("batch_id", b.id).order("weekday"),
     supabase.from("batch_resource").select("id, kind, title, url").eq("batch_id", b.id).eq("active", true).order("sort").limit(50),
     supabase.from("announcement").select("id, title, body, created_at, poster:posted_by(full_name)").eq("batch_id", b.id)
       .order("created_at", { ascending: false }).limit(10),
+    programmesFor([b.id]),
   ]);
-  const programme = one(b.programme) as { code: string; title: string; hours: number; modules: Module[]; about: string | null; website: string | null } | undefined;
+  const main = one(b.programme) as { code: string; title: string; hours: number; modules: Module[]; about: string | null; website: string | null } | undefined;
+  const list: ProgrammeInfo[] = progs.get(b.id) ?? (main ? [{ id: b.programme_id, ...main }] : []);
+  const combined = combine(list);
+  const programme = { code: combined.code, title: combined.title, hours: combined.hours, modules: combined.modules, about: main?.about ?? null, website: main?.website ?? null };
   const all = (resources.data ?? []) as Resource[];
   const breaks = await breaksFor({
     id: b.id, name: b.name, startsOn: b.starts_on, endsOn: b.ends_on, cadence: b.plan_cadence, partnerId: b.partner_id, programmeId: b.programme_id,
-    programmeTitle: programme?.title ?? "", programmeCode: programme?.code ?? "", modules: programme?.modules ?? [],
+    programmeIds: combined.ids, programmeTitle: programme.title, programmeCode: programme.code, modules: programme.modules,
   });
 
   return {
@@ -82,10 +91,9 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
     plannedEndsOn: b.planned_ends_on ?? b.ends_on,
     archived: b.archived,
     cadence: b.plan_cadence,
-    programme: {
-      code: programme?.code ?? "", title: programme?.title ?? "", hours: programme?.hours ?? 0, modules: programme?.modules ?? [],
-      about: programme?.about ?? null, website: programme?.website ?? null,
-    },
+    programme,
+    programmes: list,
+    programmeIds: combined.ids,
     location: b.location ?? null,
     locationMapsLink: b.location_maps_link ?? null,
     teachers: (teachers.data ?? []).flatMap((r) => {

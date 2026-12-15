@@ -196,4 +196,12 @@ test("founder edits a batch from its own page; class times add and remove; progr
   await expect(days).toHaveCount(before + 1);
   await dlg.getByRole("button", { name: `Remove class time ${before + 1}` }).click();
   await expect(days).toHaveCount(before);
+  // Programmes are tick boxes now; the batch's own are ticked.
+  await expect(dlg.getByText("Programmes (tick one or more)")).toBeVisible();
+  expect(await dlg.locator('input[name="programmes"]:checked').count()).toBeGreaterThan(0);
+  // Saving without changes keeps every saved class day on screen (it used to go blank).
+  const daysBefore = await days.evaluateAll((els) => els.map((e) => (e as HTMLSelectElement).value));
+  await dlg.getByRole("button", { name: "Save batch" }).click();
+  await expect(dlg.getByText("Batch saved.")).toBeVisible();
+  await expect.poll(() => days.evaluateAll((els) => els.map((e) => (e as HTMLSelectElement).value))).toEqual(daysBefore);
 });

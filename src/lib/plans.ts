@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod/v4";
 import { createClient } from "@/lib/supabase/server";
+import { programmesFor, combine } from "@/lib/batch-programmes";
 import { structured } from "@/lib/ai";
 import { spreadModules } from "@/lib/plan-spread";
 import { getSetting, type Module, type Background } from "@/lib/data";
@@ -66,6 +67,8 @@ function describeMix(rows: { background: Background }[]): Mix {
 
 export type BatchInfo = {
   id: string; name: string; startsOn: string; endsOn: string; cadence: Cadence; partnerId: string; programmeId: string;
+  /** Every programme the batch runs, main first (0041). Modules follow this order. */
+  programmeIds: string[];
   programmeTitle: string; programmeCode: string; modules: Module[];
 };
 
@@ -78,10 +81,12 @@ export async function getBatch(batchId: string): Promise<BatchInfo | null> {
     .maybeSingle();
   if (!data) return null;
   const p = Array.isArray(data.programme) ? data.programme[0] : data.programme;
+  const list = (await programmesFor([data.id])).get(data.id) ?? [];
+  const all = list.length ? combine(list) : { ids: [data.programme_id], title: p?.title ?? "", code: p?.code ?? "", modules: (p?.modules ?? []) as Module[] };
   return {
     id: data.id, name: data.name, startsOn: data.starts_on, endsOn: data.ends_on, programmeId: data.programme_id,
-    cadence: data.plan_cadence as Cadence, partnerId: data.partner_id,
-    programmeTitle: p?.title ?? "", programmeCode: p?.code ?? "", modules: (p?.modules ?? []) as Module[],
+    programmeIds: all.ids, cadence: data.plan_cadence as Cadence, partnerId: data.partner_id,
+    programmeTitle: all.title, programmeCode: all.code, modules: all.modules,
   };
 }
 

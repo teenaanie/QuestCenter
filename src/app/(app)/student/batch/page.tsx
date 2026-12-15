@@ -32,12 +32,12 @@ export default async function MyBatch() {
         )}
         <ScheduleFacts b={b} nextDates={nextDates} />
       </section>
-      {(b.programme.about || b.programme.website) && (
-        <section className="card stack">
-          <h2 style={{ margin: 0 }}>About {b.programme.title}</h2>
-          <ProgrammeAbout b={b} />
+      {b.programmes.filter((p) => p.about || p.website).map((p) => (
+        <section key={p.id} className="card stack">
+          <h2 style={{ margin: 0 }}>About {p.title}</h2>
+          <ProgrammeAbout p={p} />
         </section>
-      )}
+      ))}
       <ClassroomModules batchId={b.id} />
       <ContentList b={b} editable={false} />
       <Announcements b={b} canPost={false} />

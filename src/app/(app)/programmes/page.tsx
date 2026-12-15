@@ -21,7 +21,7 @@ export default async function Programmes() {
   // Content coverage (FR-CONT-4): what the tutor and plans can draw on, per module.
   const [chunks, videos] = await Promise.all([
     supabase.from("content_chunk").select("programme_id, module_title, source_title, source_kind, source_url").limit(5000),
-    supabase.from("batch_resource").select("title, url, batch:batch_id(programme_id)").eq("kind", "video").eq("active", true).limit(500),
+    supabase.from("batch_resource").select("title, url, batch:batch_id(programme_id, batch_programme(programme_id))").eq("kind", "video").eq("active", true).limit(500),
   ]);
   const transcribed = new Set((chunks.data ?? []).filter((c) => c.source_kind === "video").map((c) => c.source_url));
   function coverage(programmeId: string, moduleTitle: string) {
@@ -36,7 +36,8 @@ export default async function Programmes() {
   function videoCoverage(programmeId: string) {
     const list = (videos.data ?? []).filter((v) => {
       const b = Array.isArray(v.batch) ? v.batch[0] : v.batch;
-      return (b as { programme_id?: string } | null)?.programme_id === programmeId;
+      const bb = b as { programme_id?: string; batch_programme?: { programme_id: string }[] } | null;
+      return bb?.programme_id === programmeId || !!bb?.batch_programme?.some((x) => x.programme_id === programmeId);
     });
     const urls = [...new Set(list.map((v) => v.url))];
     return { total: urls.length, done: urls.filter((u) => transcribed.has(u)).length };

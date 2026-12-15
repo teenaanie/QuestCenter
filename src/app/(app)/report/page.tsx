@@ -27,9 +27,9 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
   const partnerFilter = typeof sp.partner === "string" ? sp.partner : "";
   const programmeFilter = typeof sp.programme === "string" ? sp.programme : "";
   const partners = [...new Set(allBatches.map((b) => b.partnerName))].sort();
-  const programmes = [...new Map(allBatches.map((b) => [b.programmeId, b.programmeCode])).entries()];
+  const programmes = [...new Map(allBatches.flatMap((b) => b.programmeList.map((p) => [p.id, p.code] as const))).entries()];
   const batches = allBatches.filter((b) => (!batchFilter || b.id === batchFilter)
-    && (!partnerFilter || b.partnerName === partnerFilter) && (!programmeFilter || b.programmeId === programmeFilter));
+    && (!partnerFilter || b.partnerName === partnerFilter) && (!programmeFilter || b.programmeIds.includes(programmeFilter)));
   // Placement follows alumni too; everyone else reports on students still learning.
   const reports = (await Promise.all(batches.map((b) => batchReport(b, now, { includeCompleted: me.role === "placement" }))))
     .filter((r): r is BatchReport => !!r);

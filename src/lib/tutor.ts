@@ -57,6 +57,8 @@ export type TutorReply = {
 export async function askTutor(opts: {
   profileId: string;
   programmeId: string;
+  /** All of the batch's programmes (0041); defaults to programmeId alone. */
+  programmeIds?: string[];
   programmeTitle: string;
   question: string;
   recent: { question: string; answer: string }[];
@@ -78,15 +80,17 @@ export async function askTutor(opts: {
   const cap = await getSetting<number>("tutor.daily_question_cap", 30);
   await checkCaps("tutor", cap);
 
-  const { data: hits, error } = await supabase.rpc("search_content", {
-    p_programme: opts.programmeId,
-    p_query: opts.question,
-    p_limit: 5,
-  });
-  if (error) console.error("search_content failed", { code: error.code });
-  const extracts = (hits ?? []) as {
-    source_title: string; heading: string | null; module_title: string | null; source_url: string | null; body: string;
-  }[];
+  // Search each of the batch's programmes, then keep the 5 best matches overall.
+  type Hit = { source_title: string; heading: string | null; module_title: string | null; source_url: string | null; body: string; rank: number };
+  const ids = opts.programmeIds?.length ? opts.programmeIds : [opts.programmeId];
+  const results = await Promise.all(ids.map((id) => supabase.rpc("search_content", { p_programme: id, p_query: opts.question, p_limit: 5 })));
+  const extracts: Hit[] = [];
+  for (const { data, error } of results) {
+    if (error) console.error("search_content failed", { code: error.code });
+    extracts.push(...((data ?? []) as Hit[]));
+  }
+  extracts.sort((a, b) => b.rank - a.rank);
+  extracts.splice(5);
 
   // Only the question, the last two exchanges and course text go to the AI: no name or other personal data.
   const history = opts.recent.slice(-2).map((m) => `Student: ${m.question}\nTutor: ${m.answer.slice(0, 600)}`).join("\n\n");

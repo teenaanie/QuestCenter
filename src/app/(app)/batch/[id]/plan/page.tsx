@@ -30,7 +30,7 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
     loadPlan(batch, { which: "draft" }),
     breaksFor(batch),
     visibleStudents({ batchId: batch.id }),
-    materialsByModule(batch.programmeId, batch.modules.map((m) => m.title)),
+    materialsByModule(batch.programmeIds, batch.modules.map((m) => m.title)),
   ]);
   const isOps = me.role === "ops" || me.role === "super_admin";
   const supabase = await createClient();

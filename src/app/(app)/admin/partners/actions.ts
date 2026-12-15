@@ -218,7 +218,7 @@ const SLOT_ROWS = 7;
 const BatchForm = z.object({
   batch: z.uuid().optional().or(z.literal("").transform(() => undefined)),
   partner: z.uuid("Choose a partner."),
-  programme: z.uuid("Choose a programme."),
+  programmes: z.array(z.uuid()).min(1, "Tick at least one programme.").max(6, "A batch can have up to 6 programmes."),
   name: z.string().trim().min(2, "Give the batch a name.").max(120),
   starts_on: z.iso.date("Choose a start date."),
   ends_on: z.iso.date("Choose an end date."),
@@ -253,19 +253,21 @@ function readSlots(form: FormData): { slots: { weekday: number; start: string; e
 
 export async function saveBatch(_: Result | null, form: FormData): Promise<Result> {
   await requireRole(...WHO);
-  const p = BatchForm.safeParse(Object.fromEntries(form));
+  const p = BatchForm.safeParse({ ...Object.fromEntries(form), programmes: [...new Set(form.getAll("programmes").map(String))] });
   if (!p.success) return first(p.error);
   const s = readSlots(form);
   if ("error" in s) return { ok: false, message: s.error };
   const d = p.data;
   const supabase = await createClient();
   const { data: id, error } = await supabase.rpc("save_batch", {
-    p_batch: d.batch ?? null, p_partner: d.partner, p_programme: d.programme, p_name: d.name,
+    p_batch: d.batch ?? null, p_partner: d.partner, p_programme: d.programmes[0], p_name: d.name,
     p_starts: d.starts_on, p_ends: d.ends_on, p_cadence: d.cadence, p_classroom_url: d.classroom_url,
     p_slots: s.slots, p_seen_at: d.seen_at,
   } as never);
   const r = say(error, "The batch couldn't be saved.");
   if (!r.ok) return r;
+  const g = await supabase.rpc("set_batch_programmes", { p_batch: id, p_programmes: d.programmes } as never);
+  if (g.error) { refresh(d.partner); return { ok: false, message: `Batch saved, but not its programmes: ${say(g.error, "check them").message}` }; }
   if (form.has("online_url")) {
     const url = String(form.get("online_url") ?? "").trim();
     const o = await supabase.rpc("set_batch_online", { p_batch: id, p_url: url || null } as never);

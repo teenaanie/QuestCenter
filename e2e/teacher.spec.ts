@@ -18,6 +18,7 @@ for (const who of ["teacher.panaah", "teacher.tqc"] as const) {
       await page.getByRole("link", { name: "Open batch" }).first().click();
       await expect(page.getByRole("heading", { name: "Programme" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Batch content" })).toBeVisible();
+      await expect(page.getByText(/Links students need beyond the programme and Google Classroom/)).toBeVisible();
       await expect(page.getByRole("heading", { name: "Announcements" })).toBeVisible();
     });
 

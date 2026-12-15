@@ -29,9 +29,9 @@ export async function loadPlacement(sp: Search): Promise<PlacementData> {
   const now = await nowMs();
   const [allBatches, allInterviews] = await Promise.all([visibleBatches(), placementInterviews()]);
   const partners = [...new Set(allBatches.map((b) => b.partnerName))].sort();
-  const programmes = [...new Map(allBatches.map((b) => [b.programmeId, `${b.programmeCode} · ${b.programmeTitle}`])).entries()];
+  const programmes = [...new Map(allBatches.flatMap((b) => b.programmeList.map((p) => [p.id, `${p.code} · ${p.title}`] as const))).entries()];
   const batches = allBatches.filter((b) => (!filters.batch || b.id === filters.batch)
-    && (!filters.partner || b.partnerName === filters.partner) && (!filters.programme || b.programmeId === filters.programme));
+    && (!filters.partner || b.partnerName === filters.partner) && (!filters.programme || b.programmeIds.includes(filters.programme)));
   const reports = (await Promise.all(batches.map((b) => batchReport(b, now, { includeCompleted: true }))))
     .filter((r): r is BatchReport => !!r && r.lines.length > 0)
     .sort((a, b) => a.partnerName.localeCompare(b.partnerName) || a.batchName.localeCompare(b.batchName));

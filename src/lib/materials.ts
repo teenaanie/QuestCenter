@@ -7,11 +7,12 @@ export type Material = { title: string; url: string | null; kind: string };
  * TQC material for each programme module, from the tutor's indexed content (FR-PLAN-4).
  * One entry per source document, slides and notebooks first.
  */
-export async function materialsByModule(programmeId: string, moduleTitles: string[]) {
+export async function materialsByModule(programmeIds: string | string[], moduleTitles: string[]) {
+  const ids = Array.isArray(programmeIds) ? programmeIds : [programmeIds];
   const supabase = await createClient();
   const { data } = await supabase
     .from("content_chunk").select("module_title, source_title, source_kind, source_url")
-    .eq("programme_id", programmeId).limit(2000);
+    .in("programme_id", ids).limit(2000);
   const order = ["video", "slides", "notebook", "notes", "assignment", "curriculum"];
   const out = new Map<string, Material[]>();
   for (const m of moduleTitles) {

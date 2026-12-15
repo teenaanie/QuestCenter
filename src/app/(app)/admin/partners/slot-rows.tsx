@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const MAX_SLOTS = 7;
@@ -23,16 +23,28 @@ export function SlotRows({ initial }: { initial?: Slot[] }) {
     })),
   );
   const [next, setNext] = useState(rows.length);
+  // React resets a form after its action runs. A reset puts each Day list back to
+  // "Choose…" on screen while the saved day stays in state, so the day looked lost.
+  // Redraw the rows after a reset so the screen shows the saved values again.
+  const box = useRef<HTMLFieldSetElement>(null);
+  const [gen, setGen] = useState(0);
+  useEffect(() => {
+    const form = box.current?.form;
+    if (!form) return;
+    const onReset = () => setTimeout(() => setGen((g) => g + 1), 0);
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
   const set = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const sig = (r: Row) => `${r.day}|${r.start}|${r.end}`;
   const dupes = new Set(rows.filter((r, i) => r.day && rows.findIndex((x) => sig(x) === sig(r)) !== i).map((r) => r.key));
 
   return (
-    <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+    <fieldset ref={box} style={{ border: 0, padding: 0, margin: 0 }}>
       <legend className="small"><strong>Weekly class times</strong></legend>
       <p className="small muted" style={{ margin: "2px 0 6px" }}>One row for each class in the week, for example Monday 10:00–12:00 and Thursday 10:00–12:00. Leave it empty if the times aren&apos;t fixed yet.</p>
       {rows.map((r, i) => (
-        <div key={r.key} style={{ display: "grid", gridTemplateColumns: "minmax(110px,1.3fr) 1fr 1fr auto", gap: 8, alignItems: "end", marginTop: i ? 10 : 0 }}>
+        <div key={`${gen}-${r.key}`} style={{ display: "grid", gridTemplateColumns: "minmax(110px,1.3fr) 1fr 1fr auto", gap: 8, alignItems: "end", marginTop: i ? 10 : 0 }}>
           <label className="small">Day
             <select name={`slot_day_${i}`} aria-label={`Class ${i + 1} day`} value={r.day} onChange={(e) => set(r.key, { day: e.target.value })}>
               <option value="">Choose…</option>

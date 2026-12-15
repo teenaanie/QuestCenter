@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST as scheduleToday } from "@/lib/schedule";
+import { programmesFor, combine } from "@/lib/batch-programmes";
 
 /**
  * Reads used by more than one page. Every query runs as the signed-in person,
@@ -77,6 +78,10 @@ export type BatchRow = {
   cadence: "weekly" | "monthly";
   partnerName: string;
   programmeId: string;
+  /** Every programme the batch runs, main first (0041). */
+  programmeIds: string[];
+  /** Each programme on its own, main first. */
+  programmeList: { id: string; code: string; title: string }[];
   programmeCode: string;
   programmeTitle: string;
   modules: Module[];
@@ -93,9 +98,12 @@ export async function visibleBatches(): Promise<BatchRow[]> {
     .limit(LIST_LIMIT);
   if (error) throw new Error(`Couldn't load batches (${error.code})`);
 
+  const progs = await programmesFor((data ?? []).map((b) => b.id));
   return (data ?? []).map((b) => {
     const partner = one(b.partner);
-    const programme = one(b.programme);
+    const main = one(b.programme);
+    const list = progs.get(b.id);
+    const programme = list?.length ? { id: main?.id ?? list[0].id, ...combine(list) } : main;
     return {
       id: b.id,
       name: b.name,
@@ -104,6 +112,8 @@ export async function visibleBatches(): Promise<BatchRow[]> {
       cadence: b.plan_cadence as "weekly" | "monthly",
       partnerName: partner?.name ?? "",
       programmeId: programme?.id ?? "",
+      programmeIds: list?.length ? list.map((p) => p.id) : main ? [main.id] : [],
+      programmeList: list?.length ? list.map((p) => ({ id: p.id, code: p.code, title: p.title })) : main ? [{ id: main.id, code: main.code, title: main.title }] : [],
       programmeCode: programme?.code ?? "",
       programmeTitle: programme?.title ?? "",
       modules: (programme?.modules ?? []) as Module[],

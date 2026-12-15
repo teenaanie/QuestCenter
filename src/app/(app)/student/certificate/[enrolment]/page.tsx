@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStudentView } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
+import { nestedProgrammes } from "@/lib/batch-programmes";
 import { formatDate } from "@/lib/data";
 import { PrintButton } from "../print-button";
 
@@ -21,7 +22,7 @@ export default async function Certificate({ params }: { params: Promise<{ enrolm
   if (!/^[0-9a-f-]{36}$/.test(enrolment)) notFound();
   const supabase = await createClient();
   const { data: place } = await supabase.from("enrolment")
-    .select("id, ended_on, batch:batch_id(name, starts_on, programme:programme_id(title, hours))")
+    .select("id, ended_on, batch:batch_id(name, starts_on, programme:programme_id(title, hours), batch_programme(position, programme:programme_id(title, hours)))")
     .eq("id", enrolment).eq("student_id", me.profileId).eq("status", "completed").maybeSingle();
   if (!place) notFound();
   // Viewing as a student must not issue a certificate on their behalf.
@@ -30,8 +31,9 @@ export default async function Certificate({ params }: { params: Promise<{ enrolm
   }
   const { data: code, error } = await supabase.rpc("issue_certificate", { p_enrolment: place.id });
   if (error || typeof code !== "string") throw new Error(`Couldn't prepare the certificate (${error?.code})`);
-  const batch = one(place.batch) as { name: string; starts_on: string; programme: { title: string; hours: number | null } | { title: string; hours: number | null }[] | null } | null;
-  const programme = batch ? one(batch.programme) : null;
+  const batch = one(place.batch) as { name: string; starts_on: string; programme: unknown; batch_programme: unknown } | null;
+  const ps = nestedProgrammes(batch);
+  const programme = ps.length ? { title: ps.map((p) => p.title).join(" + "), hours: ps.reduce((n, p) => n + (p.hours ?? 0), 0) || null } : null;
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
   return (

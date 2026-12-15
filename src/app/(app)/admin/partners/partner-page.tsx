@@ -67,7 +67,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
     supabase.rpc("partner_contacts", { p_partner: partnerId } as never),
     supabase.from("profile").select("id, full_name, email, active, auth_user_id, updated_at").eq("role", "teacher").eq("partner_id", partnerId).order("full_name"),
     supabase.from("partner_teacher").select("teacher:teacher_id(id, full_name, email, active, auth_user_id, updated_at)").eq("partner_id", partnerId),
-    supabase.from("batch").select("id, name, starts_on, ends_on, planned_ends_on, plan_cadence, archived, is_sample, updated_at, programme_id, location, location_maps_link, online_url, programme:programme_id(code, title), enrolment(count), batch_class_slot(weekday, start_time, end_time, online), batch_resource(kind, url, active)")
+    supabase.from("batch").select("id, name, starts_on, ends_on, planned_ends_on, plan_cadence, archived, is_sample, updated_at, programme_id, location, location_maps_link, online_url, programme:programme_id(code, title), batch_programme(position, programme_id, programme:programme_id(code, title)), enrolment(count), batch_class_slot(weekday, start_time, end_time, online), batch_resource(kind, url, active)")
       .eq("partner_id", partnerId).eq("enrolment.status", "active").order("starts_on", { ascending: false }),
     supabase.from("programme").select("id, code, title").order("code"),
     staff ? supabase.from("profile").select("id, full_name, partner_id").eq("role", "teacher").eq("active", true).order("full_name") : Promise.resolve({ data: [] as { id: string; full_name: string; partner_id: string | null }[] }),
@@ -254,7 +254,12 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
             
 </FormDialog>)}</ListHead>
         {(batches.data ?? []).length ? (batches.data ?? []).map((b) => {
-          const prog = one(b.programme as unknown as { code: string; title: string } | null);
+          const progList = ((b.batch_programme ?? []) as unknown as { position: number; programme_id: string; programme: { code: string; title: string } | { code: string; title: string }[] | null }[])
+            .sort((x, y) => x.position - y.position);
+          const progNames = progList.map((x) => one(x.programme)).filter(Boolean) as { code: string; title: string }[];
+          const main = one(b.programme as unknown as { code: string; title: string } | null);
+          const prog = progNames.length ? { code: progNames.map((x) => x.code).join(" + "), title: progNames.map((x) => x.title).join(" + ") } : main;
+          const programmeIds = progList.length ? progList.map((x) => x.programme_id) : [b.programme_id];
           const slots = ((b.batch_class_slot ?? []) as { weekday: number; start_time: string; end_time: string; online: boolean }[]).sort((x, y) => x.weekday - y.weekday);
           const classroom = ((b.batch_resource ?? []) as { kind: string; url: string; active: boolean }[]).find((r) => r.kind === "classroom" && r.active)?.url ?? "";
           const moved = b.ends_on !== b.planned_ends_on;
@@ -283,7 +288,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
               {canEdit && (
                 <FormDialog label="Edit" title="Edit batch" variant="secondary" small>
                     <ActionForm action={saveBatch} hidden={{ batch: b.id, partner: partner.id, seen_at: b.updated_at }} label="Save batch">
-                      <BatchFields programmes={programmes.data ?? []} v={{ ...b, planned_ends_on: b.planned_ends_on, classroom, slots, location: b.location, location_maps_link: b.location_maps_link, online_url: b.online_url }} />
+                      <BatchFields programmes={programmes.data ?? []} v={{ ...b, programme_ids: programmeIds, planned_ends_on: b.planned_ends_on, classroom, slots, location: b.location, location_maps_link: b.location_maps_link, online_url: b.online_url }} />
                     </ActionForm>
                     <div style={{ paddingTop: 8 }}>
                       <ActionForm action={setBatchArchived} hidden={{ batch: b.id, partner: partner.id, archived: b.archived ? "0" : "1" }}
@@ -359,7 +364,7 @@ function PersonFields({ v, showNotes, noQualification, notesLabel }: {
 export function BatchFields({ programmes, v, partners }: {
   programmes: { id: string; code: string; title: string }[];
   partners?: { id: string; name: string }[];
-  v?: { name: string; programme_id: string; starts_on: string; planned_ends_on: string; plan_cadence: string; classroom: string; slots: { weekday: number; start_time: string; end_time: string; online?: boolean }[];
+  v?: { name: string; programme_ids: string[]; starts_on: string; planned_ends_on: string; plan_cadence: string; classroom: string; slots: { weekday: number; start_time: string; end_time: string; online?: boolean }[];
     location?: string | null; location_maps_link?: string | null; online_url?: string | null };
 }) {
   return (
@@ -369,10 +374,7 @@ export function BatchFields({ programmes, v, partners }: {
         <SearchPicker name="partner" label="Partner" required placeholder="Type part of the partner's name"
           options={partners.map((p) => ({ id: p.id, label: p.name }))} />
       )}
-      <label className="small">Programme <select name="programme" required defaultValue={v?.programme_id ?? ""}>
-        <option value="" disabled>Choose…</option>
-        {programmes.map((p) => <option key={p.id} value={p.id}>{p.code}: {p.title}</option>)}
-      </select></label>
+      <ProgrammePicker programmes={programmes} selected={v?.programme_ids ?? []} />
       {!v && <PlanTemplate />}
       <div className="grid cols-2" style={{ gap: 8 }}>
         <label className="small">Starts <input type="date" name="starts_on" required defaultValue={v?.starts_on ?? ""} /></label>
@@ -389,5 +391,26 @@ export function BatchFields({ programmes, v, partners }: {
       <label className="small">Google Maps link for the class (optional) <input name="location_maps_link" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" defaultValue={v?.location_maps_link ?? ""} /></label>
       <SlotRows initial={v?.slots} />
     </>
+  );
+}
+
+/**
+ * Tick one or more programmes (0041). Ticked ones come first, in the batch's order,
+ * so saving keeps that order; the first ticked is the main programme.
+ */
+function ProgrammePicker({ programmes, selected }: { programmes: { id: string; code: string; title: string }[]; selected: string[] }) {
+  const rank = (id: string) => { const i = selected.indexOf(id); return i < 0 ? selected.length + 1 : i; };
+  const list = [...programmes].sort((a, b) => rank(a.id) - rank(b.id));
+  return (
+    <fieldset className="stack" style={{ gap: 4, border: "1px solid var(--line)", borderRadius: 8, padding: "8px 12px", margin: 0 }}>
+      <legend className="small">Programmes (tick one or more)</legend>
+      {list.map((p) => (
+        <label key={p.id} className="small" style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
+          <input type="checkbox" name="programmes" value={p.id} defaultChecked={selected.includes(p.id)} style={{ width: "auto" }} />
+          {p.code}: {p.title}
+        </label>
+      ))}
+      <p className="small muted" style={{ margin: 0 }}>Modules run in this order. The first ticked is the main programme.</p>
+    </fieldset>
   );
 }

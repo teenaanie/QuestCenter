@@ -29,6 +29,7 @@ export async function ask(_: AskResult | null, form: FormData): Promise<AskResul
     const reply = await askTutor({
       profileId: me.profileId,
       programmeId: batch.programmeId,
+      programmeIds: batch.programmeIds,
       programmeTitle: batch.programmeTitle,
       question: q.data,
       recent: (recent ?? []).reverse(),
