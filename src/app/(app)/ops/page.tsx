@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/session";
-import { visibleBatches, visibleStudents } from "@/lib/data";
+import { visibleBatches, todayIST } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { batchSummary, waitingCounts, pct, rupees } from "@/lib/dashboard";
 import { StatTiles } from "../stat-tiles";
@@ -20,8 +20,11 @@ export const instant = false;
 export default async function OpsHome() {
   const me = await requireRole("ops", "super_admin");
   const supabase = await createClient();
-  const [batches, students, impactRes, access, summary, waiting, partnerCount, teacherCount] = await Promise.all([
-    visibleBatches(), visibleStudents(),
+  // Counts come straight from the database (head + exact count), so they stay right past the 200-row list limit.
+  const [batches, today, studentCount, readyCount, impactRes, access, summary, waiting, partnerCount, teacherCount] = await Promise.all([
+    visibleBatches(), todayIST(),
+    supabase.from("enrolment").select("id", { count: "exact", head: true }).eq("status", "active"),
+    supabase.from("enrolment").select("id", { count: "exact", head: true }).eq("status", "active").eq("placement_ready", true),
     supabase.rpc("impact_numbers", {}),
     supabase.from("access_request").select("email", { count: "exact", head: true }),
     batchSummary(), waitingCounts(me.profileId),
@@ -29,7 +32,10 @@ export default async function OpsHome() {
     supabase.from("profile").select("id", { count: "exact", head: true }).eq("role", "teacher").eq("active", true),
   ]);
   const impact = impactRes.data as Impact | null;
-  const ready = students.filter((s) => s.placementReady).length;
+  const ready = readyCount.count ?? 0;
+  // A batch is running between its start and end dates; one not started yet is "starting soon".
+  const running = batches.filter((b) => b.startsOn <= today && today <= b.endsOn).length;
+  const upcoming = batches.filter((b) => b.startsOn > today).length;
 
   const attention = [
     { label: "Talk to Us waiting for a reply", value: waiting.talkWaiting, href: "/talk", tone: waiting.talkWaiting ? "warn" as const : undefined },
@@ -46,9 +52,9 @@ export default async function OpsHome() {
       <section className="card stack" aria-labelledby="glance">
         <h2 id="glance" style={{ margin: 0 }}>At a glance</h2>
         <StatTiles tiles={[
-        { label: "partners", value: partnerCount.count ?? 0, href: "/admin/partners" },
-        { label: "running batches", value: batches.length, href: "/admin/batches" },
-        { label: "active students", value: students.length, href: "/students" },
+        { label: "partners", value: partnerCount.count ?? 0, hint: "plus TQC's own batches", href: "/admin/partners" },
+        { label: "running batches", value: running, hint: upcoming ? `${upcoming} starting soon` : undefined, href: "/admin/batches" },
+        { label: "active students", value: studentCount.count ?? 0, href: "/students" },
         { label: "teachers", value: teacherCount.count ?? 0, href: "/teachers" },
         { label: "average attendance", value: summary.avgAttendance == null ? "–" : `${summary.avgAttendance}%`, hint: "last 4 weeks", href: "/report" },
         { label: "ready for placement", value: ready, hint: summary.suggested ? `${summary.suggested} more suggested` : undefined, href: "/placement", tone: "ok" },
