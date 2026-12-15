@@ -15,7 +15,7 @@ export default async function MyBatch() {
   const [batches, today] = await Promise.all([visibleBatches(), todayIST()]);
   const b = batches[0] ? await batchDetail(batches[0].id) : null;
   if (!b) return <NoBatch firstName={me.name.split(" ")[0]} />;
-  const nextDates = nextClassDates(b.slots, b.breaks, today, 3, b.endsOn);
+  const nextDates = nextClassDates(b.slots, b.breaks, today > b.startsOn ? today : b.startsOn, 3, b.endsOn);
 
   return (
     <>

@@ -145,7 +145,7 @@ test.describe("Founder", () => {
     const maps = page.getByRole("link", { name: "Open in Maps ↗" }).first();
     await expect(maps).toHaveAttribute("href", /google\.com\/maps/);
     await expect(maps).toHaveAttribute("target", "_blank");
-    await expect(page.getByRole("link", { name: "Website ↗" })).toHaveAttribute("href", "https://example.org/panaah");
+    await expect(page.getByRole("link", { name: "Website ↗" })).toHaveAttribute("href", "https://example.org/sample-ngo");
     await expect(page.getByText(/Class location: Training room, Sample NGO centre/)).toBeVisible();
     // A contact's Maps link: a non-Google link is explained, a Google one is saved.
     await page.getByRole("button", { name: "+ Add contact" }).click();

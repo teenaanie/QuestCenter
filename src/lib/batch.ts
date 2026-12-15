@@ -27,6 +27,8 @@ export type BatchDetail = {
   plannedEndsOn: string;
   archived: boolean;
   isSample: boolean;
+  programmeId: string;
+  updatedAt: string;
   cadence: "weekly" | "monthly";
   programme: { code: string; title: string; hours: number; modules: Module[]; about: string | null; website: string | null };
   location: string | null;
@@ -48,7 +50,7 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
   const supabase = await createClient();
   const { data: b } = await supabase
     .from("batch")
-    .select("id, name, partner_id, programme_id, starts_on, ends_on, planned_ends_on, archived, is_sample, plan_cadence, location, location_maps_link, online_url, partner:partner_id(name), programme:programme_id(code, title, hours, modules, about, website)")
+    .select("id, name, partner_id, programme_id, starts_on, ends_on, planned_ends_on, archived, is_sample, updated_at, plan_cadence, location, location_maps_link, online_url, partner:partner_id(name), programme:programme_id(code, title, hours, modules, about, website)")
     .eq("id", batchId)
     .maybeSingle();
   if (!b) return null;
@@ -71,6 +73,8 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
     id: b.id,
     name: b.name,
     isSample: !!b.is_sample,
+    programmeId: b.programme_id,
+    updatedAt: b.updated_at,
     partnerId: b.partner_id,
     partnerName: one(b.partner as { name: string } | { name: string }[] | null)?.name ?? "",
     startsOn: b.starts_on,
@@ -157,7 +161,7 @@ export const RESOURCE_LABEL: Record<Exclude<ResourceKind, "classroom">, string> 
 
 /** A WhatsApp link with a class reminder for one student (with their phone) or, without a name, for the class group. */
 export function reminderLink(b: BatchDetail, today: string, sender: string, to?: { firstName: string; phone: string | null }) {
-  const n = nextClass(b.slots, b.breaks, today, b.endsOn);
+  const n = nextClass(b.slots, b.breaks, today > b.startsOn ? today : b.startsOn, b.endsOn);
   const text = reminderText({
     firstName: to?.firstName ?? null, batchName: b.name, sender: sender.trim() || "Your teacher",
     next: n ? { date: n.date, start: n.slot.start_time, end: n.slot.end_time, online: n.slot.online } : null,

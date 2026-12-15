@@ -17,6 +17,7 @@ function refresh(partner?: string | null) {
   revalidatePath("/partner/organisation");
   if (partner) revalidatePath(`/admin/partners/${partner}`);
   revalidatePath("/teachers");
+  revalidatePath("/batch/[id]", "page");
 }
 
 const WHO = ["ops", "super_admin", "partner"] as const;
@@ -212,7 +213,7 @@ export async function setPartnerTeacher(_: Result | null, form: FormData): Promi
 
 // ---------------------------------------------------------------- batches
 
-const SLOT_ROWS = 4;
+const SLOT_ROWS = 7;
 
 const BatchForm = z.object({
   batch: z.uuid().optional().or(z.literal("").transform(() => undefined)),
@@ -231,7 +232,7 @@ const BatchForm = z.object({
 
 /** Timetable rows arrive as slot_day_0, slot_start_0, slot_end_0 ... */
 function readSlots(form: FormData): { slots: { weekday: number; start: string; end: string; online: boolean }[] } | { error: string } {
-  const slots = [];
+  const slots: { weekday: number; start: string; end: string; online: boolean }[] = [];
   for (let i = 0; i < SLOT_ROWS; i++) {
     const day = String(form.get(`slot_day_${i}`) ?? "");
     const start = String(form.get(`slot_start_${i}`) ?? "");
@@ -241,6 +242,10 @@ function readSlots(form: FormData): { slots: { weekday: number; start: string; e
       return { error: `Class ${i + 1}: choose a day, a start time and an end time.` };
     }
     if (end <= start) return { error: `Class ${i + 1}: the end time must be after the start time.` };
+    // The same day and times twice is saved once.
+    if (slots.some((x) => x.weekday === Number(day) && x.start === start && x.end === end)) continue;
+    const clash = slots.find((x) => x.weekday === Number(day) && start < x.end && x.start < end);
+    if (clash) return { error: `Class ${i + 1} overlaps another class on the same day (${clash.start}–${clash.end}). Change or remove one of them.` };
     slots.push({ weekday: Number(day), start, end, online: form.get(`slot_online_${i}`) === "on" });
   }
   return { slots };

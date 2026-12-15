@@ -10,6 +10,7 @@ import { ActionForm } from "../../action-form";
 import { FormDialog, ListHead } from "../../form-dialog";
 import { UploadDialog } from "../../upload-dialog";
 import { SearchPicker } from "../../search-picker";
+import { SlotRows } from "./slot-rows";
 import { PlanTemplate } from "./plan-template";
 import {
   makePrimary, removeContact, saveBatch, saveContact, savePartner, saveStaff, setBatchArchived, setPartnerActive, setPartnerTeacher,
@@ -361,7 +362,6 @@ export function BatchFields({ programmes, v, partners }: {
   v?: { name: string; programme_id: string; starts_on: string; planned_ends_on: string; plan_cadence: string; classroom: string; slots: { weekday: number; start_time: string; end_time: string; online?: boolean }[];
     location?: string | null; location_maps_link?: string | null; online_url?: string | null };
 }) {
-  const rows = Array.from({ length: 4 }, (_, i) => v?.slots[i]);
   return (
     <>
       <label className="small">Name <input name="name" required maxLength={120} defaultValue={v?.name ?? ""} placeholder="e.g. Panaah DA – Jan 2027" /></label>
@@ -387,22 +387,7 @@ export function BatchFields({ programmes, v, partners }: {
       <label className="small">Online class link (optional) <input name="online_url" type="url" maxLength={300} placeholder="https://meet.google.com/abc-defg-hij" defaultValue={v?.online_url ?? ""} /></label>
       <label className="small">Class location (optional) <input name="location" maxLength={300} placeholder="e.g. Room 4, Panaah Centre, Kothrud, Pune" defaultValue={v?.location ?? ""} /></label>
       <label className="small">Google Maps link for the class (optional) <input name="location_maps_link" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" defaultValue={v?.location_maps_link ?? ""} /></label>
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="small muted">Class times (leave a row empty if not needed)</legend>
-        {rows.map((s, i) => (
-          <div key={i} className="grid cols-3" style={{ gap: 8, marginTop: 6 }}>
-            <label className="small"><span className="sr-only">Day {i + 1}</span><select name={`slot_day_${i}`} defaultValue={s ? String(s.weekday) : ""} aria-label={`Class ${i + 1} day`}>
-              <option value="">Day…</option>
-              {DAYS.slice(1).map((d, k) => <option key={d} value={k + 1}>{d}</option>)}
-            </select></label>
-            <label className="small"><span className="sr-only">Start</span><input type="time" name={`slot_start_${i}`} defaultValue={s?.start_time.slice(0, 5) ?? ""} aria-label={`Class ${i + 1} start`} /></label>
-            <label className="small"><span className="sr-only">End</span><input type="time" name={`slot_end_${i}`} defaultValue={s?.end_time.slice(0, 5) ?? ""} aria-label={`Class ${i + 1} end`} /></label>
-            <label className="small" style={{ display: "flex", gap: 6, alignItems: "center", gridColumn: "1 / -1" }}>
-              <input type="checkbox" name={`slot_online_${i}`} defaultChecked={s?.online ?? false} /> Class {i + 1} is online
-            </label>
-          </div>
-        ))}
-      </fieldset>
+      <SlotRows initial={v?.slots} />
     </>
   );
 }

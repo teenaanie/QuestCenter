@@ -56,7 +56,7 @@ export default async function Programmes() {
         <p className="muted">The courses TQC runs. Batches, learning plans and the tutor all follow these module lists.</p>
       </div>
       {rows.map((p) => (
-        <section key={p.id} className="card stack">
+        <section key={p.id} id={`programme-${p.code}`} className="card stack">
           <h2 style={{ margin: 0 }}>{p.code} · {p.title} {!p.active && <span className="chip">Retired</span>}</h2>
           <p className="small muted" style={{ margin: 0 }}>{p.hours} hours · {(p.modules as ModuleInput[]).length} modules
             {p.website && <> · <a href={p.website} target="_blank" rel="noopener noreferrer">Course page ↗</a></>}</p>

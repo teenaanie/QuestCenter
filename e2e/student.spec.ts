@@ -77,7 +77,7 @@ test.describe("Student", () => {
     // The demo student may have used both attempts (e.g. in a demo): then the page must say so instead.
     if (await page.getByText("No attempts left").isVisible()) {
       await expect(start).toHaveCount(0);
-      await expect(page.getByText("Your teacher can give you another one.")).toBeVisible();
+      await expect(page.getByText("Your teacher can give you another one.").first()).toBeVisible();
       return;
     }
     await expect(start).toBeVisible();

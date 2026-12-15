@@ -53,7 +53,7 @@ test.describe("Partner admin (Panaah)", () => {
     await page.getByRole("button", { name: "Edit details" }).click();
     const dlg = page.getByRole("dialog", { name: "Edit details" });
     await expect(dlg.getByLabel(/^About/)).toHaveValue(/Sample partner/);
-    await expect(dlg.getByLabel(/^Website/)).toHaveValue("https://example.org/panaah");
+    await expect(dlg.getByLabel(/^Website/)).toHaveValue("https://example.org/sample-ngo");
     // Nothing is saved: the link is refused before any change.
     await dlg.getByLabel("Google Maps link (optional)").fill("https://example.org/not-maps");
     await dlg.getByRole("button", { name: "Save details" }).click();

@@ -123,6 +123,11 @@ export function ContentList({ b, editable }: { b: BatchDetail; editable: boolean
           ))}
         </ul>
       )}
+      {b.resources.length > 0 && !b.resources.some((r) => r.kind === "video") && (
+        <p className="muted small" style={{ margin: 0 }}>
+          {editable ? "No videos yet. To show a YouTube video to students, use + Add link and choose Video." : "No videos have been added for this batch yet."}
+        </p>
+      )}
     </section>
   );
 }

@@ -9,6 +9,10 @@ import { batchDetail, canEditBatch, canManageBatch, reminderLink } from "@/lib/b
 import { ClassroomModules } from "./classroom-modules";
 import { getBatch, loadPlan } from "@/lib/plans";
 import { nextClassDates } from "@/lib/schedule";
+import { ActionForm } from "../../action-form";
+import { FormDialog } from "../../form-dialog";
+import { BatchFields } from "../../admin/partners/partner-page";
+import { saveBatch } from "../../admin/partners/actions";
 import { Announcements, ClassroomButton, ContentList, OnlineClassButton, OnlineLinkDialog, ProgrammeAbout, ScheduleFacts, WhatsAppButton } from "./batch-parts";
 
 export const metadata: Metadata = { title: "Batch" };
@@ -21,17 +25,19 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
   if (!b) notFound();
 
   const supabase = await createClient();
-  const [canEdit, canManage, today, info, students, pending] = await Promise.all([
+  const [canEdit, canManage, today, info, students, pending, programmes] = await Promise.all([
     canEditBatch(me, b),
     canManageBatch(me, b.partnerId),
     todayIST(),
     getBatch(b.id),
     supabase.from("enrolment").select("id", { count: "exact", head: true }).eq("batch_id", b.id).eq("status", "active"),
     supabase.from("enrolment").select("id", { count: "exact", head: true }).eq("batch_id", b.id).eq("status", "pending"),
+    supabase.from("programme").select("id, code, title").order("code"),
   ]);
+  const isStaffMe = me.role === "ops" || me.role === "super_admin";
   const plan = info ? await loadPlan(info, { which: "approved" }) : null;
   const currentUnit = plan?.units.find((u) => u.state === "current" || u.state === "overdue" || u.state === "in_progress");
-  const nextDates = nextClassDates(b.slots, b.breaks, today, 3, b.endsOn);
+  const nextDates = nextClassDates(b.slots, b.breaks, today > b.startsOn ? today : b.startsOn, 3, b.endsOn);
   const back = me.role === "partner" ? "/partner" : HOME[me.role];
 
   // Partner admins take attendance and manage students; the plan, assignment,
@@ -58,6 +64,18 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
           {b.partnerName} · {b.programme.title} · {students.count ?? 0} student{students.count === 1 ? "" : "s"}
           {b.archived && <span className="chip warn" style={{ marginLeft: 8 }}>Archived</span>}
         </p>
+        {canManage && (
+          <div>
+            <FormDialog label="Edit batch details" title={`Edit ${b.name}`} variant="secondary" small>
+              <ActionForm action={saveBatch} hidden={{ batch: b.id, partner: b.partnerId, seen_at: b.updatedAt }} label="Save batch">
+                <BatchFields programmes={programmes.data ?? []} v={{
+                  name: b.name, programme_id: b.programmeId, starts_on: b.startsOn, planned_ends_on: b.plannedEndsOn, plan_cadence: b.cadence,
+                  classroom: b.classroomUrl ?? "", slots: b.slots, location: b.location, location_maps_link: b.locationMapsLink, online_url: b.onlineUrl,
+                }} />
+              </ActionForm>
+            </FormDialog>
+          </div>
+        )}
       </div>
 
       {canEdit && (pending.count ?? 0) > 0 && (
@@ -77,7 +95,7 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
         )}
         {!b.classroomUrl && (
           <p className="small muted" style={{ margin: 0 }}>
-            No Google Classroom link yet.{canManage && " Add it when you edit the batch."}
+            No Google Classroom link yet.{canManage && " Add it with Edit batch details at the top of this page."}
           </p>
         )}
         {canEdit && (
@@ -97,7 +115,10 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
       </section>
 
       <section className="card stack">
-        <h2>Programme</h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+          <h2 style={{ margin: 0 }}>Programme</h2>
+          {isStaffMe && <Link className="small" href={`/programmes#programme-${b.programme.code}`}>Edit programme and modules ↗</Link>}
+        </div>
         <p className="small muted" style={{ margin: 0 }}>
           {b.programme.code} · {b.programme.title} · about {b.programme.hours} hours
           {currentUnit && <> · this {plan?.cadence === "weekly" ? "week" : "month"}: <strong>{currentUnit.title}</strong></>}
