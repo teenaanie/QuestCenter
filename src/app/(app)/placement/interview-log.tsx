@@ -1,4 +1,5 @@
 import { FormDialog } from "../form-dialog";
+import { PagedTable } from "../paged";
 import { ActionForm } from "../action-form";
 import { formatDate } from "@/lib/data";
 import { STAGES, OFFER_STAGES, type PlacementInterview } from "@/lib/tracking";
@@ -68,11 +69,7 @@ export function InterviewLog({ rows, students, showStudent = false, linkStudents
         </div>
       )}
       {rows.length === 0 ? <p className="muted" style={{ margin: 0 }}>No job interviews recorded yet.</p> : (
-        <div className="table-wrap">
-          <table className="table">
-            <thead><tr>{showStudent && <th>Student</th>}<th>Company</th><th>Role</th><th>Date</th><th>Stage</th><th>Offer</th>{(canEdit || canConfirm) && <th><span className="sr-only">Actions</span></th>}</tr></thead>
-            <tbody>
-              {rows.map((r) => (
+        <PagedTable head={<thead><tr>{showStudent && <th>Student</th>}<th>Company</th><th>Role</th><th>Date</th><th>Stage</th><th>Offer</th>{(canEdit || canConfirm) && <th><span className="sr-only">Actions</span></th>}</tr></thead>} rows={rows.map((r) => (
                 <tr key={r.id}>
                   {showStudent && <td>{linkStudents ? <a href={`/placement/student/${r.studentId}`}>{r.studentName}</a> : r.studentName}</td>}
                   <td>{r.company}{r.notes && <div className="small muted">{r.notes}</div>}</td>
@@ -107,10 +104,7 @@ export function InterviewLog({ rows, students, showStudent = false, linkStudents
                     </td>
                   )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              ))} />
       )}
     </div>
   );

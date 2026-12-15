@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate, nowMs } from "@/lib/data";
 import { batchReport } from "@/lib/report";
 import { myAssignments, placementInterviews, submissionLabel } from "@/lib/tracking";
-import { InterviewLog } from "../../interview-log";
+import { InterviewLog, AddJobInterview } from "../../interview-log";
 import { ReadyToggle } from "../../ready-toggle";
 import { ActionForm } from "../../../action-form";
 import { FormDialog } from "../../../form-dialog";
@@ -184,8 +184,9 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
         )}
       </FoldCard>
 
-      <FoldCard id="pstudent-job-interviews" title="Job interviews" defaultOpen>
-        <InterviewLog rows={jobs} canEdit={me.role !== "teacher"} canConfirm={me.role !== "teacher"} fixedStudent={id} />
+      <FoldCard id="pstudent-job-interviews" title="Job interviews" count={jobs.length} defaultOpen
+        actions={me.role !== "teacher" ? <AddJobInterview fixedStudent={id} /> : undefined}>
+        <InterviewLog rows={jobs} canEdit={me.role !== "teacher"} canConfirm={me.role !== "teacher"} fixedStudent={id} hideAdd />
       </FoldCard>
     </>
   );
