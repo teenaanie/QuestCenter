@@ -79,7 +79,7 @@ export function FormDialog({ label, title, children, variant = "primary", small 
               {save && (
                 <button type="button" className={`btn ${save.danger ? "danger" : "primary"} small-btn`} disabled={save.disabled}
                   aria-busy={save.disabled} onClick={() => formRef.current?.requestSubmit()}>
-                  {save.disabled ? "Saving…" : "Save"}
+                  {save.disabled ? "Working…" : /^(add|save|\+)/i.test(save.text.trim()) ? "Save" : save.text}
                 </button>
               )}
               <button type="button" className="btn secondary small-btn" onClick={() => ref.current?.close()} aria-label="Close">Close</button>
