@@ -169,13 +169,15 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                     <td className="small">{c.city ?? ""}{c.maps_link && <div><MapsLink href={c.maps_link} /></div>}</td>
                     <td>
                       {canEdit && (
-                        <FormDialog label="Edit" title="Edit contact" variant="secondary" small>
+                        <div className="row-actions">
+                          <FormDialog label="Edit" title="Edit contact" variant="secondary" small>
                             <ActionForm action={saveContact} hidden={{ partner: partner.id, contact: c.id, seen_at: c.updated_at }} label="Save contact">
                               <ContactFields v={c} access={access} self={c.profile_id === me.profileId} />
                             </ActionForm>
-                            {!c.is_primary && <ActionForm action={makePrimary} hidden={{ partner: partner.id, contact: c.id }} label="Make primary" />}
-                            {c.profile_id !== me.profileId && <ActionForm action={removeContact} hidden={{ partner: partner.id, contact: c.id }} label="Remove" confirm={c.access ? `Remove ${c.name}? They will no longer be able to sign in.` : `Remove ${c.name} from the contacts?`} />}
                           </FormDialog>
+                          {!c.is_primary && <ActionForm action={makePrimary} hidden={{ partner: partner.id, contact: c.id }} label="Make primary" />}
+                          {c.profile_id !== me.profileId && <ActionForm action={removeContact} hidden={{ partner: partner.id, contact: c.id }} label="Remove" confirm={c.access ? `Remove ${c.name}? They will no longer be able to sign in.` : `Remove ${c.name} from the contacts?`} />}
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -270,16 +272,16 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                 <div><Link className="btn secondary" href={`/batch/${b.id}/people`}>Students and teachers</Link></div>
               </div>
               {canEdit && (
-                <FormDialog label="Edit" title="Edit batch" variant="secondary" small>
+                <div className="row-actions">
+                  <FormDialog label="Edit" title="Edit batch" variant="secondary" small>
                     <ActionForm action={saveBatch} hidden={{ batch: b.id, partner: partner.id, seen_at: b.updated_at }} label="Save batch">
                       <BatchFields programmes={programmes.data ?? []} v={{ ...b, programme_ids: programmeIds, planned_ends_on: b.planned_ends_on, classroom, slots, location: b.location, location_maps_link: b.location_maps_link, online_url: b.online_url }} />
                     </ActionForm>
-                    <div style={{ paddingTop: 8 }}>
-                      <ActionForm action={setBatchArchived} hidden={{ batch: b.id, partner: partner.id, archived: b.archived ? "0" : "1" }}
-                        label={b.archived ? "Restore batch" : "Archive batch"}
-                        confirm={b.archived ? undefined : `Archive ${b.name}? It has ${(b.enrolment as { count: number }[] | null)?.[0]?.count ?? 0} active student(s) and ${teachersOf.get(b.id)?.length ?? 0} teacher(s). Students must be marked completed or dropped first. Records are kept and you can restore it.`} />
-                    </div>
                   </FormDialog>
+                  <ActionForm action={setBatchArchived} hidden={{ batch: b.id, partner: partner.id, archived: b.archived ? "0" : "1" }}
+                    label={b.archived ? "Restore batch" : "Archive batch"}
+                    confirm={b.archived ? undefined : `Archive ${b.name}? It has ${(b.enrolment as { count: number }[] | null)?.[0]?.count ?? 0} active student(s) and ${teachersOf.get(b.id)?.length ?? 0} teacher(s). Students must be marked completed or dropped first. Records are kept and you can restore it.`} />
+                </div>
               )}
             </div>
           );

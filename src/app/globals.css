@@ -551,3 +551,13 @@ details.module > summary { cursor: pointer; }
   .filter-row select, .filter-row input { width: 100%; }
   .filter-row > button { flex: none; }
 }
+
+/* Pop-ups with one form: Save sits in the title bar beside Close, so the form's
+   own button row is hidden (it is still the real submit button). */
+.sheet-head-actions { display: flex; gap: 8px; align-items: center; flex: none; }
+dialog.head-save .sheet-body form.action-form.has-fields > .form-actions { display: none; }
+
+/* Edit, Remove and similar buttons side by side on a list row. */
+.row-actions { display: flex; gap: 6px; align-items: flex-start; flex-wrap: wrap; }
+.row-actions > form.action-form { margin: 0; }
+.row-actions .btn { padding: 4px 12px; font-size: 0.85rem; min-height: 32px; }
