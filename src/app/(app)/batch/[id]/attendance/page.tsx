@@ -88,7 +88,7 @@ export default async function AttendancePage({ params, searchParams }: PageProps
             ? <AttendanceChart stats={stats.map((m) => ({ ...m, label: monthLabel(m.month) }))} />
             : <p className="notice info" style={{ margin: 0 }}>No classes were marked between {monthLabel(from)} and {monthLabel(to)}.</p>}
           <div className="table-wrap">
-            <table>
+            <table className="table">
               <thead><tr><th>Month</th><th>Classes held</th><th>Students</th><th>Attendance</th></tr></thead>
               <tbody>
                 {stats.map((m) => (

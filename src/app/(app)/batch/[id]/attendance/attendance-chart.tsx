@@ -14,8 +14,8 @@ export function AttendanceChart({ stats }: {
         {stats.map((m) => (
           <div key={m.month} className="att-col"
             title={`${m.label}: ${m.pct == null ? "no classes" : `${m.pct}% attendance`} · ${m.students} students · ${m.classes} classes`}>
-            <span className="att-val">{m.pct == null ? "–" : `${m.pct}%`}</span>
             {m.pct != null && <span className={`att-bar${m.pct < 75 ? " low" : ""}`} style={{ height: `${Math.max(m.pct, 1)}%` }} />}
+            <span className="att-val" style={{ bottom: `${m.pct ?? 0}%` }}>{m.pct == null ? "–" : `${m.pct}%`}</span>
           </div>
         ))}
       </div>
