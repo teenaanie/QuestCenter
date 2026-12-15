@@ -58,3 +58,23 @@ export async function setNotificationPref(_: Result | null, form: FormData): Pro
   revalidatePath("/notifications");
   return { ok: true, message: "Saved." };
 }
+
+export type RecentAlert = { id: string; title: string; body: string | null; link: string | null; read: boolean; at: string };
+
+/** The latest alerts, for the drop-down under the bell. */
+export async function recentAlerts(): Promise<RecentAlert[]> {
+  const me = await requireRole();
+  const { data } = await (await createClient()).from("notification").select("id, title, body, link, read_at, created_at")
+    .eq("profile_id", me.profileId).order("created_at", { ascending: false }).limit(8);
+  return (data ?? []).map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link, read: !!n.read_at, at: n.created_at }));
+}
+
+/** Marks one alert read (opening it from the drop-down), or all of them when no id is given. */
+export async function markAlertsRead(id?: string): Promise<void> {
+  const me = await requireRole();
+  const supabase = await createClient();
+  let q = supabase.from("notification").update({ read_at: new Date().toISOString() }).eq("profile_id", me.profileId).is("read_at", null);
+  if (id) q = q.eq("id", z.uuid().parse(id));
+  await q;
+  revalidatePath("/", "layout");
+}

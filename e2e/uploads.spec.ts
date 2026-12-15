@@ -22,8 +22,8 @@ test.describe("Upload a list", () => {
     await expect(row).toContainText("90000 00098");
     // Clean up.
     page.once("dialog", (d) => d.accept());
-    await row.getByRole("button", { name: "Edit" }).click();
-    await page.getByRole("dialog", { name: "Edit contact" }).getByRole("button", { name: "Remove" }).click();
+    // Remove sits on the row, beside Edit.
+    await row.getByRole("button", { name: "Remove" }).click();
     await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
   });
 

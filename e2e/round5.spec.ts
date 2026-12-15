@@ -120,7 +120,7 @@ test("weekly report: filters on one row, batch links at the top of each batch", 
   const filters = main.locator("form.filter-row");
   await expect(filters).toBeVisible();
   if (!isPhone(page)) {
-    const [org, to] = [await filters.getByLabel("Organisation").boundingBox(), await filters.getByLabel("To").boundingBox()];
+    const [org, to] = [await filters.getByLabel("Organisation").boundingBox(), await filters.getByLabel("To", { exact: true }).boundingBox()];
     expect(Math.abs(org!.y - to!.y)).toBeLessThan(30);
   }
   const head = main.locator("section.fold .list-head").filter({ has: page.getByRole("link", { name: "Attendance", exact: true }) }).first();
@@ -171,4 +171,52 @@ test("long forms on a page have their Save button at the top", async ({ page }) 
   const firstField = form.locator("label").first();
   const [b, f] = [await btn.boundingBox(), await firstField.boundingBox()];
   expect(b!.y).toBeLessThan(f!.y);
+});
+
+test("attendance Analytics: a month-by-month chart and table, default last 12 months", async ({ page }) => {
+  await signIn(page, "teacher.panaah");
+  await page.getByRole("link", { name: "Open batch" }).first().click();
+  await page.waitForURL(/\/batch\/[0-9a-f-]{36}$/);
+  await page.goto(`${page.url()}/attendance?view=analytics`);
+  const main = page.locator("main:visible").first();
+  await expect(main.getByRole("link", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
+  await expect(main.getByRole("heading", { name: "Attendance by month" })).toBeVisible();
+  await expect(main.locator("table tbody tr")).toHaveCount(12);
+  // Pick a 3-month range.
+  const to = await main.getByLabel("To").inputValue();
+  const opts = await main.getByLabel("From").locator("option").evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
+  await main.getByLabel("From").selectOption(opts[opts.indexOf(to) + 2]);
+  await main.getByRole("button", { name: "Show" }).click();
+  await expect(main.locator("table tbody tr")).toHaveCount(3);
+});
+
+test("weekly report: a batch name in the Batches table opens the batch", async ({ page }) => {
+  await signIn(page, "founder");
+  await page.goto("/report");
+  const main = page.locator("main:visible").first();
+  const link = main.locator("table").first().locator("tbody tr td:first-child a").first();
+  await expect(link).toHaveAttribute("href", /^\/batch\/[0-9a-f-]{36}$/);
+  await link.click();
+  await page.waitForURL(/\/batch\/[0-9a-f-]{36}$/);
+});
+
+test("the bell opens a drop-down of the latest alerts over the current page", async ({ page }) => {
+  await signIn(page, "founder");
+  await page.goto("/admin/partners");
+  const before = page.url();
+  await page.getByRole("button", { name: /^Alerts/ }).click();
+  const panel = page.getByRole("dialog", { name: "Latest alerts" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText(/Loading…/)).toBeHidden();
+  // Still on the same page.
+  expect(page.url()).toBe(before);
+  await expect(panel.getByRole("link", { name: "See all alerts and settings" })).toBeVisible();
+  const open = panel.getByRole("button", { name: "Open" }).first();
+  if (await open.count()) {
+    await open.click();
+    await expect(panel).toBeHidden();
+  } else {
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+  }
 });

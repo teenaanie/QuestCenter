@@ -58,8 +58,8 @@ test.describe("Founder", () => {
     await expect(row).toContainText("90000 00099");
     await expect(form).toBeHidden();
     page.once("dialog", (d) => d.accept());
-    await row.getByRole("button", { name: "Edit" }).click();
-    await page.getByRole("dialog", { name: "Edit contact" }).getByRole("button", { name: "Remove" }).click();
+    // Remove sits on the row, beside Edit.
+    await row.getByRole("button", { name: "Remove" }).click();
     await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
   });
 
@@ -84,8 +84,8 @@ test.describe("Founder", () => {
     await expect(row).toContainText("Not signed in yet");
     // Removing them also takes away their sign-in.
     page.once("dialog", (d) => { expect(d.message()).toContain("no longer be able to sign in"); void d.accept(); });
-    await row.getByRole("button", { name: "Edit" }).click();
-    await page.getByRole("dialog", { name: "Edit contact" }).getByRole("button", { name: "Remove" }).click();
+    // Remove sits on the row, beside Edit.
+    await row.getByRole("button", { name: "Remove" }).click();
     await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
   });
 
@@ -165,8 +165,8 @@ test.describe("Founder", () => {
     await expect(row.getByRole("link", { name: "Open in Maps ↗" })).toHaveAttribute("href", "https://maps.app.goo.gl/e2eSample");
     // Clean up.
     page.once("dialog", (d) => d.accept());
-    await row.getByRole("button", { name: "Edit" }).click();
-    await page.getByRole("dialog", { name: "Edit contact" }).getByRole("button", { name: "Remove" }).click();
+    // Remove sits on the row, beside Edit.
+    await row.getByRole("button", { name: "Remove" }).click();
     await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
   });
 

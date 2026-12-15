@@ -152,7 +152,7 @@ async function OpsReport({ me, reports, from, to }: { me: Me; reports: BatchRepo
             <tbody>
               {reports.map((r) => (
                 <tr key={r.batchId}>
-                  <td><Link href={`/report?batch=${r.batchId}&from=${from}&to=${to}`}>{r.batchName}</Link></td>
+                  <td><Link href={`/batch/${r.batchId}`}>{r.batchName}</Link></td>
                   <td className="small">{r.partnerName}</td>
                   <td>{r.lines.length}</td>
                   <td>{pct(r.avgAttendance)}</td>

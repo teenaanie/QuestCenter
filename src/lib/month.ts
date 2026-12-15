@@ -99,3 +99,42 @@ export function monthPercent(marks: (Mark | undefined | null)[]): number | null 
   if (!counted.length) return null;
   return Math.round((100 * counted.filter((m) => m === "present" || m === "late").length) / counted.length);
 }
+
+/** Every month from `from` to `to`, both included ("YYYY-MM"). */
+export function monthsBetween(from: Month, to: Month): Month[] {
+  const out: Month[] = [];
+  for (let m = from; m <= to && out.length < 120; m = shiftMonth(m, 1)) out.push(m);
+  return out;
+}
+
+export type MonthStat = { month: Month; classes: number; students: number; marked: number; attended: number; pct: number | null };
+
+/**
+ * Attendance month by month, for the analytics view. A month's students are
+ * those marked in at least one class that month. Late counts as attended;
+ * excused classes are left out of the percentage.
+ */
+export function monthlyAttendance(
+  sessions: { held_on: string; marks: { student_id: string; status: Mark }[] }[],
+  months: Month[],
+): MonthStat[] {
+  const by = new Map<Month, { classes: number; students: Set<string>; marked: number; attended: number }>(
+    months.map((m) => [m, { classes: 0, students: new Set(), marked: 0, attended: 0 }]),
+  );
+  for (const s of sessions) {
+    const m = by.get(s.held_on.slice(0, 7));
+    if (!m) continue;
+    m.classes++;
+    for (const k of s.marks) {
+      m.students.add(k.student_id);
+      if (k.status === "excused") continue;
+      m.marked++;
+      if (k.status === "present" || k.status === "late") m.attended++;
+    }
+  }
+  return months.map((month) => {
+    const m = by.get(month)!;
+    return { month, classes: m.classes, students: m.students.size, marked: m.marked, attended: m.attended,
+      pct: m.marked ? Math.round((100 * m.attended) / m.marked) : null };
+  });
+}

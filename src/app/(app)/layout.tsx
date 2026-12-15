@@ -132,9 +132,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 async function RoleNav() {
   const me = await requireRole();
   const supabase = await createClient();
-  const { count } = await supabase.from("notification").select("id", { count: "exact", head: true })
-    .eq("profile_id", me.profileId).is("read_at", null);
-  const [{ data: who }, org] = await Promise.all([
+  // One round trip for the bell count, the partner level and the organisation name.
+  const [{ count }, { data: who }, org] = await Promise.all([
+    supabase.from("notification").select("id", { count: "exact", head: true })
+      .eq("profile_id", me.profileId).is("read_at", null),
     supabase.from("profile").select("partner_level").eq("id", me.profileId).maybeSingle(),
     me.partnerId ? supabase.from("partner_org").select("name").eq("id", me.partnerId).maybeSingle() : Promise.resolve({ data: null }),
   ]);

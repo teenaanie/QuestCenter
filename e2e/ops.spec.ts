@@ -9,7 +9,7 @@ test.describe("Operations", () => {
     await expect(page).toHaveURL(/\/ops/);
     expect(await menu(page)).toEqual(expect.arrayContaining(["Dashboard", "All partners", "All batches", "Students", "Ready students", "Job interviews and offers"]));
     await expect(page.getByRole("heading", { name: "Needs attention" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Alerts/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Alerts/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Impact so far" })).toBeVisible();
   });
 

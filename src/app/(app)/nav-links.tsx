@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { recentAlerts, markAlertsRead, type RecentAlert } from "./notifications/actions";
 import { useEffect, useRef, useState } from "react";
 
 export type NavItem = { href: string; label: string };
@@ -86,19 +87,105 @@ export function SideNav({ groups }: { groups: NavGroup[] }) {
   );
 }
 
-/** The alerts bell in the header, with the number of unread alerts. */
+/** How long ago, in words: "5 min ago", "3 h ago", "2 days ago". */
+function ago(iso: string) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 60) return m <= 1 ? "just now" : `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "yesterday" : `${d} days ago`;
+}
+
+/**
+ * The alerts bell in the header, with the number of unread alerts. It opens a
+ * drop-down over the current page with the latest alerts; each has an Open
+ * button to go to it. "See all" goes to the full alerts page.
+ */
 export function AlertBell({ unread }: { unread: number }) {
   const path = usePathname();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<RecentAlert[] | null>(null);
+  const [lastPath, setLastPath] = useState(path);
+  const wrap = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const label = unread ? `Alerts: ${unread} unread` : "Alerts";
+
+  if (path !== lastPath) {
+    setLastPath(path);
+    if (open) setOpen(false);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    recentAlerts().then((r) => { if (live) setItems(r); }).catch(() => { if (live) setItems([]); });
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    return () => {
+      live = false;
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
+    };
+  }, [open]);
+
+  async function openOne(a: RecentAlert) {
+    setOpen(false);
+    if (!a.read) await markAlertsRead(a.id);
+    if (a.link) router.push(a.link);
+    else router.refresh();
+  }
+
   return (
-    <Link href="/notifications" className={`bell${path === "/notifications" ? " current" : ""}`} aria-label={label} title={label}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-      </svg>
-      {unread > 0 && <span className="bell-count">{unread > 99 ? "99+" : unread}</span>}
-    </Link>
+    <div className="profile-menu" ref={wrap}>
+      <button ref={button} type="button" className={`bell${path === "/notifications" ? " current" : ""}`}
+        aria-label={label} title={label} aria-expanded={open} aria-controls="alerts-panel" onClick={() => setOpen((v) => !v)}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+        {unread > 0 && <span className="bell-count">{unread > 99 ? "99+" : unread}</span>}
+      </button>
+      {open && (
+        <div id="alerts-panel" className="profile-panel alerts-panel" role="dialog" aria-label="Latest alerts">
+          <div className="alerts-head">
+            <strong>Alerts</strong>
+            {unread > 0 && (
+              <button type="button" className="link-btn small" onClick={async () => { await markAlertsRead(); setItems((x) => x?.map((a) => ({ ...a, read: true })) ?? x); router.refresh(); }}>
+                Mark all as read
+              </button>
+            )}
+          </div>
+          {items === null ? <p className="small muted" style={{ margin: 0 }}>Loading…</p>
+            : items.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No alerts yet.</p>
+            : (
+              <ul className="alerts-list">
+                {items.map((a) => (
+                  <li key={a.id} className={a.read ? "" : "unread"}>
+                    <div className="alerts-title">{a.title}</div>
+                    {a.body && <div className="small alerts-body">{a.body}</div>}
+                    <div className="alerts-foot">
+                      <span className="small muted">{ago(a.at)}</span>
+                      {a.link
+                        ? <button type="button" className="btn secondary small-btn" onClick={() => openOne(a)}>Open</button>
+                        : !a.read && <button type="button" className="link-btn small" onClick={() => openOne(a)}>Mark read</button>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          <Link href="/notifications" className="btn secondary small-btn" style={{ alignSelf: "flex-start" }}>See all alerts and settings</Link>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -52,3 +52,18 @@ test("CSV cells are quoted and formulas neutralised", () => {
   assert.ok(csvBody([["a"]]).startsWith("﻿"));
   assert.equal(csvFilename("attendance", "Panaah Data 2026-27", "2026-12"), "attendance-Panaah-Data-2026-27-2026-12.csv");
 });
+
+test("monthlyAttendance counts each month's classes, students and attendance %", async () => {
+  const { monthlyAttendance, monthsBetween } = await import("./month.ts");
+  const months = monthsBetween("2026-11", "2027-01");
+  assert.deepEqual(months, ["2026-11", "2026-12", "2027-01"]);
+  const stats = monthlyAttendance([
+    { held_on: "2026-11-03", marks: [{ student_id: "a", status: "present" }, { student_id: "b", status: "absent" }] },
+    { held_on: "2026-11-10", marks: [{ student_id: "a", status: "late" }, { student_id: "b", status: "excused" }] },
+    { held_on: "2027-01-05", marks: [{ student_id: "c", status: "absent" }] },
+    { held_on: "2025-01-05", marks: [{ student_id: "z", status: "present" }] },
+  ], months);
+  assert.deepEqual(stats.map((s) => [s.month, s.classes, s.students, s.pct]), [
+    ["2026-11", 2, 2, 67], ["2026-12", 0, 0, null], ["2027-01", 1, 1, 0],
+  ]);
+});

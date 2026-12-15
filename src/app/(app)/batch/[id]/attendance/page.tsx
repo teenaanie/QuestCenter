@@ -11,7 +11,8 @@ import { latestClassDate, describeSlots, type ClassSlot } from "@/lib/schedule";
 import { attendanceByStudent, attendanceThreshold } from "@/lib/tracking";
 import { Register } from "./register";
 import { myPartnerLevel } from "@/lib/access";
-import { pickMonth, firstDay, lastDay, classDaysOf, canEditDay, monthLabel } from "@/lib/month";
+import { pickMonth, firstDay, lastDay, classDaysOf, canEditDay, monthLabel, monthsBetween, monthlyAttendance, shiftMonth } from "@/lib/month";
+import { AttendanceChart } from "./attendance-chart";
 import { MonthGrid, MonthNav, MarkLegend, type Mark } from "./month-grid";
 import { checkMeet } from "@/lib/meet";
 
@@ -34,11 +35,12 @@ export default async function AttendancePage({ params, searchParams }: PageProps
   const slots = (slotRows.data ?? []) as ClassSlot[];
   const isStaff = me.role === "ops" || me.role === "super_admin";
   const viewer = me.role === "partner" && (await myPartnerLevel(me.profileId)) !== "admin";
-  const tabs = (active: "register" | "month" | "summary") => (
+  const tabs = (active: "register" | "month" | "summary" | "analytics") => (
     <nav className="view-tabs" aria-label="Attendance views">
       <Link href={`/batch/${batch.id}/attendance`} aria-current={active === "register" ? "page" : undefined}>{viewer ? "Register" : "Take attendance"}</Link>
       <Link href={`/batch/${batch.id}/attendance?view=month`} aria-current={active === "month" ? "page" : undefined}>Month view</Link>
       <Link href={`/batch/${batch.id}/attendance?view=summary`} aria-current={active === "summary" ? "page" : undefined}>Last 4 weeks</Link>
+      <Link href={`/batch/${batch.id}/attendance?view=analytics`} aria-current={active === "analytics" ? "page" : undefined}>Analytics</Link>
     </nav>
   );
   const header = (
@@ -48,6 +50,63 @@ export default async function AttendancePage({ params, searchParams }: PageProps
       <p className="muted">{batch.name}. Late counts as attended and excused classes are left out.</p>
     </div>
   );
+
+  if (sp.view === "analytics") {
+    // Default: the last 12 months up to this month. Any range of whole months can be picked.
+    const now = today.slice(0, 7);
+    const valid = (v: unknown) => typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : null;
+    let to = valid(sp.to) ?? now;
+    let from = valid(sp.from) ?? shiftMonth(to, -11);
+    if (from > to) [from, to] = [to, from];
+    if (monthsBetween(from, to).length > 60) from = shiftMonth(to, -59);
+    const months = monthsBetween(from, to);
+    const rows = await supabase.from("attendance_session").select("held_on, attendance_mark(student_id, status)")
+      .eq("batch_id", batch.id).gte("held_on", firstDay(from)).lte("held_on", lastDay(to));
+    const stats = monthlyAttendance((rows.data ?? []).map((r) => ({
+      held_on: r.held_on as string,
+      marks: (r.attendance_mark ?? []) as { student_id: string; status: Mark }[],
+    })), months);
+    const totalMarked = stats.reduce((a, m) => a + m.marked, 0);
+    const overall = totalMarked ? Math.round((100 * stats.reduce((a, m) => a + m.attended, 0)) / totalMarked) : null;
+    const choices = monthsBetween(shiftMonth(now, -59), now).reverse();
+    return (
+      <>
+        {header}
+        {tabs("analytics")}
+        <form className="card small filter-row" method="get">
+          <input type="hidden" name="view" value="analytics" />
+          <label>From <select name="from" defaultValue={from}>{choices.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select></label>
+          <label>To <select name="to" defaultValue={to}>{choices.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select></label>
+          <button className="btn secondary" type="submit">Show</button>
+        </form>
+        <section className="card stack">
+          <div className="list-head">
+            <h2 style={{ margin: 0 }}>Attendance by month</h2>
+            <span className="small muted">{monthLabel(from)} to {monthLabel(to)} · overall {overall == null ? "–" : `${overall}%`}</span>
+          </div>
+          {stats.some((m) => m.classes > 0)
+            ? <AttendanceChart stats={stats.map((m) => ({ ...m, label: monthLabel(m.month) }))} />
+            : <p className="notice info" style={{ margin: 0 }}>No classes were marked between {monthLabel(from)} and {monthLabel(to)}.</p>}
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Month</th><th>Classes held</th><th>Students</th><th>Attendance</th></tr></thead>
+              <tbody>
+                {stats.map((m) => (
+                  <tr key={m.month}>
+                    <td>{monthLabel(m.month)}</td>
+                    <td>{m.classes}</td>
+                    <td>{m.students}</td>
+                    <td>{m.pct == null ? "–" : `${m.pct}%`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>Students: everyone marked in at least one class that month. Late counts as attended; excused classes are left out.</p>
+        </section>
+      </>
+    );
+  }
 
   if (sp.view === "month") {
     const month = pickMonth(sp.month, today);
