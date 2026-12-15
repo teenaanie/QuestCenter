@@ -1,3 +1,4 @@
+import { FoldCard } from "../../../fold-card";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -153,8 +154,7 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
               confirm="Stop syncing this batch from Classroom? Assignments and marks already copied stay." />
           </section>
 
-          <section className="card stack" aria-labelledby="meet-h">
-            <h2 id="meet-h" style={{ margin: 0 }}>Online attendance from Google Meet</h2>
+          <FoldCard id="classroom-meet" title="Online attendance from Google Meet">
             <p className="small" style={{ margin: 0 }}>
               After an online class, QuestConnect can read who joined the batch&apos;s Meet call and for how long, and fill in the register for the teacher to check and save.
             </p>
@@ -171,11 +171,11 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
               <Link className="btn secondary" href={`/batch/${id}/attendance/meet`}>Google Meet attendance</Link>
             </div>
             <p className="small muted" style={{ margin: 0 }}>Signing in again keeps this batch&apos;s class and everything already synced.</p>
-          </section>
+          </FoldCard>
 
           {teachers.length > 0 && (
-            <section className="card stack" aria-labelledby="ct-h">
-              <h2 id="ct-h" style={{ margin: 0 }}>Teachers in Classroom ({teachers.length})</h2>
+            <FoldCard id="classroom-teachers" title="Teachers in Classroom" count={teachers.length}
+              defaultOpen={teachers.some((t) => ["new", "available", "tqc_unlinked"].includes(t.status))}>
               <p className="small muted" style={{ margin: 0 }}>
                 The class&apos;s teachers and co-teachers in Google Classroom, read at each sync. Ops, founders and partner admins can add the ones who teach this batch: someone new joins QuestConnect as a teacher of this batch&apos;s partner and signs in with the same email.
               </p>
@@ -199,7 +199,7 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
                   </tbody>
                 </table>
               </div>
-            </section>
+            </FoldCard>
           )}
 
           {(unmatched ?? []).length > 0 && (

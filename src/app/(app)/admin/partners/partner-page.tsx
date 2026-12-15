@@ -7,7 +7,8 @@ import { formatDate } from "@/lib/data";
 import { showPhone } from "@/lib/phone";
 import { isStaff, managesPartner } from "@/lib/access";
 import { ActionForm } from "../../action-form";
-import { FormDialog, ListHead } from "../../form-dialog";
+import { FoldCard } from "../../fold-card";
+import { FormDialog } from "../../form-dialog";
 import { UploadDialog } from "../../upload-dialog";
 import { SearchPicker } from "../../search-picker";
 import { SlotRows } from "./slot-rows";
@@ -115,8 +116,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
       </div>
 
       {/* 1. Details */}
-      <section className="card stack">
-        <ListHead title={<>1. Details</>}>{canEdit && (<FormDialog label="Edit details" title="Edit details" variant="secondary">
+      <FoldCard id="partner-details" defaultOpen title={<>1. Details</>} actions={<>{canEdit && (<FormDialog label="Edit details" title="Edit details" variant="secondary">
               <ActionForm action={savePartner} hidden={{ partner: partner.id, seen_at: partner.updated_at }} label="Save details" variant="primary">
                 <label>Name <input name="name" required minLength={2} maxLength={120} defaultValue={partner.name} /></label>
                 {staff && partner.kind !== "tqc" ? (
@@ -129,7 +129,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                 <AddressFields v={partner} />
               </ActionForm>
             
-</FormDialog>)}</ListHead>
+</FormDialog>)}</>}>
         {partner.about && <p style={{ margin: 0, whiteSpace: "pre-line" }}>{partner.about}</p>}
         {(partner.address_line || partner.pin || partner.maps_link || partner.website) && (
           <p className="small detail-links" style={{ margin: 0 }}>
@@ -146,16 +146,15 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
             <ActionForm action={setPartnerActive} hidden={{ partner: partner.id, active: "1" }} label="Restore partner" />
           )
         )}
-      </section>
+      </FoldCard>
 
       {/* 2. Contacts */}
-      <section className="card stack">
-        <ListHead title={<>2. Contacts</>}>{canEdit && <UploadDialog kind="contact" context={partner.id} />}{canEdit && (<FormDialog label="+ Add contact" title={"Add a contact"}>
+      <FoldCard id="partner-contacts" title={<>2. Contacts</>} actions={<>{canEdit && <UploadDialog kind="contact" context={partner.id} />}{canEdit && (<FormDialog label="+ Add contact" title={"Add a contact"}>
               <ActionForm action={saveContact} hidden={{ partner: partner.id }} label="Add contact" variant="primary">
                 <ContactFields access={access} />
               </ActionForm>
             
-</FormDialog>)}</ListHead>
+</FormDialog>)}</>}>
         {access && <p className="small muted" style={{ margin: 0 }}>Portal access lets a contact sign in to QuestConnect with their email. An admin can change everything on this page; a viewer can only look.</p>}
         {contactRows.length ? (
           <div className="table-wrap">
@@ -188,11 +187,10 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
             </table>
           </div>
         ) : <p className="notice info" style={{ margin: 0 }}>No contacts yet.{canEdit && " Add the main person TQC should call. Give portal access to anyone who should sign in."}</p>}
-      </section>
+      </FoldCard>
 
       {/* 3. Teachers */}
-      <section className="card stack">
-        <ListHead title={<>3. Teachers</>}>{staff && partner.kind !== "tqc" && linkable.length > 0 && (<FormDialog label="Link TQC teacher" title={"Link a TQC teacher"}>
+      <FoldCard id="partner-teachers" title={<>3. Teachers</>} actions={<>{staff && partner.kind !== "tqc" && linkable.length > 0 && (<FormDialog label="Link TQC teacher" title={"Link a TQC teacher"}>
               <ActionForm action={setPartnerTeacher} hidden={{ partner: partner.id, on: "1" }} label="Link teacher">
                 <SearchPicker name="teacher" label="TQC teacher" required placeholder="Type part of the teacher's name"
                   options={linkable.filter((t) => !t.partner_id || t.partner_id !== partnerId).map((t) => ({ id: t.id, label: t.full_name }))} />
@@ -203,7 +201,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                 <PersonFields showNotes={staff || partner.kind !== "tqc"} notesLabel={staff ? undefined : "Notes, seen by your organisation and TQC (optional)"} />
               </ActionForm>
             
-</FormDialog>)}</ListHead>
+</FormDialog>)}</>}>
         <p className="small muted" style={{ margin: 0 }}>
           Partner teachers belong to {partner.name}. TQC teachers are linked by TQC and can teach several partners.
         </p>
@@ -243,16 +241,15 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
             </table>
           </div>
         ) : <p className="notice info" style={{ margin: 0 }}>No teachers yet.</p>}
-      </section>
+      </FoldCard>
 
       {/* 4. Batches */}
-      <section className="card stack">
-        <ListHead title={<>4. Batches</>}>{canEdit && partner.active && <UploadDialog kind="batch" context={partner.id} title={`Upload a list of batches for ${partner.name}`} />}{canEdit && partner.active && (<FormDialog label="+ Add batch" title={"Add a batch"}>
+      <FoldCard id="partner-batches" count={(batches.data ?? []).length} title={<>4. Batches</>} actions={<>{canEdit && partner.active && <UploadDialog kind="batch" context={partner.id} title={`Upload a list of batches for ${partner.name}`} />}{canEdit && partner.active && (<FormDialog label="+ Add batch" title={"Add a batch"}>
               <ActionForm action={saveBatch} hidden={{ partner: partner.id }} label="Add batch" variant="primary">
                 <BatchFields programmes={programmes.data ?? []} />
               </ActionForm>
             
-</FormDialog>)}</ListHead>
+</FormDialog>)}</>}>
         {(batches.data ?? []).length ? (batches.data ?? []).map((b) => {
           const progList = ((b.batch_programme ?? []) as unknown as { position: number; programme_id: string; programme: { code: string; title: string } | { code: string; title: string }[] | null }[])
             .sort((x, y) => x.position - y.position);
@@ -300,7 +297,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
             </div>
           );
         }) : <p className="notice info" style={{ margin: 0 }}>No batches yet.</p>}
-      </section>
+      </FoldCard>
     </>
   );
 }

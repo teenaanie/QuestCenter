@@ -60,3 +60,11 @@ export async function go(page: Page, label: string) {
 }
 
 export const stamp = () => `E2E ${new Date().toISOString().slice(11, 19)}-${Math.random().toString(36).slice(2, 6)}`;
+
+/** Opens every folded section (accordion) on the page, so tests can read what's inside. */
+export async function openFolds(page: Page) {
+  const closed = page.locator('main:visible button.fold-toggle[aria-expanded="false"]');
+  for (let n = await closed.count(); n > 0; n = await closed.count()) {
+    await closed.first().click();
+  }
+}

@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/session";
 import { startViewAs } from "../../../view-as-actions";
 import { ResumeCard } from "../../../resume";
 import { InterviewAttempts } from "../../../interview-attempts";
+import { FoldCard } from "../../../fold-card";
 import { myPartnerLevel } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, todayIST } from "@/lib/data";
@@ -62,8 +63,7 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
       {me.role !== "partner" && <InterviewAttempts studentId={profile.id} name={profile.full_name} canGrant />}
 
       {!readOnly && (
-        <section className="card stack" style={{ maxWidth: 640 }}>
-          <h2 style={{ margin: 0 }}>Name and email</h2>
+        <FoldCard id="student-name-email" title="Name and email">
           <ActionForm action={updateStudentIdentity} hidden={{ student: id, seen_at: profile.updated_at }} label="Save name and email" pendingLabel="Saving…">
             <div className="row" style={{ flexWrap: "wrap", gap: 12 }}>
               <label>Full name
@@ -81,7 +81,7 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
                 : "They haven't signed in yet, so you can fix a mistyped email. They'll sign in with the new one."}
             </p>
           </ActionForm>
-        </section>
+        </FoldCard>
       )}
 
       {age !== null && age < 18 && (
@@ -100,9 +100,9 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
         </section>
       )}
 
-      <section className="card stack" style={{ maxWidth: 640 }}>
+      <FoldCard id="student-details" defaultOpen title="Background and contact details">
         {readOnly ? <ReadOnlyDetails d={d} /> : <DetailsForm studentId={id} d={d} self={false} />}
-      </section>
+      </FoldCard>
     </>
   );
 }

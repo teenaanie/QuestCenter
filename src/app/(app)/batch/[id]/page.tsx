@@ -11,8 +11,10 @@ import { getBatch, loadPlan } from "@/lib/plans";
 import { nextClassDates } from "@/lib/schedule";
 import { ActionForm } from "../../action-form";
 import { FormDialog } from "../../form-dialog";
+import { FoldCard } from "../../fold-card";
 import { BatchFields } from "../../admin/partners/partner-page";
 import { saveBatch } from "../../admin/partners/actions";
+import { removeProgramme } from "./actions";
 import { Announcements, ClassroomButton, ContentList, OnlineClassButton, OnlineLinkDialog, ProgrammeAbout, ScheduleFacts, WhatsAppButton } from "./batch-parts";
 
 export const metadata: Metadata = { title: "Batch" };
@@ -114,11 +116,9 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
         )}
       </section>
 
-      <section className="card stack">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-          <h2 style={{ margin: 0 }}>{b.programmes.length > 1 ? `Programmes (${b.programmes.length})` : "Programme"}</h2>
-          {isStaffMe && b.programmes.length === 1 && <Link className="small" href={`/programmes#programme-${b.programme.code}`}>Edit programme and modules ↗</Link>}
-        </div>
+      <FoldCard id="batch-programme" defaultOpen title={b.programmes.length > 1 ? "Programmes" : "Programme"}
+        count={b.programmes.length > 1 ? b.programmes.length : undefined}
+        actions={isStaffMe && b.programmes.length === 1 ? <Link className="small" href={`/programmes#programme-${b.programme.code}`}>Edit programme and modules ↗</Link> : undefined}>
         <p className="small muted" style={{ margin: 0 }}>
           {b.programmes.length > 1 ? `${b.programme.title} · about ${b.programme.hours} hours in all` : `${b.programme.code} · ${b.programme.title} · about ${b.programme.hours} hours`}
           {currentUnit && <> · this {plan?.cadence === "weekly" ? "week" : "month"}: <strong>{currentUnit.title}</strong></>}
@@ -128,7 +128,15 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
             {b.programmes.length > 1 && (
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--line)", paddingTop: 8 }}>
                 <h3 style={{ margin: 0 }}>{p.code} · {p.title} <span className="muted small">· about {p.hours} hours</span></h3>
-                {isStaffMe && <Link className="small" href={`/programmes#programme-${p.code}`}>Edit programme and modules ↗</Link>}
+                <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  {isStaffMe && <Link className="small" href={`/programmes#programme-${p.code}`}>Edit programme and modules ↗</Link>}
+                  {canManage && (
+                    <FormDialog label="Remove from this batch" title={`Remove ${p.code} from ${b.name}?`} variant="secondary" small>
+                      <p style={{ margin: 0 }}>Its modules leave this batch&apos;s plan and the tutor stops using its material for these students. The programme itself isn&apos;t changed, and you can add it back under Edit batch details.</p>
+                      <ActionForm action={removeProgramme} hidden={{ batch: b.id, programme: p.id }} label="Remove programme" />
+                    </FormDialog>
+                  )}
+                </span>
               </div>
             )}
             <ProgrammeAbout p={p} />
@@ -151,7 +159,7 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
         )}
           </div>
         ))}
-      </section>
+      </FoldCard>
 
       <ClassroomModules batchId={b.id} />
       <ContentList b={b} editable={canEdit} />

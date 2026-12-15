@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signIn, menu } from "./helpers";
+import { signIn, menu, openFolds } from "./helpers";
 
 // Journey 2: a teacher sees their batch, its programme and content, takes
 // attendance, and marks students ready for placement.
@@ -18,6 +18,9 @@ for (const who of ["teacher.panaah", "teacher.tqc"] as const) {
       await page.getByRole("link", { name: "Open batch" }).first().click();
       await expect(page.getByRole("heading", { name: "Programme" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Batch content" })).toBeVisible();
+      // Long pages fold into sections; the first one starts open.
+      await expect(page.getByRole("button", { name: /Batch content/ })).toHaveAttribute("aria-expanded", "false");
+      await openFolds(page);
       await expect(page.getByText(/Links students need beyond the programme and Google Classroom/)).toBeVisible();
       await expect(page.getByRole("heading", { name: "Announcements" })).toBeVisible();
     });

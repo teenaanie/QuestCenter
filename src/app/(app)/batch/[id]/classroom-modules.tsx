@@ -1,3 +1,4 @@
+import { FoldCard } from "../../fold-card";
 import { createClient } from "@/lib/supabase/server";
 
 type Topic = { external_id: string; name: string; position: number };
@@ -37,8 +38,7 @@ export async function ClassroomModules({ batchId }: { batchId: string }) {
   const inGroup = (topicId: string | null, key: string) => (key ? topicId === key : !topicId || !known.has(topicId));
 
   return (
-    <section className="card stack" aria-labelledby="classroom-modules">
-      <h2 id="classroom-modules" style={{ margin: 0 }}>Modules from Google Classroom</h2>
+    <FoldCard id="classroom-modules" title="Modules from Google Classroom" count={t.length || undefined}>
       <p className="small muted" style={{ margin: 0 }}>The class&apos;s topics, with their assignments and materials. Links open in Google Classroom or Drive.</p>
       {groups.map((g, i) => {
         const gw = w.filter((x) => inGroup(x.topic_id, g.key));
@@ -72,6 +72,6 @@ export async function ClassroomModules({ batchId }: { batchId: string }) {
           </details>
         );
       })}
-    </section>
+    </FoldCard>
   );
 }

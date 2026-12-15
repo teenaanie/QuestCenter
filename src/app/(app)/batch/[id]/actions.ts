@@ -101,3 +101,21 @@ export async function setOnlineLink(_: Result | null, form: FormData): Promise<R
   revalidatePath(`/batch/${p.data.batch}/attendance`);
   return { ok: true, message: p.data.online_url ? "Online class link saved. Students see a Join button." : "Online class link removed." };
 }
+
+/** Takes one programme off a batch that runs several (0041). The batch keeps at least one. */
+export async function removeProgramme(_: Result | null, form: FormData): Promise<Result> {
+  await requireRole("ops", "super_admin", "partner");
+  const p = z.object({ batch: z.uuid(), programme: z.uuid() }).safeParse(Object.fromEntries(form));
+  if (!p.success) return { ok: false, message: "Unknown programme." };
+  const supabase = await createClient();
+  const { data: rows } = await supabase.from("batch_programme").select("programme_id, position")
+    .eq("batch_id", p.data.batch).order("position");
+  const keep = (rows ?? []).map((r) => r.programme_id as string).filter((id) => id !== p.data.programme);
+  if (keep.length === 0) return { ok: false, message: "A batch needs at least one programme. Add another before removing this one." };
+  const { error } = await supabase.rpc("set_batch_programmes", { p_batch: p.data.batch, p_programmes: keep } as never);
+  const r = say(error, "The programme couldn't be removed.");
+  if (!r.ok) return r;
+  revalidatePath(`/batch/${p.data.batch}`);
+  revalidatePath("/admin/batches");
+  return { ok: true, message: "Programme removed from this batch." };
+}

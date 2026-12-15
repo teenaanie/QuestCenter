@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signIn, go, stamp } from "./helpers";
+import { signIn, go, stamp, openFolds } from "./helpers";
 
 // Each list has "+ Add" and "Upload list" buttons that open their forms in a dialog.
 test.describe("Upload a list", () => {
@@ -17,6 +17,7 @@ test.describe("Upload a list", () => {
     await dlg.getByRole("button", { name: "Upload" }).click();
     await expect(dlg.getByRole("alert")).toContainText("1 of 2 contacts added. 1 not added: Row 2 (No Way To Reach)");
     await dlg.getByRole("button", { name: "Close" }).click();
+    await openFolds(page);
     const row = page.getByRole("row").filter({ hasText: name });
     await expect(row).toContainText("90000 00098");
     // Clean up.

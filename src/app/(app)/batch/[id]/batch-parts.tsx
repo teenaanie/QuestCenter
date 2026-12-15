@@ -1,4 +1,5 @@
-import { FormDialog, ListHead } from "../../form-dialog";
+import { FoldCard } from "../../fold-card";
+import { FormDialog } from "../../form-dialog";
 import { formatDate } from "@/lib/data";
 import { daysBetween, describeSlots } from "@/lib/schedule";
 import { RESOURCE_ICON, RESOURCE_LABEL, type BatchDetail } from "@/lib/batch";
@@ -97,10 +98,8 @@ export function ProgrammeAbout({ p }: { p: { about: string | null; website: stri
 
 export function ContentList({ b, editable }: { b: BatchDetail; editable: boolean }) {
   return (
-    <section className="card stack">
-      <ListHead title="Batch content">
-        {editable && <FormDialog label="+ Add link" title="Add a link to the batch content"><ResourceFields batchId={b.id} /></FormDialog>}
-      </ListHead>
+    <FoldCard id="batch-content" title="Batch content" count={b.resources.length}
+      actions={editable ? <FormDialog label="+ Add link" title="Add a link to the batch content"><ResourceFields batchId={b.id} /></FormDialog> : undefined}>
       <p className="small muted" style={{ margin: 0 }}>
         {editable
           ? "Links students need beyond the programme and Google Classroom: slides folders, YouTube videos, reading or practice sites. Students see them on My batch."
@@ -143,7 +142,7 @@ export function ContentList({ b, editable }: { b: BatchDetail; editable: boolean
           {editable ? "No videos yet. To show a YouTube video to students, use + Add link and choose Video." : "No videos have been added for this batch yet."}
         </p>
       )}
-    </section>
+    </FoldCard>
   );
 }
 
@@ -162,8 +161,8 @@ function ResourceFields({ batchId, resource }: { batchId: string; resource?: { i
 
 export function Announcements({ b, canPost }: { b: BatchDetail; canPost: boolean }) {
   return (
-    <section className="card stack">
-      <ListHead title="Announcements">
+    <FoldCard id="announcements" title="Announcements" count={b.announcements.length}
+      actions={<>
         {canPost && (
           <FormDialog label="+ Post announcement" title="Post an announcement">
             <ActionForm action={postAnnouncement} hidden={{ batch: b.id }} label="Post to the batch" variant="primary">
@@ -173,7 +172,7 @@ export function Announcements({ b, canPost }: { b: BatchDetail; canPost: boolean
             </ActionForm>
           </FormDialog>
         )}
-      </ListHead>
+      </>}>
       {b.announcements.length === 0 ? (
         <p className="muted small" style={{ margin: 0 }}>No announcements yet.</p>
       ) : (
@@ -190,6 +189,6 @@ export function Announcements({ b, canPost }: { b: BatchDetail; canPost: boolean
           ))}
         </ul>
       )}
-    </section>
+    </FoldCard>
   );
 }

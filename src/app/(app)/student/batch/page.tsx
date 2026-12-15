@@ -1,3 +1,4 @@
+import { FoldCard } from "../../fold-card";
 import type { Metadata } from "next";
 import { requireStudentView, studentBatches } from "@/lib/view-as";
 import { todayIST } from "@/lib/data";
@@ -33,10 +34,9 @@ export default async function MyBatch() {
         <ScheduleFacts b={b} nextDates={nextDates} />
       </section>
       {b.programmes.filter((p) => p.about || p.website).map((p) => (
-        <section key={p.id} className="card stack">
-          <h2 style={{ margin: 0 }}>About {p.title}</h2>
+        <FoldCard key={p.id} id={`about-${p.code}`} title={`About ${p.title}`}>
           <ProgrammeAbout p={p} />
-        </section>
+        </FoldCard>
       ))}
       <ClassroomModules batchId={b.id} />
       <ContentList b={b} editable={false} />

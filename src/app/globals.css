@@ -508,3 +508,10 @@ details.module > summary { cursor: pointer; }
 
 /* Sample (demo) data marker */
 .chip.sample { background: #eef0f3; color: #4a5562; border: 1px dashed #9aa5b1; margin-left: 6px; vertical-align: middle; }
+
+/* Fold-away cards (accordions) on long pages */
+.fold-toggle { all: unset; cursor: pointer; display: inline-flex; gap: 8px; align-items: baseline; min-height: var(--tap); font: inherit; color: inherit; }
+.fold-toggle:focus-visible { outline: 2px solid var(--green-700, #1b5e3a); outline-offset: 3px; border-radius: 4px; }
+.fold-caret { width: 1em; color: var(--muted, #667); font-size: 0.9em; }
+.fold-count { color: var(--muted, #667); font-weight: 400; }
+.fold:not(.open) { padding-bottom: 12px; }

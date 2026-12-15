@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signIn } from "./helpers";
+import { signIn, openFolds } from "./helpers";
 
 test("teacher opens the batch's Google Classroom page", async ({ page }) => {
   await signIn(page, "teacher.panaah");
@@ -62,7 +62,8 @@ test("Teachers in Classroom list shows how each teacher matches (nothing is adde
   const main = page.locator("main:visible").first();
   const h = main.getByRole("heading", { name: /Teachers in Classroom/ });
   test.skip(!(await h.count()), "No Classroom teachers synced yet");
-  const rows = main.locator("section:has(#ct-h) tbody tr");
+  await openFolds(page);
+  const rows = main.locator("section.fold").filter({ has: h }).locator("tbody tr");
   await expect(rows.first()).toBeVisible();
   await expect(rows.first().locator("td").nth(2)).toHaveText(/Teaches this batch|Teacher|TQC teacher|another partner|another role|Switched off|Not in QuestConnect/);
 });

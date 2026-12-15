@@ -202,6 +202,23 @@ test("founder edits a batch from its own page; class times add and remove; progr
   // Saving without changes keeps every saved class day on screen (it used to go blank).
   const daysBefore = await days.evaluateAll((els) => els.map((e) => (e as HTMLSelectElement).value));
   await dlg.getByRole("button", { name: "Save batch" }).click();
-  await expect(dlg.getByText("Batch saved.")).toBeVisible();
-  await expect.poll(() => days.evaluateAll((els) => els.map((e) => (e as HTMLSelectElement).value))).toEqual(daysBefore);
+  await expect(dlg).toBeHidden();
+  // Reopen, as a person would: every saved day is still there.
+  await main.getByRole("button", { name: "Edit batch details" }).click();
+  await expect.poll(() => page.getByRole("dialog").getByLabel(/^Class \d+ day$/).evaluateAll((els) => els.map((e) => (e as HTMLSelectElement).value))).toEqual(daysBefore);
+  expect(daysBefore.every((d) => d !== "")).toBe(true);
+
+  // A second programme: tick one more, save, then take it off again with Remove from this batch.
+  const again = page.getByRole("dialog");
+  const extra = again.locator('input[name="programmes"]:not(:checked)').first();
+  const extraLabel = (await extra.locator("xpath=..").innerText()).trim();
+  const extraCode = extraLabel.split(":")[0];
+  await extra.check();
+  await again.getByRole("button", { name: "Save batch" }).click();
+  await expect(again).toBeHidden();
+  await expect(main.getByRole("heading", { name: /^Programmes \(2\)/ })).toBeVisible();
+  await main.getByRole("heading", { name: new RegExp(`^${extraCode} ·`) }).locator("xpath=..").getByRole("button", { name: "Remove from this batch" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove programme" }).click();
+  await expect(main.getByRole("heading", { name: /^Programmes \(2\)/ })).toHaveCount(0);
+  await expect(main.getByRole("heading", { name: "Programme", exact: true })).toBeVisible();
 });
