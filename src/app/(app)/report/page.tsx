@@ -1,3 +1,4 @@
+import { PagedTable } from "../paged";
 import { FoldCard } from "../fold-card";
 import { inr, inrPerUsd, monthlyBudgetUsd } from "@/lib/money";
 import type { Metadata } from "next";
@@ -264,24 +265,19 @@ async function PartnerReport({ reports }: { reports: BatchReport[] }) {
 function BatchSection({ r, detail }: { r: BatchReport; detail?: boolean }) {
   const atRisk = r.lines.filter((l) => l.risks.length);
   return (
-    <FoldCard id={`report-batch-${r.batchId}`} title={r.batchName} defaultOpen>
+    <FoldCard id={`report-batch-${r.batchId}`} title={r.batchName} defaultOpen actions={<>
+      <Link className="btn secondary small-btn" href={`/batch/${r.batchId}/attendance`}>Attendance</Link>
+      <Link className="btn secondary small-btn" href={`/batch/${r.batchId}/assignments`}>Assignments</Link>
+      <Link className="btn secondary small-btn" href={`/batch/${r.batchId}/plan`}>Plan</Link>
+    </>}>
       <p className="small" style={{ margin: 0 }}>
         Attendance {pct(r.avgAttendance)} · assignments handed in {pct(r.completionPct)} ·
         {" "}{r.planApproved ? `plan of ${r.unitsInPlan} units` : "plan not approved yet"}
       </p>
       {detail && (atRisk.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nobody at risk.</p> : (
-        <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>Needs attention</th><th>Why</th></tr></thead>
-            <tbody>
-              {atRisk.map((l) => <tr key={l.student.studentId}><td>{l.student.name}</td><td className="small">{l.risks.join(" · ")}</td></tr>)}
-            </tbody>
-          </table>
-        </div>
+        <PagedTable size={20} head={<thead><tr><th>Needs attention</th><th>Why</th></tr></thead>}
+          rows={atRisk.map((l) => <tr key={l.student.studentId}><td>{l.student.name}</td><td className="small">{l.risks.join(" · ")}</td></tr>)} />
       ))}
-      <p className="small" style={{ margin: 0 }}>
-        <Link href={`/batch/${r.batchId}/attendance`}>Attendance</Link> · <Link href={`/batch/${r.batchId}/assignments`}>Assignments</Link> · <Link href={`/batch/${r.batchId}/plan`}>Plan</Link>
-      </p>
     </FoldCard>
   );
 }
