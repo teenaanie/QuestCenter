@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signIn, menu, go, stamp } from "./helpers";
+import { signIn, menu, go, stamp, openFolds } from "./helpers";
 
 // Journey 5: the founder sets up partners, batches, teachers and students, and
 // sees the impact numbers for the funder.
@@ -27,6 +27,7 @@ test.describe("Founder", () => {
     for (const h of ["1. Details", "2. Contacts", "3. Teachers", "4. Batches"]) {
       await expect(page.getByRole("heading", { name: h })).toBeVisible();
     }
+    await openFolds(page);
     // People who sign in for the partner are contacts with portal access; there's no separate list.
     await expect(page.getByRole("heading", { name: /People who sign in/ })).toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Portal access" })).toBeVisible();
@@ -51,6 +52,7 @@ test.describe("Founder", () => {
     await expect(form.getByLabel("Name")).toHaveValue(name);
     await form.getByLabel("Mobile").fill("+91-90000-00099");
     await form.getByRole("button", { name: "Add contact" }).click();
+    await openFolds(page);
     const row = page.getByRole("row").filter({ hasText: name });
     await expect(row).toBeVisible();
     await expect(row).toContainText("90000 00099");
@@ -76,6 +78,7 @@ test.describe("Founder", () => {
     await expect(form.getByRole("alert")).toContainText(/email/);
     await form.getByLabel("Email", { exact: true }).fill(email);
     await form.getByRole("button", { name: "Add contact" }).click();
+    await openFolds(page);
     const row = page.getByRole("row").filter({ hasText: name });
     await expect(row).toContainText("Viewer");
     await expect(row).toContainText("Not signed in yet");
@@ -141,6 +144,7 @@ test.describe("Founder", () => {
     await page.goto("/admin/partners");
     await page.getByRole("link", { name: "Sample NGO", exact: true }).first().click();
     await page.waitForURL(/\/admin\/partners\/[0-9a-f-]{36}/);
+    await openFolds(page);
     await expect(page.locator("p").filter({ hasText: /Sample partner for the QuestConnect demo/ })).toBeVisible();
     const maps = page.getByRole("link", { name: "Open in Maps ↗" }).first();
     await expect(maps).toHaveAttribute("href", /google\.com\/maps/);

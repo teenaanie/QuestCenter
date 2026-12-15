@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signIn, go, stamp } from "./helpers";
+import { signIn, go, stamp, openFolds } from "./helpers";
 
 // Final-audit fixes (migration 0019): fixing a student's name and email,
 // reopening a closed Talk to Us request, and who sees what.
@@ -12,6 +12,7 @@ test.describe("Student name and email", () => {
     await page.getByRole("link", { name: "Demo Student", exact: true }).click();
     const main = page.locator("main:visible");
     await expect(main.getByRole("heading", { name: "Name and email" })).toBeVisible();
+    await openFolds(page);
     // The demo student has signed in, so only TQC can change their email.
     await expect(main.getByText("only TQC can change their email")).toBeVisible();
 

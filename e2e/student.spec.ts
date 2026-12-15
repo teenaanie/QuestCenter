@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signIn, menu, go } from "./helpers";
+import { signIn, menu, go, openFolds } from "./helpers";
 
 // Journey 3: a student sees their batch, content, attendance, interviews and
 // placement, and can talk to TQC privately.
@@ -32,6 +32,8 @@ test.describe("Student", () => {
     await go(page, "My batch");
     await expect(page.getByRole("heading", { name: "My batch" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Batch content" })).toBeVisible();
+    await openFolds(page);
+
     await expect(page.getByRole("link", { name: /Google Classroom/ }).first()).toHaveAttribute("href", /^https:\/\/classroom\.google\.com\//);
     await expect(page.getByText(/Mon.*10:00/).first()).toBeVisible();
     await expect(page.getByText("Assignment 2 due on Saturday").first()).toBeVisible();

@@ -524,3 +524,18 @@ details.module > summary { cursor: pointer; }
    visible part gets no top gap. Without this, a form's button sat lower than a
    link button beside it (e.g. Remind now next to WhatsApp message). */
 .stack > input[type="hidden"] + * { margin-top: 0; }
+
+/* Long forms in a pop-up: Save / Add sits at the top, pinned under the title bar,
+   so it's always in sight and nobody thinks changes save by themselves. */
+.sheet-body form.action-form.has-fields { display: flex; flex-direction: column; }
+.sheet-body form.action-form.has-fields > .form-actions {
+  order: -2; margin-top: 0; position: sticky; top: calc(var(--sheet-head-h, 46px) - 20px); z-index: 2;
+  background: var(--surface); padding: 8px 0; border-bottom: 1px solid var(--line);
+}
+.sheet-body form.action-form.has-fields > .notice { order: -1; margin-top: 0 !important; }
+/* As a flex column the form spaces its parts with gap, so drop the stacked margins. */
+.sheet-body form.action-form.has-fields > * { margin-top: 0; }
+.sheet-body form.action-form.has-fields { gap: 12px !important; }
+@media (max-width: 640px) {
+  .sheet-body form.action-form.has-fields > .form-actions { top: calc(var(--sheet-head-h, 46px) - 16px); }
+}

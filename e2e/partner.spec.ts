@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signIn, menu, go } from "./helpers";
+import { signIn, menu, go, openFolds } from "./helpers";
 
 // Journey 1: a partner manages its own organisation and sees only its own students.
 test.describe("Partner admin (Panaah)", () => {
@@ -17,6 +17,7 @@ test.describe("Partner admin (Panaah)", () => {
 
   test("contacts show who can sign in; an admin can't change their own access", async ({ page }) => {
     await go(page, "Our organisation");
+    await openFolds(page);
     await expect(page.getByRole("columnheader", { name: "Portal access" })).toBeVisible();
     const viewer = page.getByRole("row").filter({ hasText: "Demo Partner Viewer" });
     await expect(viewer).toContainText("Viewer");
@@ -42,6 +43,7 @@ test.describe("Partner admin (Panaah)", () => {
 
   test("can open the batch's students page and the join link", async ({ page }) => {
     await go(page, "Our organisation");
+    await openFolds(page);
     await page.getByRole("link", { name: "Sample Data Analytics 2026-27" }).first().click();
     await expect(page.getByRole("heading", { name: "Sample Data Analytics 2026-27" })).toBeVisible();
   });
@@ -63,6 +65,7 @@ test.describe("Partner admin (Panaah)", () => {
 
   test("batch edit form has the class location", async ({ page }) => {
     await go(page, "Our organisation");
+    await openFolds(page);
     const edit = page.getByRole("button", { name: "Edit", exact: true }).last();
     await edit.click();
     const dlg = page.getByRole("dialog", { name: "Edit batch" });
@@ -80,6 +83,7 @@ test.describe("Partner viewer (Panaah)", () => {
     await expect(page.getByRole("heading", { name: "Sample NGO", level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Add contact" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "+ Add batch" })).toHaveCount(0);
+    await openFolds(page);
     await expect(page.getByRole("row").filter({ hasText: "Demo Partner Admin" })).toContainText("Signed in");
   });
 

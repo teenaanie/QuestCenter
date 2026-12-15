@@ -27,7 +27,11 @@ export function FormDialog({ label, title, children, variant = "primary", small 
     const onOpen = () => { if (!d.open) d.showModal(); };
     d.addEventListener("action-done", onDone);
     d.addEventListener("dialog-open", onOpen);
-    return () => { d.removeEventListener("action-done", onDone); d.removeEventListener("dialog-open", onOpen); };
+    // The Save bar pins just under the title bar; tell it how tall the title bar is.
+    const head = d.querySelector<HTMLElement>(".sheet-head");
+    const ro = head ? new ResizeObserver(() => d.style.setProperty("--sheet-head-h", `${head.offsetHeight}px`)) : null;
+    if (head && ro) ro.observe(head);
+    return () => { d.removeEventListener("action-done", onDone); d.removeEventListener("dialog-open", onOpen); ro?.disconnect(); };
   }, []);
   useEffect(() => {
     if (!done) return;

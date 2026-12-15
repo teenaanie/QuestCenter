@@ -44,7 +44,7 @@ export function ActionForm<R extends Result>({
   return (
     <form
       ref={formRef}
-      className={`stack action-form${danger ? " danger-action" : ""}`}
+      className={`stack action-form${danger ? " danger-action" : ""}${children ? " has-fields" : ""}`}
       style={{ gap: 8 }}
       onSubmit={(e) => {
         e.preventDefault();

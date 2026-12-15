@@ -64,7 +64,13 @@ export const stamp = () => `E2E ${new Date().toISOString().slice(11, 19)}-${Math
 /** Opens every folded section (accordion) on the page, so tests can read what's inside. */
 export async function openFolds(page: Page) {
   const closed = page.locator('main:visible button.fold-toggle[aria-expanded="false"]');
-  for (let n = await closed.count(); n > 0; n = await closed.count()) {
-    await closed.first().click();
-  }
+  // Wait for the page with the sections to be there (a menu click may still be loading).
+  await page.locator("main:visible button.fold-toggle").first().waitFor();
+  // Retries until every section is open: a click before the page has finished
+  // loading does nothing, so click again until it takes.
+  await expect(async () => {
+    const n = await closed.count();
+    for (let i = 0; i < n; i++) await closed.first().click({ timeout: 2000 }).catch(() => {});
+    expect(await closed.count()).toBe(0);
+  }).toPass({ timeout: 15000 });
 }
