@@ -52,3 +52,17 @@ test("Needs linking list has tick boxes and Select all (nothing is added)", asyn
   await expect(main.locator('input[name="email"]:checked')).toHaveCount(0);
   await expect(main.getByRole("button", { name: "Add ticked students to this batch" })).toBeVisible();
 });
+
+test("Teachers in Classroom list shows how each teacher matches (nothing is added)", async ({ page }) => {
+  await signIn(page, "founder");
+  await page.goto("/admin/batches");
+  await page.locator("main:visible").getByRole("link", { name: "Panaah Data Analytics 2026-27", exact: true }).first().click();
+  await page.waitForURL(/\/batch\/[0-9a-f-]{36}$/);
+  await page.goto(`${page.url()}/classroom`);
+  const main = page.locator("main:visible").first();
+  const h = main.getByRole("heading", { name: /Teachers in Classroom/ });
+  test.skip(!(await h.count()), "No Classroom teachers synced yet");
+  const rows = main.locator("section:has(#ct-h) tbody tr");
+  await expect(rows.first()).toBeVisible();
+  await expect(rows.first().locator("td").nth(2)).toHaveText(/Teaches this batch|Teacher|TQC teacher|another partner|another role|Switched off|Not in QuestConnect/);
+});
