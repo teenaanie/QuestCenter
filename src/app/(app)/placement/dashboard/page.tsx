@@ -35,11 +35,11 @@ export default async function PlacementDashboard({ searchParams }: PageProps<"/p
       <section className="card stack" aria-labelledby="glance">
         <h2 id="glance" style={{ margin: 0 }}>At a glance</h2>
         <StatTiles tiles={[
-          { label: "Ready for placement", value: ready.length, tone: "ok" },
+          { label: "Ready for placement", value: ready.length, tone: "ok", href: "/placement" },
           { label: "Suggested, not yet ready", value: suggested.length, href: d.href("/placement", { view: "not-ready" }), tone: suggested.length ? "warn" : undefined },
           { label: "Job interviews this month", value: thisMonth, href: d.href("/placement/interviews") },
           { label: "Offers to confirm", value: awaiting, href: d.href("/placement/interviews", { show: "unconfirmed" }), tone: awaiting ? "warn" : undefined },
-          { label: "Placed (confirmed)", value: placedStudents, hint: "students", tone: "ok" },
+          { label: "Placed (confirmed)", value: placedStudents, hint: "students", tone: "ok", href: "/placement/interviews" },
           { label: "Average monthly salary", value: avgSalary != null ? rupees(avgSalary) : "–", hint: salaries.length ? `${salaries.length} confirmed offer${salaries.length === 1 ? "" : "s"}` : "no confirmed offers yet" },
         ]} />
       </section>

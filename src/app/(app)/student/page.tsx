@@ -100,11 +100,11 @@ export default async function StudentHome() {
         { label: "my attendance", value: att?.percent == null ? "–" : `${att.percent}%`, hint: "last 4 weeks", href: "/student/attendance",
           tone: att?.percent != null && att.percent < threshold ? "risk" : att?.percent != null ? "ok" : undefined },
         { label: "plan done", value: plan ? `${plan.doneCount} of ${plan.units.length}` : "–", hint: plan?.pace.label, href: "/student/plan" },
-        { label: "assignments to hand in", value: missing.length, hint: upcoming.length ? `${upcoming.length} due soon` : undefined, tone: missing.length ? "risk" : undefined },
+        { label: "assignments to hand in", value: missing.length, hint: upcoming.length ? `${upcoming.length} due soon` : undefined, href: "#history", tone: missing.length ? "risk" : undefined },
         { label: "English interview", value: latestEnglish.data?.percent != null ? `${latestEnglish.data.percent}%` : "–",
           hint: `${english.used} of ${english.allowed} attempts used`, href: "/student/interview" },
         { label: "job interviews", value: jobs.length, hint: furthest ? `furthest: ${STAGES[furthest]}` : undefined, href: "/student/interview" },
-        { label: "placement", value: place.placement_ready ? "Ready" : "Not yet", tone: place.placement_ready ? "ok" : undefined },
+        { label: "placement", value: place.placement_ready ? "Ready" : "Not yet", href: "/student/interview", tone: place.placement_ready ? "ok" : undefined },
       ]} />
 
       <nav className="shortcuts" aria-label="Shortcuts">

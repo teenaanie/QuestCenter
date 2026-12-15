@@ -25,6 +25,8 @@ export default async function TeacherHome() {
     : { data: [] };
   const classroom = new Map((links ?? []).map((l) => [l.batch_id, l.url as string]));
 
+  /** With one batch, tiles open that batch's pages; with several, the report. */
+  const one = batches.length === 1 ? batches[0].id : null;
   return (
     <>
       <h1>Hello, {me.name.split(" ")[0]}</h1>
@@ -33,11 +35,11 @@ export default async function TeacherHome() {
         <section className="card stack" aria-labelledby="glance">
           <h2 id="glance" style={{ margin: 0 }}>At a glance</h2>
           <StatTiles tiles={[
-            { label: "my students", value: students.length, hint: `${batches.length} ${batches.length === 1 ? "batch" : "batches"}` },
+            { label: "my students", value: students.length, hint: `${batches.length} ${batches.length === 1 ? "batch" : "batches"}`, href: one ? `/batch/${one}/people` : "/report" },
             { label: "average attendance", value: summary.avgAttendance == null ? "–" : `${summary.avgAttendance}%`, hint: "last 4 weeks", href: "/report",
               tone: summary.avgAttendance != null && summary.avgAttendance < 75 ? "warn" : undefined },
             { label: "assignments not handed in", value: summary.missingWork, href: "/report", tone: summary.missingWork ? "warn" : undefined },
-            { label: "ready for placement", value: summary.ready, hint: summary.suggested ? `${summary.suggested} more suggested` : undefined, tone: "ok" },
+            { label: "ready for placement", value: summary.ready, hint: summary.suggested ? `${summary.suggested} more suggested` : undefined, tone: "ok", href: one ? `/batch/${one}/people` : "/report" },
           ]} />
         </section>
       )}
@@ -47,8 +49,8 @@ export default async function TeacherHome() {
           <StatTiles tiles={[
             { label: "students at risk", value: summary.atRisk, hint: "low attendance, missing work or behind plan", href: "/report", tone: summary.atRisk ? "risk" : undefined },
             { label: "Talk to Us for me", value: waiting.talkMine, href: "/talk", tone: waiting.talkMine ? "warn" : undefined },
-            { label: "join requests", value: waiting.joinRequests, tone: waiting.joinRequests ? "warn" : undefined },
-            { label: "plans to approve", value: waiting.plansToApprove, tone: waiting.plansToApprove ? "warn" : undefined },
+            { label: "join requests", value: waiting.joinRequests, href: one ? `/batch/${one}/people` : undefined, tone: waiting.joinRequests ? "warn" : undefined },
+            { label: "plans to approve", value: waiting.plansToApprove, href: one ? `/batch/${one}/plan` : undefined, tone: waiting.plansToApprove ? "warn" : undefined },
           ]} />
         </section>
       )}

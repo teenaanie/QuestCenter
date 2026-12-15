@@ -34,8 +34,8 @@ export default async function PartnerHome() {
           { label: "students learning now", value: summary.students, hint: `${summary.batches.length} ${summary.batches.length === 1 ? "batch" : "batches"}`, href: "/partner/students" },
           { label: "average attendance", value: summary.avgAttendance == null ? "–" : `${summary.avgAttendance}%`, hint: "last 4 weeks", href: "/report",
             tone: summary.avgAttendance != null && summary.avgAttendance < 75 ? "warn" : undefined },
-          { label: "took an English mock interview", value: summary.englishTaken, hint: `of ${summary.students}` },
-          { label: "completed the course", value: completed },
+          { label: "took an English mock interview", value: summary.englishTaken, hint: `of ${summary.students}`, href: "/partner/students" },
+          { label: "completed the course", value: completed, href: "/partner/students" },
         ]} />
       </section>
       <section className="card stack" aria-labelledby="attention">
@@ -49,9 +49,9 @@ export default async function PartnerHome() {
       <section className="card stack" aria-labelledby="placement">
         <h2 id="placement" style={{ margin: 0 }}>Placement</h2>
         <StatTiles tiles={[
-          { label: "ready for placement", value: summary.ready, tone: "ok" },
+          { label: "ready for placement", value: summary.ready, tone: "ok", href: "/partner/students" },
           { label: "job interviews logged", value: jobs.length, href: "/partner/students#jobs" },
-          { label: "placed", value: placed, hint: "latest stage", tone: placed ? "ok" : undefined },
+          { label: "placed", value: placed, hint: "latest stage", href: "/partner/students", tone: placed ? "ok" : undefined },
         ]} />
       </section>
       <section className="card">

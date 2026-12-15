@@ -82,7 +82,7 @@ export default async function OpsHome({ searchParams }: PageProps<"/ops">) {
           <h2 id="impact" style={{ margin: 0 }}>Impact so far</h2>
           <p className="small muted" style={{ margin: 0 }}>{realOnly ? "Real batches only." : "Every batch, all partners, including sample data."} Placed counts only offers the placement team has confirmed, using each student&apos;s latest job stage.</p>
           <StatTiles tiles={[
-            { label: "students trained", value: impact.enrolled, hint: `${impact.active} still learning` },
+            { label: "students trained", value: impact.enrolled, hint: `${impact.active} still learning`, href: "/students?status=all" },
             { label: "completion", value: pct(impact.completed, impact.completed + impact.dropped), hint: `${impact.completed} completed, ${impact.dropped} dropped` },
             { label: "marked ready for placement", value: pct(impact.ready, impact.enrolled), hint: `${impact.ready} students` },
             { label: "of completed students placed", value: pct(impact.placed, impact.completed), hint: `${impact.placed} placed` },
