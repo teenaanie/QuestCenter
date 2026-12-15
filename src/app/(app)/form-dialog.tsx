@@ -78,7 +78,7 @@ export function FormDialog({ label, title, children, variant = "primary", small 
             <div className="sheet-head-actions">
               {save && (
                 <button type="button" className={`btn ${save.danger ? "danger" : "primary"} small-btn`} disabled={save.disabled}
-                  aria-busy={save.disabled} onClick={() => formRef.current?.requestSubmit()}>
+                  aria-busy={save.disabled} aria-label={save.text} title={save.text} onClick={() => formRef.current?.requestSubmit()}>
                   {save.disabled ? "Working…" : /^(add|save|\+)/i.test(save.text.trim()) ? "Save" : save.text}
                 </button>
               )}
