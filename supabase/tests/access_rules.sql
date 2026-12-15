@@ -1330,3 +1330,21 @@ select pg_temp.login('student02@example.org');
 select pg_temp.expect_refused('another student cannot write it', 'select public.save_tutor_translation(''00000000-0000-0000-0000-00000000a035'', ''mr'', ''x'')');
 reset role;
 select pg_temp.expect('the other student changed nothing', (select count(*) from public.tutor_message where id = '00000000-0000-0000-0000-00000000a035' and translations ? 'mr'), 0);
+
+-- ---- 0036 Tutor distress alert
+reset role;
+select pg_temp.login('student01@example.org');
+insert into public.tutor_message (student_id, question, answer, flagged)
+select id, 'I feel hopeless', 'Please call Tele-MANAS on 14416.', true from public.profile where email = 'student01@example.org';
+insert into public.tutor_message (student_id, question, answer)
+select id, 'What is a median?', 'The middle value.' from public.profile where email = 'student01@example.org';
+reset role;
+select pg_temp.expect('ops gets one urgent alert for the flagged message',
+  (select count(*) from public.notification n join public.profile p on p.id = n.profile_id
+   where p.email = 'ops.demo@example.org' and n.kind = 'support_urgent' and n.title like 'Urgent: a student may need help now%'
+     and n.body like '%AI tutor%'), 1);
+select pg_temp.expect('the alert never carries the question',
+  (select count(*) from public.notification where kind = 'support_urgent' and body like '%hopeless%'), 0);
+select pg_temp.login('ops.demo@example.org');
+select pg_temp.expect('ops still cannot read the question', (select count(*) from public.tutor_message where question = 'I feel hopeless'), 0);
+reset role;

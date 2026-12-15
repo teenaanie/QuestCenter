@@ -3,7 +3,7 @@
  */
 
 /** Alerts that are also emailed. Everything else stays in the bell and on the phone. */
-export const EMAIL_KINDS = new Set(["class_reminder", "due_soon", "overdue", "assignment_nudge", "announcement"]);
+export const EMAIL_KINDS = new Set(["class_reminder", "due_soon", "overdue", "assignment_nudge", "announcement", "support_urgent"]);
 
 /** Test accounts and sample people use made-up addresses that can't receive email. */
 export function canEmail(address: string | null | undefined) {

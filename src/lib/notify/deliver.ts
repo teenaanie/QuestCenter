@@ -41,7 +41,7 @@ export async function deliverPending(limit = 200) {
           await webpush.sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
             JSON.stringify({ title: r.title, body: r.body ?? "", url: r.link ?? "/", tag: r.kind }),
-            { TTL: 6 * 3600, urgency: r.kind === "class_reminder" ? "high" : "normal" },
+            { TTL: 6 * 3600, urgency: r.kind === "class_reminder" || r.kind === "support_urgent" ? "high" : "normal" },
           );
           ok = true;
         } catch (e) {

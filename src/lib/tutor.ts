@@ -20,6 +20,10 @@ export const HELPLINE = { name: "Tele-MANAS", number: "14416", alt: "1-800-891-4
 const DISTRESS = /\b(suicid\w*|kill (?:myself|me)|end (?:my|it all)|self[- ]?harm|want to die|no reason to live|hurt myself|can'?t go on|hopeless)\b/i;
 export const looksDistressed = (q: string) => DISTRESS.test(q);
 
+export const DISTRESS_REPLY = `I'm really sorry you're feeling this way. You are not alone, and talking to someone can help.
+
+Please call **Tele-MANAS on ${HELPLINE.number}** (free, any time, in your language). The TQC team has been told and will check in with you. You can also write to them through **Talk to Us**.`;
+
 const SYSTEM = `You are the study tutor inside QuestConnect, the learning portal of The Quest Center (TQC), a non-profit that trains students from smaller Indian colleges for data-analytics jobs.
 
 Who you're talking to: a student, often a first-generation learner, with English between A2 and B2. Use short sentences and everyday words. Explain jargon the first time you use it. Use a small worked example with Indian context (marks, cricket scores, prices in rupees) when it helps. Keep answers under about 200 words unless the student asks for more. Use simple Markdown (short lists, \`code\`), no tables.
@@ -57,8 +61,19 @@ export async function askTutor(opts: {
   question: string;
   recent: { question: string; answer: string }[];
 }): Promise<TutorReply> {
+  // Distress: no AI at all. The student gets a fixed, caring reply with the
+  // helpline, and saving it as flagged alerts founders and ops (0036).
+  if (looksDistressed(opts.question)) {
+    return {
+      answer: DISTRESS_REPLY,
+      citations: [],
+      general: false,
+      suggestTalkToUs: true,
+      distress: true,
+    };
+  }
+
   const supabase = await createClient();
-  const distressFirst = looksDistressed(opts.question);
 
   const cap = await getSetting<number>("tutor.daily_question_cap", 30);
   await checkCaps("tutor", cap);
@@ -108,6 +123,6 @@ export async function askTutor(opts: {
     citations,
     general: out.general || citations.length === 0,
     suggestTalkToUs: out.suggest_talk_to_us,
-    distress: out.distress || distressFirst,
+    distress: out.distress,
   };
 }
