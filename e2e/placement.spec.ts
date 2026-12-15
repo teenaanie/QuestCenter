@@ -48,7 +48,7 @@ test.describe("Placement team", () => {
     const main = page.locator("main:visible").first();
     await expect(main.getByRole("heading", { name: "Demo Student" })).toBeVisible();
     for (const h of ["Placement readiness", "Attendance", "Interview scores", "English practice and mock interviews", "Assignments", "Job interviews"]) {
-      await expect(main.getByRole("heading", { name: h, exact: true })).toBeVisible();
+      await expect(main.getByRole("heading", { name: new RegExp(`^${h}( \\(\\d+\\))?$`) })).toBeVisible();
     }
     const practice = main.locator("section", { has: page.getByRole("heading", { name: "English practice and mock interviews" }) });
     await expect(practice.getByText(/\d+ of \d+ attempts used/).first()).toBeVisible();

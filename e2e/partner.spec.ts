@@ -36,6 +36,8 @@ test.describe("Partner admin (Panaah)", () => {
 
   test("opens a student's details from Our students and can edit them", async ({ page }) => {
     await go(page, "Our students");
+    // Lists come 20 to a page, so search for the student first.
+    await page.goto("/partner/students?q=Demo%20Student");
     await page.getByRole("link", { name: "Demo Student", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Demo Student", level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save details" })).toBeVisible();
@@ -89,6 +91,8 @@ test.describe("Partner viewer (Panaah)", () => {
 
   test("sees a student's details read-only", async ({ page }) => {
     await go(page, "Our students");
+    // Lists come 20 to a page, so search for the student first.
+    await page.goto("/partner/students?q=Demo%20Student");
     await page.getByRole("link", { name: "Demo Student", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Demo Student", level: 1 })).toBeVisible();
     await expect(page.getByText("View only.").first()).toBeVisible();
