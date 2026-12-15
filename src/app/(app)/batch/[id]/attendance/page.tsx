@@ -1,3 +1,4 @@
+import { PagedTable } from "../../../paged";
 import { FoldCard } from "../../../fold-card";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -33,10 +34,11 @@ export default async function AttendancePage({ params, searchParams }: PageProps
   const slots = (slotRows.data ?? []) as ClassSlot[];
   const isStaff = me.role === "ops" || me.role === "super_admin";
   const viewer = me.role === "partner" && (await myPartnerLevel(me.profileId)) !== "admin";
-  const tabs = (active: "register" | "month") => (
+  const tabs = (active: "register" | "month" | "summary") => (
     <nav className="view-tabs" aria-label="Attendance views">
       <Link href={`/batch/${batch.id}/attendance`} aria-current={active === "register" ? "page" : undefined}>{viewer ? "Register" : "Take attendance"}</Link>
       <Link href={`/batch/${batch.id}/attendance?view=month`} aria-current={active === "month" ? "page" : undefined}>Month view</Link>
+      <Link href={`/batch/${batch.id}/attendance?view=summary`} aria-current={active === "summary" ? "page" : undefined}>Last 4 weeks</Link>
     </nav>
   );
   const header = (
@@ -112,13 +114,15 @@ export default async function AttendancePage({ params, searchParams }: PageProps
     }
   }
   const hasOnline = await supabase.from("batch").select("online_url").eq("id", batch.id).maybeSingle();
+  const summary = sp.view === "summary";
   const low = students.filter((s) => { const p = stats.get(s.studentId)?.percent; return p != null && p < threshold; });
 
   return (
     <>
       {header}
-      {tabs("register")}
+      {tabs(summary ? "summary" : "register")}
 
+      {!summary && (
       <FoldCard id="att-register-for" title={<>Register for {formatDate(date)}</>} defaultOpen>
         <form className="small" style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
           <label>Class date <input type="date" name="date" defaultValue={date} max={today} /></label>
@@ -147,26 +151,25 @@ export default async function AttendancePage({ params, searchParams }: PageProps
           readOnly={!editable} readOnlyNote={viewer ? undefined : "Read-only: this class was more than 7 days ago."}
           students={students.map((s) => ({ id: s.studentId, name: s.name }))} initial={initial} />
       </FoldCard>
+      )}
 
-      <FoldCard id="att-below" title={<>Below {threshold}% ({low.length})</>} defaultOpen>
+      {summary && (<>
+      <section className="card stack">
+        <h2 style={{ margin: 0 }}>Below {threshold}% ({low.length})</h2>
         {low.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nobody is below {threshold}%.</p> : (
           <p style={{ margin: 0 }} className="small">
             {low.map((s) => `${s.name} (${stats.get(s.studentId)?.percent}%)`).join(" · ")}
           </p>
         )}
         <p className="small muted" style={{ margin: 0 }}>Students below the line get a reminder once a week, and you get an alert.</p>
-      </FoldCard>
+      </section>
 
       <section className="card stack">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <h2>Last 4 weeks</h2>
           <a className="btn secondary small-btn" href={`/batch/${batch.id}/attendance/export`} download>Download all (CSV)</a>
         </div>
-        <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>Student</th><th>Attended</th><th>%</th></tr></thead>
-            <tbody>
-              {students.map((s) => {
+        <PagedTable size={20} head={<thead><tr><th>Student</th><th>Attended</th><th>%</th></tr></thead>} rows={students.map((s) => {
                 const st = stats.get(s.studentId);
                 const risk = st?.percent != null && st.percent < threshold;
                 return (
@@ -176,10 +179,7 @@ export default async function AttendancePage({ params, searchParams }: PageProps
                     <td>{st?.percent != null ? <span className={`chip ${risk ? "risk" : "ok"}`}>{st.percent}%</span> : <span className="muted">–</span>}</td>
                   </tr>
                 );
-              })}
-            </tbody>
-          </table>
-        </div>
+              })} />
         <details>
           <summary className="small">Past registers ({(sessions.data ?? []).length})</summary>
           <ul className="small" style={{ paddingLeft: 18 }}>
@@ -196,6 +196,7 @@ export default async function AttendancePage({ params, searchParams }: PageProps
           </ul>
         </details>
       </section>
+      </>)}
     </>
   );
 }
