@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signIn, menu, openFolds } from "./helpers";
+import { signIn, menu, openFolds, keepFolds, stamp } from "./helpers";
 
 // Journey 2: a teacher sees their batch, its programme and content, takes
 // attendance, and marks students ready for placement.
@@ -15,6 +15,7 @@ for (const who of ["teacher.panaah", "teacher.tqc"] as const) {
     });
 
     test("batch page shows programme, timetable, content and announcements", async ({ page }) => {
+      await keepFolds(page);
       await page.getByRole("link", { name: "Open batch" }).first().click();
       await expect(page.getByRole("heading", { name: "Programme" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Batch content" })).toBeVisible();
@@ -54,3 +55,29 @@ for (const who of ["teacher.panaah", "teacher.tqc"] as const) {
     });
   });
 }
+
+// Announcements can be fixed or taken down by whoever can post them.
+test("teacher posts, edits and removes an announcement", async ({ page }) => {
+  const title = `${stamp()} note`;
+  await signIn(page, "teacher.panaah");
+  await page.getByRole("link", { name: "Open batch" }).first().click();
+  const main = page.locator("main:visible").first();
+  await main.getByRole("button", { name: "+ Post announcement" }).click();
+  const post = page.getByRole("dialog", { name: "Post an announcement" });
+  await post.getByLabel("Title").fill(title);
+  await post.getByRole("button", { name: "Post to the batch" }).click();
+  await expect(post).toBeHidden();
+  await openFolds(page);
+  const item = main.getByRole("listitem").filter({ hasText: title });
+  await expect(item).toBeVisible();
+  await item.getByRole("button", { name: "Edit" }).click();
+  const ed = page.getByRole("dialog", { name: "Edit announcement" });
+  await ed.getByLabel("Title").fill(`${title} (fixed)`);
+  await ed.getByRole("button", { name: "Save announcement" }).click();
+  await expect(ed).toBeHidden();
+  const fixed = main.getByRole("listitem").filter({ hasText: `${title} (fixed)` });
+  await expect(fixed).toContainText("edited");
+  await fixed.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("dialog", { name: "Remove this announcement?" }).getByRole("button", { name: "Remove announcement" }).click();
+  await expect(main.getByRole("listitem").filter({ hasText: title })).toHaveCount(0);
+});

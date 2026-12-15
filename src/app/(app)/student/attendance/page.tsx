@@ -1,3 +1,4 @@
+import { FoldCard } from "../../fold-card";
 import type { Metadata } from "next";
 import { requireStudentView, studentBatches } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
@@ -122,8 +123,7 @@ export default async function MyAttendance({ searchParams }: PageProps<"/student
         </table>
       </section>
 
-      <section className="card stack">
-        <h2>Every class</h2>
+      <FoldCard id="satt-every-class" title="Every class">
         {rows.length === 0 ? <p className="muted" style={{ margin: 0 }}>Your teacher hasn&apos;t taken attendance yet.</p> : (
           <div className="table-wrap">
             <table className="table">
@@ -140,7 +140,7 @@ export default async function MyAttendance({ searchParams }: PageProps<"/student
             </table>
           </div>
         )}
-      </section>
+      </FoldCard>
     </>
   );
 }

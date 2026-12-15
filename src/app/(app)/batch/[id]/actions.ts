@@ -119,3 +119,39 @@ export async function removeProgramme(_: Result | null, form: FormData): Promise
   revalidatePath("/admin/batches");
   return { ok: true, message: "Programme removed from this batch." };
 }
+
+const EditAnnouncement = z.object({
+  batch: z.uuid(),
+  announcement: z.uuid(),
+  title: z.string().trim().min(3, "Give the announcement a title of at least 3 characters.").max(120),
+  body: z.string().trim().max(600, "Keep the message under 600 characters.").optional(),
+  notify: z.literal("on").optional(),
+});
+
+/** Fix an announcement. Students are alerted again only if asked to. */
+export async function editAnnouncement(_: Result | null, form: FormData): Promise<Result> {
+  await requireRole("teacher", "ops", "super_admin", "partner");
+  const p = EditAnnouncement.safeParse(Object.fromEntries(form));
+  if (!p.success) return first(p.error);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("edit_announcement", {
+    p_announcement: p.data.announcement, p_title: p.data.title, p_body: p.data.body ?? "", p_notify: p.data.notify === "on",
+  });
+  const r = say(error, "The announcement couldn't be saved.");
+  if (!r.ok) return r;
+  done(p.data.batch);
+  return { ok: true, message: p.data.notify ? "Saved. Students get an alert about the change." : "Saved. Students see the new text; no new alert." };
+}
+
+/** Take an announcement down. It's kept in the audit trail. */
+export async function removeAnnouncement(_: Result | null, form: FormData): Promise<Result> {
+  await requireRole("teacher", "ops", "super_admin", "partner");
+  const p = z.object({ batch: z.uuid(), announcement: z.uuid() }).safeParse(Object.fromEntries(form));
+  if (!p.success) return { ok: false, message: "Unknown announcement." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_announcement", { p_announcement: p.data.announcement });
+  const r = say(error, "The announcement couldn't be removed.");
+  if (!r.ok) return r;
+  done(p.data.batch);
+  return { ok: true, message: "Announcement removed." };
+}

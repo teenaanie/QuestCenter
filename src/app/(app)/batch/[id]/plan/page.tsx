@@ -1,4 +1,5 @@
-import { FormDialog, ListHead } from "../../../form-dialog";
+import { FoldCard } from "../../../fold-card";
+import { FormDialog } from "../../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -50,23 +51,21 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
       </div>
 
       {!approved && !draft && (
-        <section className="card accent stack">
-          <ListHead title="No plan yet">
+        <FoldCard id="plan-no-plan-yet" title="No plan yet" defaultOpen actions={<>
             <AddPlan batchId={batch.id} cadence={batch.cadence} code={batch.programmeCode} label="+ Add plan" />
-          </ListHead>
+          </>}>
           <p style={{ margin: 0 }}>
             Add a {batch.cadence} plan for this batch: let AI draft it, or start from the {batch.programmeCode} modules and fill in the
             details yourself. Either way it starts as a draft you can edit; students see it only after you approve it.
           </p>
-        </section>
+        </FoldCard>
       )}
 
       {draft && <PlanSection plan={draft} title="Draft for review" batchId={batch.id} />}
       {approved && <ProgressGrid plan={approved} batchId={batch.id} students={students.map((s) => ({ id: s.studentId, name: s.name }))} ownPlans={ownPlans} />}
       {approved && <PlanSection plan={approved} title="Approved plan (what students see)" batchId={batch.id} hasDraft={!!draft} materials={materials} />}
 
-      <section className="card stack">
-        <ListHead title="Holidays and exam breaks">
+      <FoldCard id="plan-holidays-and-exam-breaks" title="Holidays and exam breaks" defaultOpen actions={<>
           <FormDialog label="+ Add break" title="Add a holiday or exam break">
             <BreakForm
               batchId={batch.id}
@@ -74,7 +73,7 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
               students={students.map((s) => ({ id: s.studentId, name: s.name }))}
             />
           </FormDialog>
-        </ListHead>
+        </>}>
         <p className="small muted">The plan pauses during a break, so every later unit moves back and the end date is recalculated.</p>
         {breaks.length === 0 ? (
           <p className="small">No breaks yet.</p>
@@ -94,11 +93,10 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
             ))}
           </ul>
         )}
-      </section>
+      </FoldCard>
 
       {approved && (
-        <section className="card stack">
-          <h2>Adjust for one student</h2>
+        <FoldCard id="plan-adjust-for-one-student" title="Adjust for one student">
           <p className="small muted">
             Claude suggests changes for one student, such as extra practice or a faster track, from their level. You approve them.
           </p>
@@ -112,7 +110,7 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
               </li>
             ))}
           </ul>
-        </section>
+        </FoldCard>
       )}
     </>
   );

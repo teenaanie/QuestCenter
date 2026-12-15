@@ -539,3 +539,14 @@ details.module > summary { cursor: pointer; }
 @media (max-width: 640px) {
   .sheet-body form.action-form.has-fields > .form-actions { top: calc(var(--sheet-head-h, 46px) - 16px); }
 }
+
+/* Report filters: one row on a wide screen, stacked on a phone. */
+.filter-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.filter-row > label { margin-bottom: 0; }
+@media (min-width: 900px) {
+  .filter-row { flex-wrap: nowrap; }
+  .filter-row > label { flex: 1 1 0; min-width: 0; }
+  .filter-row > label:has(input[type="date"]) { flex: 0 1 150px; }
+  .filter-row select, .filter-row input { width: 100%; }
+  .filter-row > button { flex: none; }
+}

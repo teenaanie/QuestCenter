@@ -1,3 +1,4 @@
+import { FoldCard } from "../../fold-card";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/session";
@@ -99,8 +100,7 @@ export default async function SettingsPage() {
           })}
         </section>
       ))}
-      <section className="card stack">
-        <h2>Recent changes</h2>
+      <FoldCard id="settings-recent-changes" title="Recent changes" defaultOpen>
         {(audit ?? []).length === 0 ? <p className="muted small" style={{ margin: 0 }}>No changes yet.</p> : (
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
             {(audit ?? []).map((a, i) => {
@@ -110,7 +110,7 @@ export default async function SettingsPage() {
             })}
           </ul>
         )}
-      </section>
+      </FoldCard>
     </>
   );
 }

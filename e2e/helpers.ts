@@ -21,7 +21,28 @@ export type Who = "founder" | "ops" | "teacher.tqc" | "teacher.panaah" | "partne
   | "partner.college" | "placement" | "student" | "alumni";
 
 /** Sign in through the login page's "Test accounts" box, as a real person would. */
+/**
+ * Tests see every folded section open, unless a test closes one itself or calls
+ * `keepFolds(page)` first to check how a page looks to a new visitor.
+ */
+async function openAllFolds(page: Page) {
+  await page.addInitScript(() => {
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key: string) {
+      const v = get.call(this, key);
+      if (this !== window.localStorage || !key.startsWith("fold:") || v !== null) return v;
+      return get.call(window.sessionStorage, "e2e:keep-folds") === "1" ? null : "1";
+    };
+  });
+}
+
+/** From now on in this tab, show folded sections as a first-time visitor would. */
+export async function keepFolds(page: Page) {
+  await page.evaluate(() => window.sessionStorage.setItem("e2e:keep-folds", "1"));
+}
+
 export async function signIn(page: Page, who: Who) {
+  await openAllFolds(page);
   const l = logins()[who];
   await page.goto("/login");
   await page.getByText("Test accounts (prototype)").click();

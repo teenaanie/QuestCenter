@@ -1,3 +1,4 @@
+import { FoldCard } from "../../fold-card";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -65,11 +66,10 @@ export default async function InterviewPage({ params }: PageProps<"/interview/[i
       </div>
 
       {s.state === "scoring" && (
-        <section className="card stack">
-          <h2>Your report isn&apos;t ready yet</h2>
+        <FoldCard id="irep-your-report-isnt-ready-yet" title="Your report isn't ready yet" defaultOpen>
           <p className="muted">Scoring didn&apos;t finish. It&apos;s safe to try again; it won&apos;t use another attempt.</p>
           {own && <ActionForm action={retryScoring} hidden={{ session: s.id }} label="Try scoring again" pendingLabel="Scoring…" variant="primary" note="Up to a minute." />}
-        </section>
+        </FoldCard>
       )}
       {s.state === "abandoned" && <section className="card"><p className="muted" style={{ margin: 0 }}>This interview was left without finishing, so there is no report.</p></section>}
 
@@ -96,8 +96,7 @@ export default async function InterviewPage({ params }: PageProps<"/interview/[i
       ))}
 
       {s.kind === "english" && turns.length > 0 && (
-        <section className="card stack">
-          <h2>Transcript</h2>
+        <FoldCard id="irep-transcript" title="Transcript">
           <ol className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }}>
             {turns.map((t) => (
               <li key={t.id} className={`bubble ${t.speaker === "learner" ? "me" : "tutor"}`} style={t.disputed ? { opacity: 0.6 } : undefined}>
@@ -106,7 +105,7 @@ export default async function InterviewPage({ params }: PageProps<"/interview/[i
               </li>
             ))}
           </ol>
-        </section>
+        </FoldCard>
       )}
     </>
   );
@@ -130,8 +129,7 @@ function ReportView({ report }: { report: InterviewReport }) {
       </section>
 
       {report.score && (
-        <section className="card stack">
-          <h2>Scores by skill</h2>
+        <FoldCard id="irep-scores-by-skill" title="Scores by skill" defaultOpen>
           <div className="table-wrap">
             <table className="table">
               <thead><tr><th>Skill</th><th>Score</th><th>Why</th></tr></thead>
@@ -149,12 +147,11 @@ function ReportView({ report }: { report: InterviewReport }) {
               </tbody>
             </table>
           </div>
-        </section>
+        </FoldCard>
       )}
 
       {report.candidate && (
-        <section className="card stack">
-          <h2>What went well</h2>
+        <FoldCard id="irep-what-went-well" title="What went well" defaultOpen>
           <ul style={{ margin: 0, paddingLeft: 18 }}>
             {report.candidate.strengths.map((s, i) => <li key={i}>{s.text} <span className="muted">&ldquo;{s.quote}&rdquo;</span></li>)}
           </ul>
@@ -179,11 +176,10 @@ function ReportView({ report }: { report: InterviewReport }) {
               </ul>
             </>
           )}
-        </section>
+        </FoldCard>
       )}
 
-      <section className="card stack">
-        <h2>Measurements</h2>
+      <FoldCard id="irep-measurements" title="Measurements">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
           <Metric label="Answers" value={m.learner_turns} />
           <Metric label="Words per answer" value={m.words_per_turn} />
@@ -201,7 +197,7 @@ function ReportView({ report }: { report: InterviewReport }) {
           ))}
         </ul>
         <p className="small muted" style={{ margin: 0 }}>Scored by AI against TQC&apos;s rubric ({report.rubric.id} {report.rubric.version}). Ask your teacher if something looks wrong.</p>
-      </section>
+      </FoldCard>
     </>
   );
 }

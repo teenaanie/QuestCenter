@@ -66,18 +66,6 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
           {b.partnerName} · {b.programme.title} · {students.count ?? 0} student{students.count === 1 ? "" : "s"}
           {b.archived && <span className="chip warn" style={{ marginLeft: 8 }}>Archived</span>}
         </p>
-        {canManage && (
-          <div>
-            <FormDialog label="Edit batch details" title={`Edit ${b.name}`} variant="secondary" small>
-              <ActionForm action={saveBatch} hidden={{ batch: b.id, partner: b.partnerId, seen_at: b.updatedAt }} label="Save batch">
-                <BatchFields programmes={programmes.data ?? []} v={{
-                  name: b.name, programme_ids: b.programmeIds, starts_on: b.startsOn, planned_ends_on: b.plannedEndsOn, plan_cadence: b.cadence,
-                  classroom: b.classroomUrl ?? "", slots: b.slots, location: b.location, location_maps_link: b.locationMapsLink, online_url: b.onlineUrl,
-                }} />
-              </ActionForm>
-            </FormDialog>
-          </div>
-        )}
       </div>
 
       {canEdit && (pending.count ?? 0) > 0 && (
@@ -87,30 +75,35 @@ export default async function BatchHome({ params }: PageProps<"/batch/[id]">) {
         </p>
       )}
 
-      <section className="card stack">
-        <ScheduleFacts b={b} nextDates={nextDates} />
-        {(b.classroomUrl || b.onlineUrl) && (
-          <p style={{ margin: 0, display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <OnlineClassButton url={b.onlineUrl} />
-            <ClassroomButton url={b.classroomUrl} />
-          </p>
-        )}
+      <section className="card stack" style={{ gap: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+          <ScheduleFacts b={b} nextDates={nextDates} />
+          {canManage && (
+            <FormDialog label="Edit batch details" title={`Edit ${b.name}`} variant="secondary" small>
+              <ActionForm action={saveBatch} hidden={{ batch: b.id, partner: b.partnerId, seen_at: b.updatedAt }} label="Save batch">
+                <BatchFields programmes={programmes.data ?? []} v={{
+                  name: b.name, programme_ids: b.programmeIds, starts_on: b.startsOn, planned_ends_on: b.plannedEndsOn, plan_cadence: b.cadence,
+                  classroom: b.classroomUrl ?? "", slots: b.slots, location: b.location, location_maps_link: b.locationMapsLink, online_url: b.onlineUrl,
+                }} />
+              </ActionForm>
+            </FormDialog>
+          )}
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <ClassroomButton url={b.classroomUrl} compact />
+          <OnlineClassButton url={b.onlineUrl} compact />
+          {canEdit && <OnlineLinkDialog b={b} />}
+          {canEdit && <WhatsAppButton href={reminderLink(b, today, me.name)} label="WhatsApp reminder for the class group: opens WhatsApp with the class time and links filled in; choose the group and press send" />}
+        </div>
         {!b.classroomUrl && (
           <p className="small muted" style={{ margin: 0 }}>
-            No Google Classroom link yet.{canManage && " Add it with Edit batch details at the top of this page."}
+            No Google Classroom link yet.{canManage && " Add it with Edit batch details."}
           </p>
         )}
-        {canEdit && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <OnlineLinkDialog b={b} />
-            <WhatsAppButton href={reminderLink(b, today, me.name)} label="WhatsApp reminder for the class group" />
-            <span className="small muted">Opens WhatsApp with the class time and links filled in; choose the group and press send. Each student&apos;s own reminder is on the Students page.</span>
-          </div>
-        )}
         {actions.length > 0 && (
-          <nav aria-label="Batch actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <nav aria-label="Batch actions" style={{ display: "flex", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--line)", paddingTop: 12 }}>
             {actions.map((a) => (
-              <Link key={a.href} className={`btn ${a.primary ? "primary" : "secondary"}`} href={a.href}>{a.label}</Link>
+              <Link key={a.href} className={`btn ${a.primary ? "primary" : "secondary"} small-btn`} href={a.href}>{a.label}</Link>
             ))}
           </nav>
         )}

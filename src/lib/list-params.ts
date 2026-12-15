@@ -1,8 +1,9 @@
 /** Shared handling of `?q=` and `?page=` for long lists (search, Previous / Next pages). */
 type Search = Record<string, string | string[] | undefined>;
 
-/** Rows per page. */
-export const PAGE = 25;
+/** Rows per page: 10 for most lists; students use 20. */
+export const PAGE = 10;
+export const STUDENT_PAGE = 20;
 
 export const str = (v: unknown) => (typeof v === "string" ? v : Array.isArray(v) && typeof v[0] === "string" ? v[0] : "");
 
@@ -15,17 +16,17 @@ export function searchText(sp: Search, param = "q") {
  * Which page of a list to show (`?page=2`). `from`/`to` are for `.range(from, to)`,
  * which fetches one row more than a page so we know whether there is a next page.
  */
-export function pageOf(sp: Search) {
+export function pageOf(sp: Search, size = PAGE) {
   const n = Number.parseInt(str(sp.page), 10);
-  const page = Number.isFinite(n) && n > 0 ? Math.min(n, 2000) : 1;
-  const from = (page - 1) * PAGE;
-  return { page, from, to: from + PAGE };
+  const page = Number.isFinite(n) && n > 0 ? Math.min(n, 5000) : 1;
+  const from = (page - 1) * size;
+  return { page, size, from, to: from + size };
 }
 
 /** One page of rows fetched with one extra, and whether a next page exists. */
-export function pageRows<T>(rows: T[] | null | undefined) {
+export function pageRows<T>(rows: T[] | null | undefined, size = PAGE) {
   const all = rows ?? [];
-  return { rows: all.slice(0, PAGE), hasNext: all.length > PAGE };
+  return { rows: all.slice(0, size), hasNext: all.length > size };
 }
 
 /**

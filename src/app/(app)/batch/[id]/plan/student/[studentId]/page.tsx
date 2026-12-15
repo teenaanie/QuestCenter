@@ -1,4 +1,5 @@
-import { FormDialog, ListHead } from "../../../../../form-dialog";
+import { FoldCard } from "../../../../../fold-card";
+import { FormDialog } from "../../../../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -54,14 +55,13 @@ export default async function StudentPlanPage({ params }: PageProps<"/batch/[id]
       {!batchPlan && <p className="card">Approve the batch plan first. Then you can adjust it for this student.</p>}
 
       {batchPlan && !draft && (
-        <section className="card accent stack">
-          <h2>{approved ? "This student has an adjusted plan" : "Following the batch plan"}</h2>
+        <FoldCard id="splan-status" title={<>{approved ? "This student has an adjusted plan" : "Following the batch plan"}</>} defaultOpen>
           <p className="small">
             Claude can suggest changes for {student.name.split(" ")[0]} from their level, keeping the same number of units so they finish with the batch.
             Only their level is sent, not their name.
           </p>
           <ActionForm action={generateStudentPlan} hidden={{ batchId: batch.id, studentId }} label="Suggest an adjustment with AI" pendingLabel="Thinking…" variant="primary" note="Up to a minute." />
-        </section>
+        </FoldCard>
       )}
 
       {draft && (
@@ -78,12 +78,11 @@ export default async function StudentPlanPage({ params }: PageProps<"/batch/[id]
         </section>
       )}
 
-      <section className="card stack">
-        <ListHead title="Breaks for this student only">
+      <FoldCard id="splan-breaks-for-this-student-only" title="Breaks for this student only" actions={<>
           <FormDialog label="+ Add break" title={`Add a break for ${student.name.split(" ")[0]}`}>
             <BreakForm batchId={batch.id} allowOrg={false} fixedStudentId={studentId} />
           </FormDialog>
-        </ListHead>
+        </>}>
         {ownBreaks.length === 0 ? <p className="small">None. Batch and organisation breaks still apply.</p> : (
           <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 6 }}>
             {ownBreaks.map((x) => (
@@ -94,13 +93,12 @@ export default async function StudentPlanPage({ params }: PageProps<"/batch/[id]
             ))}
           </ul>
         )}
-      </section>
+      </FoldCard>
 
       {following && (
-        <section className="card stack">
-          <h2>{approved ? "Their approved plan" : "The batch plan they follow"}</h2>
+        <FoldCard id="splan-plan" title={<>{approved ? "Their approved plan" : "The batch plan they follow"}</>} defaultOpen>
           <PlanUnits units={following.units} cadence={following.cadence} mode="view" />
-        </section>
+        </FoldCard>
       )}
     </>
   );

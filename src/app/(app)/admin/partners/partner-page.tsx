@@ -1,3 +1,4 @@
+import { PagedBlocks, PagedTable } from "../../paged";
 import Link from "next/link";
 import { SampleTag } from "../../sample-tag";
 import { notFound } from "next/navigation";
@@ -157,11 +158,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
 </FormDialog>)}</>}>
         {access && <p className="small muted" style={{ margin: 0 }}>Portal access lets a contact sign in to QuestConnect with their email. An admin can change everything on this page; a viewer can only look.</p>}
         {contactRows.length ? (
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>Name</th><th>Phone</th><th>Email</th>{access && <th>Portal access</th>}<th>City</th><th></th></tr></thead>
-              <tbody>
-                {contactRows.map((c) => (
+          <PagedTable head={<thead><tr><th>Name</th><th>Phone</th><th>Email</th>{access && <th>Portal access</th>}<th>City</th><th></th></tr></thead>} rows={contactRows.map((c) => (
                   <tr key={c.id}>
                     <td>{c.name} {c.is_primary && <span className="chip ok">Primary</span>}
                       {c.role_title && <div className="small muted">{c.role_title}</div>}
@@ -182,10 +179,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                       )}
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                ))} />
         ) : <p className="notice info" style={{ margin: 0 }}>No contacts yet.{canEdit && " Add the main person TQC should call. Give portal access to anyone who should sign in."}</p>}
       </FoldCard>
 
@@ -206,11 +200,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
           Partner teachers belong to {partner.name}. TQC teachers are linked by TQC and can teach several partners.
         </p>
         {own.length + linked.length ? (
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>Teacher</th><th>Kind</th><th>Phone</th><th>Qualification</th><th></th></tr></thead>
-              <tbody>
-                {[...own.map((t) => ({ t, kind: "partner" as const })), ...linked.map((t) => ({ t, kind: "tqc" as const }))].map(({ t, kind }) => {
+          <PagedTable head={<thead><tr><th>Teacher</th><th>Kind</th><th>Phone</th><th>Qualification</th><th></th></tr></thead>} rows={[...own.map((t) => ({ t, kind: "partner" as const })), ...linked.map((t) => ({ t, kind: "tqc" as const }))].map(({ t, kind }) => {
                   const d = details.get(t.id);
                   return (
                     <tr key={t.id}>
@@ -236,10 +226,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
                       </td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
+                })} />
         ) : <p className="notice info" style={{ margin: 0 }}>No teachers yet.</p>}
       </FoldCard>
 
@@ -250,7 +237,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
               </ActionForm>
             
 </FormDialog>)}</>}>
-        {(batches.data ?? []).length ? (batches.data ?? []).map((b) => {
+        {(batches.data ?? []).length ? <PagedBlocks items={(batches.data ?? []).map((b) => {
           const progList = ((b.batch_programme ?? []) as unknown as { position: number; programme_id: string; programme: { code: string; title: string } | { code: string; title: string }[] | null }[])
             .sort((x, y) => x.position - y.position);
           const progNames = progList.map((x) => one(x.programme)).filter(Boolean) as { code: string; title: string }[];
@@ -296,7 +283,7 @@ export async function PartnerPage({ me, partnerId, backHref }: { me: Me; partner
               )}
             </div>
           );
-        }) : <p className="notice info" style={{ margin: 0 }}>No batches yet.</p>}
+        })} /> : <p className="notice info" style={{ margin: 0 }}>No batches yet.</p>}
       </FoldCard>
     </>
   );
@@ -401,12 +388,15 @@ function ProgrammePicker({ programmes, selected }: { programmes: { id: string; c
   return (
     <fieldset className="stack" style={{ gap: 4, border: "1px solid var(--line)", borderRadius: 8, padding: "8px 12px", margin: 0 }}>
       <legend className="small">Programmes (tick one or more)</legend>
+      {/* A fixed-height box that scrolls, however many programmes there are. */}
+      <div className="stack" style={{ gap: 4, maxHeight: 200, overflowY: "auto", paddingRight: 4 }}>
       {list.map((p) => (
         <label key={p.id} className="small" style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
           <input type="checkbox" name="programmes" value={p.id} defaultChecked={selected.includes(p.id)} style={{ width: "auto" }} />
           {p.code}: {p.title}
         </label>
       ))}
+      </div>
       <p className="small muted" style={{ margin: 0 }}>Modules run in this order. The first ticked is the main programme.</p>
     </fieldset>
   );

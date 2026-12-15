@@ -4,7 +4,7 @@ import Link from "next/link";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/data";
-import { pageRows, searchText, pageOf, ilikeText, pageHref, clearHref } from "@/lib/list-params";
+import { STUDENT_PAGE, pageRows, searchText, pageOf, ilikeText, pageHref, clearHref } from "@/lib/list-params";
 import { ListSearch } from "../list-search";
 import { ListFoot } from "../list-more";
 import { SearchPicker } from "../search-picker";
@@ -22,7 +22,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
   await requireRole("ops", "super_admin");
   const sp = await searchParams;
   const q = searchText(sp);
-  const pg = pageOf(sp);
+  const pg = pageOf(sp, STUDENT_PAGE);
   const partner = String(sp.partner ?? "");
   const batch = String(sp.batch ?? "");
   const status = String(sp.status ?? "active");
@@ -46,7 +46,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
   ]);
 
   const all = rows.data ?? [];
-  const { rows: shown, hasNext } = pageRows(all);
+  const { rows: shown, hasNext } = pageRows(all, pg.size);
   const batchOptions = (batches.data ?? []).map((b) => ({ id: b.id, label: b.name, detail: one(b.partner as unknown as { name: string } | null)?.name }));
 
   return (
@@ -132,7 +132,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
             </table>
           </div>
         ) : null}
-        <ListFoot page={pg.page} shown={shown.length} hasNext={hasNext} prevHref={pageHref("/students", sp, pg.page - 1)} nextHref={pageHref("/students", sp, pg.page + 1)}
+        <ListFoot page={pg.page} size={pg.size} shown={shown.length} hasNext={hasNext} prevHref={pageHref("/students", sp, pg.page - 1)} nextHref={pageHref("/students", sp, pg.page + 1)}
           searching={!!q || !!partner || !!batch} clearHref={clearHref("/students", sp)} />
       </section>
     </>

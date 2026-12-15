@@ -1,3 +1,4 @@
+import { FoldCard } from "../fold-card";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireRole, type Role } from "@/lib/session";
@@ -44,8 +45,7 @@ export default async function MyProfile() {
         <h1>My profile</h1>
         <p className="muted" style={{ marginTop: 0 }}>How QuestConnect knows you. Keep your phone number up to date so TQC can reach you.</p>
       </div>
-      <section className="card stack" style={{ maxWidth: 640 }} aria-labelledby="about-me">
-        <h2 id="about-me" style={{ margin: 0 }}>About you</h2>
+      <FoldCard id="profile-about-you" title="About you" defaultOpen>
         <dl className="facts">
           <div><dt>Name</dt><dd>{me.name}</dd></div>
           <div><dt>Email</dt><dd>{me.email}</dd></div>
@@ -55,9 +55,8 @@ export default async function MyProfile() {
         <p className="small muted" style={{ margin: 0 }}>
           To change your name, email or role, ask {me.role === "partner" || (me.role === "teacher" && organisation !== "The Quest Center") ? "your organisation's admin or TQC" : "a TQC founder"}.
         </p>
-      </section>
-      <section className="card stack" style={{ maxWidth: 640 }} aria-labelledby="contact">
-        <h2 id="contact" style={{ margin: 0 }}>Contact details</h2>
+      </FoldCard>
+      <FoldCard id="profile-contact-details" title="Contact details" defaultOpen>
         <ActionForm action={saveMyProfile} label="Save my profile" variant="primary" resetOnSuccess={false}>
           <label className="small">Mobile <input name="phone" type="tel" inputMode="tel" placeholder="98765 43210" defaultValue={showPhone(d?.phone)} /></label>
           {me.role === "teacher" && (
@@ -71,10 +70,9 @@ export default async function MyProfile() {
           </div>
           <label className="small">Google Maps link (optional) <input name="maps_link" inputMode="url" maxLength={300} placeholder="https://maps.app.goo.gl/…" defaultValue={myMaps} /></label>
         </ActionForm>
-      </section>
+      </FoldCard>
       {showOrg && (
-        <section className="card stack" style={{ maxWidth: 640 }} aria-labelledby="org">
-          <h2 id="org" style={{ margin: 0 }}>Your organisation: {o.name}</h2>
+        <FoldCard id="profile-your-organisation" title={<>Your organisation: {o.name}</>} defaultOpen>
           {orgAdmin ? (
             <ActionForm action={saveMyOrganisation} label="Save organisation details" variant="primary" resetOnSuccess={false}>
               <label className="small">About (optional) <textarea name="about" rows={3} maxLength={1000} placeholder="Who you are and who you work with" defaultValue={o.about ?? ""} /></label>
@@ -89,7 +87,7 @@ export default async function MyProfile() {
             </dl>
           )}
           <p className="small muted" style={{ margin: 0 }}>Address, contacts and batches are on <a href="/partner/organisation">Our organisation</a>.</p>
-        </section>
+        </FoldCard>
       )}
     </>
   );

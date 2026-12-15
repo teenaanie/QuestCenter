@@ -1,28 +1,29 @@
+import { PagedList } from "../../paged";
 import { FoldCard } from "../../fold-card";
 import { FormDialog } from "../../form-dialog";
 import { formatDate } from "@/lib/data";
 import { daysBetween, describeSlots } from "@/lib/schedule";
 import { RESOURCE_ICON, RESOURCE_LABEL, type BatchDetail } from "@/lib/batch";
 import { ActionForm } from "../../action-form";
-import { postAnnouncement, removeResource, saveResource, setOnlineLink } from "./actions";
+import { editAnnouncement, postAnnouncement, removeAnnouncement, removeResource, saveResource, setOnlineLink } from "./actions";
 
 /** Shared pieces of the batch home page and the student's "My batch" page. */
 
-export function ClassroomButton({ url, block }: { url: string | null; block?: boolean }) {
+export function ClassroomButton({ url, block, compact }: { url: string | null; block?: boolean; compact?: boolean }) {
   if (!url) return null;
   return (
     <a className={`btn primary${block ? " block" : ""}`} href={url} target="_blank" rel="noopener noreferrer"
-      style={{ fontSize: "1.05rem" }}>
+      style={compact ? undefined : { fontSize: "1.05rem" }}>
       Open Google Classroom ↗
     </a>
   );
 }
 
 /** Big "Join online class" button (Google Meet or another call link). */
-export function OnlineClassButton({ url, block }: { url: string | null; block?: boolean }) {
+export function OnlineClassButton({ url, block, compact }: { url: string | null; block?: boolean; compact?: boolean }) {
   if (!url) return null;
   return (
-    <a className={`btn primary${block ? " block" : ""}`} href={url} target="_blank" rel="noopener noreferrer" style={{ fontSize: "1.05rem" }}>
+    <a className={`btn primary${block ? " block" : ""}`} href={url} target="_blank" rel="noopener noreferrer" style={compact ? undefined : { fontSize: "1.05rem" }}>
       Join online class ↗
     </a>
   );
@@ -110,8 +111,7 @@ export function ContentList({ b, editable }: { b: BatchDetail; editable: boolean
           {editable ? "No links yet. Add the slides folder, videos or anything else the batch needs." : "Your teacher hasn't added any links yet."}
         </p>
       ) : (
-        <ul className="stack" style={{ margin: 0, paddingLeft: 0, listStyle: "none", gap: 8 }}>
-          {b.resources.map((r) => (
+        <PagedList className="stack" style={{ margin: 0, paddingLeft: 0, listStyle: "none", gap: 8 }} items={b.resources.map((r) => (
             <li key={r.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <span>
                 <span aria-hidden="true">{RESOURCE_ICON[r.kind]} </span>
@@ -134,8 +134,7 @@ export function ContentList({ b, editable }: { b: BatchDetail; editable: boolean
                 </span>
               )}
             </li>
-          ))}
-        </ul>
+          ))} />
       )}
       {b.resources.length > 0 && !b.resources.some((r) => r.kind === "video") && (
         <p className="muted small" style={{ margin: 0 }}>
@@ -176,18 +175,37 @@ export function Announcements({ b, canPost }: { b: BatchDetail; canPost: boolean
       {b.announcements.length === 0 ? (
         <p className="muted small" style={{ margin: 0 }}>No announcements yet.</p>
       ) : (
-        <ul className="stack" style={{ margin: 0, paddingLeft: 0, listStyle: "none", gap: 10 }}>
-          {b.announcements.map((a) => (
-            <li key={a.id} style={{ borderLeft: "3px solid var(--teal-200)", paddingLeft: 10 }}>
-              <strong>{a.title}</strong>
-              {a.body && <div className="small" style={{ whiteSpace: "pre-wrap" }}>{a.body}</div>}
-              <div className="small muted">
-                {new Date(a.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}
-                {a.postedBy && ` · ${a.postedBy}`}
+        <PagedList className="stack" style={{ margin: 0, paddingLeft: 0, listStyle: "none", gap: 10 }} items={b.announcements.map((a) => (
+            <li key={a.id} style={{ borderLeft: "3px solid var(--teal-200)", paddingLeft: 10, display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "flex-start" }}>
+              <div>
+                <strong>{a.title}</strong>
+                {a.body && <div className="small" style={{ whiteSpace: "pre-wrap" }}>{a.body}</div>}
+                <div className="small muted">
+                  {new Date(a.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}
+                  {a.postedBy && ` · ${a.postedBy}`}
+                  {a.editedAt && " · edited"}
+                </div>
               </div>
+              {canPost && (
+                <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <FormDialog label="Edit" title="Edit announcement" variant="secondary" small>
+                    <ActionForm action={editAnnouncement} hidden={{ batch: b.id, announcement: a.id }} label="Save announcement" variant="primary" resetOnSuccess={false}>
+                      <label>Title <input name="title" required minLength={3} maxLength={120} defaultValue={a.title} /></label>
+                      <label>Message (optional) <textarea name="body" rows={3} maxLength={600} defaultValue={a.body ?? ""} /></label>
+                      <label className="small" style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
+                        <input type="checkbox" name="notify" style={{ width: "auto" }} /> Alert students again about this change
+                      </label>
+                      <span className="small muted">Students see the new text on My batch. Leave the box unticked for small fixes like a typo.</span>
+                    </ActionForm>
+                  </FormDialog>
+                  <FormDialog label="Remove" title="Remove this announcement?" variant="secondary" small>
+                    <p style={{ margin: 0 }}>&ldquo;{a.title}&rdquo; disappears from the batch page and My batch. Alerts students already got stay in their alerts list.</p>
+                    <ActionForm action={removeAnnouncement} hidden={{ batch: b.id, announcement: a.id }} label="Remove announcement" />
+                  </FormDialog>
+                </span>
+              )}
             </li>
-          ))}
-        </ul>
+          ))} />
       )}
     </FoldCard>
   );

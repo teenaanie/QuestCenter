@@ -4,7 +4,7 @@ import { STAGES } from "@/lib/tracking";
 import { InterviewLog, AddJobInterview } from "../interview-log";
 import { awaitingConfirmation, loadPlacement } from "../data";
 import { PlacementFilters } from "../filters";
-import { PAGE, searchText, pageOf, matches, pageHref, clearHref } from "@/lib/list-params";
+import { searchText, pageOf, matches, pageHref, clearHref } from "@/lib/list-params";
 import { ListSearch } from "../../list-search";
 import { ListFoot } from "../../list-more";
 
@@ -25,8 +25,8 @@ export default async function PlacementInterviews({ searchParams }: PageProps<"/
   const pg = pageOf(sp);
   const picked = (unconfirmed ? d.interviews.filter(awaitingConfirmation) : d.interviews)
     .filter((i) => matches(search, i.studentName, i.company, i.roleTitle));
-  const rows = picked.slice(pg.from, pg.from + PAGE);
-  const hasNext = picked.length > pg.from + PAGE;
+  const rows = picked.slice(pg.from, pg.from + pg.size);
+  const hasNext = picked.length > pg.from + pg.size;
   const byStage = Object.entries(STAGES).map(([k, v]) => ({ v, n: d.interviews.filter((i) => i.stage === k).length })).filter((s) => s.n);
   const awaiting = d.interviews.filter(awaitingConfirmation).length;
 

@@ -1428,3 +1428,24 @@ select public.set_batch_programmes((select b from t_bp), array[(select main from
 select pg_temp.expect('back to one programme',
   (select count(*) from public.batch_programme where batch_id = (select b from t_bp)), 1);
 reset role;
+
+-- ---- 0042 Edit and remove announcements
+reset role;
+create temp table t_ann as select id from public.announcement where title = 'Class moved to room 4' limit 1;
+grant select on t_ann to authenticated;
+select pg_temp.login('np.viewer@example.org');
+select pg_temp.expect_refused('a partner viewer cannot edit an announcement',
+  $q$select public.edit_announcement((select id from t_ann), 'Changed', null, false)$q$);
+select pg_temp.expect_refused('a partner viewer cannot remove an announcement',
+  $q$select public.remove_announcement((select id from t_ann))$q$);
+reset role;
+select pg_temp.login('np.admin@example.org');
+select public.edit_announcement((select id from t_ann), 'Class moved to room 5', 'From Tuesday.', false);
+select pg_temp.expect('the poster edits the announcement',
+  (select count(*) from public.announcement where id = (select id from t_ann) and title = 'Class moved to room 5' and edited_at is not null), 1);
+select public.remove_announcement((select id from t_ann));
+select pg_temp.expect('a removed announcement is no longer shown',
+  (select count(*) from public.announcement where id = (select id from t_ann)), 0);
+reset role;
+select pg_temp.expect('the removal is kept in the audit trail',
+  (select count(*) from public.audit_event where action = 'remove_announcement'), 1);

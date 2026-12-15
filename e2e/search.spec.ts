@@ -22,20 +22,28 @@ test.describe("Search on lists (founder)", () => {
     await expect(partnerCells.first()).toHaveText("Sample NGO");
     expect(new Set(await partnerCells.allInnerTexts())).toEqual(new Set(["Sample NGO"]));
 
-    // Pages of 25: page 1 has Next but no Previous; page 2 shows 26–50 and has Previous.
+    // Students come 20 to a page: page 1 has Next but no Previous; page 2 shows 21–40 and has Previous.
     await page.goto("/students?status=all");
     const pager = main.getByRole("navigation", { name: "Pages" });
-    await expect(pager.getByText(/^Showing 1–25/)).toBeVisible();
-    await expect(main.locator("tbody tr")).toHaveCount(25);
+    await expect(pager.getByText(/^Showing 1–20/)).toBeVisible();
+    await expect(main.locator("tbody tr")).toHaveCount(20);
     await expect(pager.getByRole("link", { name: /Previous/ })).toHaveCount(0);
     const firstName = await main.locator("tbody tr").first().innerText();
     await pager.getByRole("link", { name: /Next/ }).click();
     await expect(page).toHaveURL(/page=2/);
-    await expect(pager.getByText(/^Showing 26–/)).toBeVisible();
+    await expect(pager.getByText(/^Showing 21–/)).toBeVisible();
     await expect(main.locator("tbody tr").first()).not.toHaveText(firstName);
     await pager.getByRole("link", { name: /Previous/ }).click();
     await expect(page).not.toHaveURL(/page=/);
-    await expect(pager.getByText(/^Showing 1–25/)).toBeVisible();
+    await expect(pager.getByText(/^Showing 1–20/)).toBeVisible();
+  });
+
+  test("other long lists come 10 to a page", async ({ page }) => {
+    await page.goto("/teachers");
+    const main = page.locator("main:visible").first();
+    const rows = main.locator("tbody tr");
+    await expect(rows.first()).toBeVisible();
+    expect(await rows.count()).toBeLessThanOrEqual(10);
   });
 
   test("a search with no matches says so and can be cleared", async ({ page }) => {

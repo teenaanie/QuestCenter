@@ -1,3 +1,4 @@
+import { PagedList } from "../paged";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/session";
@@ -41,8 +42,7 @@ export default async function Notifications() {
         {!env.emailReady && <p className="small muted" style={{ margin: 0 }}>Email reminders start once TQC&apos;s email is set up.</p>}
       </section>
       {rows.length === 0 ? <p className="card">Nothing yet.</p> : (
-        <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }}>
-          {rows.map((n) => (
+        <PagedList className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }} items={rows.map((n) => (
             <li key={n.id} className={`card${n.read_at ? "" : " accent"}`} style={{ padding: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                 <strong>{n.link ? <Link href={n.link}>{n.title}</Link> : n.title}</strong>
@@ -50,8 +50,7 @@ export default async function Notifications() {
               </div>
               {n.body && <p className="small" style={{ margin: "4px 0 0" }}>{n.body}</p>}
             </li>
-          ))}
-        </ul>
+          ))} />
       )}
     </>
   );

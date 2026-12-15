@@ -1,3 +1,4 @@
+import { PagedList } from "../../paged";
 import { FormDialog, ListHead } from "../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -95,8 +96,7 @@ export default async function TalkPage() {
         {(requests.data ?? []).length === 0 && <p className="muted" style={{ margin: 0 }}>Nothing yet. Start a conversation whenever you need help with the course, placement or anything else.</p>}
       {(requests.data ?? []).length > 0 && (
         <>
-          <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }}>
-            {((requests.data ?? []) as RequestRow[]).map((r) => (
+          <PagedList className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }} items={((requests.data ?? []) as RequestRow[]).map((r) => (
               <li key={r.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                 <span>
                   <Link href={`/student/talk/${r.id}`}>{r.subject}</Link>
@@ -104,8 +104,7 @@ export default async function TalkPage() {
                 </span>
                 <span className={`chip ${STATUS[r.status].chip}`}>{STATUS[r.status].label}</span>
               </li>
-            ))}
-          </ul>
+            ))} />
         </>
       )}
       </section>

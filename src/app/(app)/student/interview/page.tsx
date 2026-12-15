@@ -1,3 +1,4 @@
+import { FoldCard } from "../../fold-card";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireStudentView } from "@/lib/view-as";
@@ -5,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate, getSetting } from "@/lib/data";
 import { TOPICS } from "@/lib/interview/content";
 import { ActionForm } from "../../action-form";
-import { FormDialog, ListHead } from "../../form-dialog";
+import { FormDialog } from "../../form-dialog";
 import { startInterview } from "../../interview/actions";
 import { InterviewLog, AddJobInterview } from "../../placement/interview-log";
 import { placementInterviews } from "@/lib/tracking";
@@ -54,8 +55,7 @@ export default async function StudentInterviewPage() {
         <p className="muted">Practise before the real thing. Each report shows what went well and what to say differently.</p>
       </div>
 
-      <section className="card accent stack">
-        <h2>English interview</h2>
+      <FoldCard id="sint-english-interview" title="English interview" defaultOpen>
         <p style={{ margin: 0 }}>
           A spoken practice interview with an AI partner, about 15 minutes. You choose a topic, then answer by speaking or typing,
           and get a report with what went well and what to say differently.{" "}
@@ -83,11 +83,10 @@ export default async function StudentInterviewPage() {
         ) : (
           <p className="notice info" style={{ margin: 0 }}>You&apos;ve used all your attempts. Your teacher can give you another one.</p>
         )}
-      </section>
+      </FoldCard>
 
       {englishAll.length > 0 && (
-        <section className="card stack">
-          <h2>Your English interviews</h2>
+        <FoldCard id="sint-your-english-interviews" title="Your English interviews" defaultOpen>
           {englishRows.length === 0 && <p className="muted" style={{ margin: 0 }}>No finished interviews yet.</p>}
           <div className="table-wrap">
             <table className="table">
@@ -105,11 +104,10 @@ export default async function StudentInterviewPage() {
             </table>
           </div>
           {leftEarly > 0 && <p className="small muted" style={{ margin: 0 }}>{leftEarly} practice session{leftEarly === 1 ? "" : "s"} left before the end (no report).</p>}
-        </section>
+        </FoldCard>
       )}
 
-      <section className="card stack">
-        <h2>Technical interview</h2>
+      <FoldCard id="sint-technical-interview" title="Technical interview" defaultOpen>
         <p style={{ margin: 0 }}>
           The technical interview runs on NG&apos;s tool. It opens in a new tab; TQC adds your result here afterwards.
           You have {techLeft} of {techAllowance.allowed} attempts left, and an attempt counts as soon as you start it.
@@ -134,12 +132,11 @@ export default async function StudentInterviewPage() {
         ) : (
           <p className="small muted" style={{ margin: 0 }}>No technical attempts yet.</p>
         )}
-      </section>
-      <section className="card stack">
-        <ListHead title="My job interviews"><AddJobInterview /></ListHead>
+      </FoldCard>
+      <FoldCard id="sint-my-job-interviews" title="My job interviews" defaultOpen actions={<><AddJobInterview /></>}>
         <p className="small muted" style={{ margin: 0 }}>Record every real interview you attend. Your teacher and the placement team see this and can help you prepare for the next one.</p>
         <InterviewLog rows={jobInterviews} hideAdd />
-      </section>
+      </FoldCard>
     </>
   );
 }

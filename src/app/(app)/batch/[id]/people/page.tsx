@@ -1,4 +1,6 @@
-import { FormDialog, ListHead } from "../../../form-dialog";
+import { FormDialog } from "../../../form-dialog";
+import { FoldCard } from "../../../fold-card";
+import { PagedTable } from "../../../paged";
 import { ListSearch } from "../../../list-search";
 import { matches, searchText } from "@/lib/list-params";
 import { UploadDialog } from "../../../upload-dialog";
@@ -67,8 +69,7 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
         <p className="muted">{batch.name} · {batch.programmeTitle}. A student added here can sign in with Google or an email link using that email.</p>
       </div>
 
-      <section className="card stack">
-        <ListHead title="Teachers">
+      <FoldCard id="people-teachers" defaultOpen title="Teachers" count={teachers.length} actions={<>
           {canManage && (
             <FormDialog label="+ Assign teacher" title="Assign a teacher to this batch">
           {choices.length ? (
@@ -85,7 +86,7 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
           )}
             </FormDialog>
           )}
-        </ListHead>
+        </>}>
         {teachers.length ? (
           <ul className="stack" style={{ margin: 0, paddingLeft: 18, gap: 6 }}>
             {teachers.map((t) => (
@@ -105,11 +106,10 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
             ))}
           </ul>
         ) : <p className="notice info" style={{ margin: 0 }}>No teacher yet.</p>}
-      </section>
+      </FoldCard>
 
       {canEdit && (
-        <section className="card stack">
-          <h2 style={{ margin: 0 }}>Join link</h2>
+        <FoldCard id="people-join" title="Join link and requests" count={(pending.data ?? []).length || undefined} defaultOpen={(pending.data ?? []).length > 0}>
           <p className="small muted" style={{ margin: 0 }}>Share this link or QR code with students. They sign in, fill in their details, and appear below for you to approve.</p>
           {joinUrl && join.data?.active ? (
             <>
@@ -144,11 +144,10 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
               </ul>
             </>
           )}
-        </section>
+        </FoldCard>
       )}
 
-      <section className="card stack">
-        <ListHead title={`Students (${students.length})`}>
+      <FoldCard id="people-students" defaultOpen title="Students" count={students.length} actions={<>
           <a className="btn secondary small-btn" href={`/batch/${batch.id}/people/export`} download>Download CSV</a>
           {canEdit && <UploadDialog kind="student" context={batch.id} title={`Upload a list of students for ${batch.name}`} />}
           {canEdit && (
@@ -168,13 +167,9 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
           </ActionForm>
             </FormDialog>
           )}
-        </ListHead>
+        </>}>
         {students.length > 8 && <ListSearch value={q} label="Search students" placeholder="Type part of a name or email" />}
-        <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>Name</th><th>Email</th><th>Background</th><th>Signed in</th><th>Resume</th><th>Placement</th><th>Remind</th><th></th></tr></thead>
-            <tbody>
-              {students.filter((s) => matches(q, s.name, s.email)).map((s) => (
+        <PagedTable size={20} head={<thead><tr><th>Name</th><th>Email</th><th>Background</th><th>Signed in</th><th>Resume</th><th>Placement</th><th>Remind</th><th></th></tr></thead>} rows={students.filter((s) => matches(q, s.name, s.email)).map((s) => (
                 <tr key={s.enrolmentId}>
                   <td>{canEdit ? <a href={`/students/${s.studentId}/details`}>{s.name}</a> : s.name}</td>
                   <td className="small">{s.email}</td>
@@ -205,12 +200,9 @@ export default async function BatchPeoplePage({ params, searchParams }: PageProp
                     </FormDialog>}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              ))} />
         {students.length === 0 && <p className="muted" style={{ margin: 0 }}>No students yet.</p>}
-      </section>
+      </FoldCard>
 
     </>
   );

@@ -1,3 +1,5 @@
+import { PagedTable } from "../../../paged";
+import { FoldCard } from "../../../fold-card";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -83,17 +85,15 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
 
       <ResumeCard studentId={id} />
 
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>Placement readiness</h2>
+      <FoldCard id="pstudent-placement-readiness" title="Placement readiness" defaultOpen>
         {enrolment?.placement_ready
           ? <p style={{ margin: 0 }}><span className="chip ok">Ready for placement</span> Marked by {readyBy?.full_name ?? "a teacher"}{enrolment.ready_at && ` on ${formatDate(enrolment.ready_at.slice(0, 10))}`}.{enrolment.ready_reason && ` “${enrolment.ready_reason}”`}</p>
           : <p style={{ margin: 0 }}>Not marked ready yet.{line?.suggested && <> <span className="chip warn">Suggested</span> They meet the thresholds in Settings.</>}</p>}
         {founder && enrolment && <ReadyToggle enrolmentId={enrolment.id} ready={enrolment.placement_ready} name={profile.full_name} suggested={line?.suggested} />}
-      </section>
+      </FoldCard>
 
       <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
-        <section className="card stack">
-          <h2 style={{ margin: 0 }}>Attendance</h2>
+        <FoldCard id="pstudent-attendance" title="Attendance" defaultOpen>
           <p style={{ margin: 0, fontSize: "1.6rem" }}>{line?.attendance?.percent != null ? `${line.attendance.percent}%` : "–"}</p>
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
             {(att.data ?? []).slice(0, 10).map((s) => {
@@ -101,9 +101,8 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
               return <li key={s.held_on}>{formatDate(s.held_on)}{s.topic && ` · ${s.topic}`}: {m?.status ?? "not marked"}</li>;
             })}
           </ul>
-        </section>
-        <section className="card stack">
-          <h2 style={{ margin: 0 }}>Interview scores</h2>
+        </FoldCard>
+        <FoldCard id="pstudent-interview-scores" title="Interview scores" defaultOpen>
           {scored.length === 0 ? <p className="muted" style={{ margin: 0 }}>No scored interviews yet.</p> : (
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {scored.map((s) => (
@@ -114,7 +113,7 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
               ))}
             </ul>
           )}
-        </section>
+        </FoldCard>
       </div>
 
       <section className="card stack" aria-labelledby="practice-h">
@@ -169,12 +168,9 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
         )}
       </section>
 
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>Assignments</h2>
+      <FoldCard id="pstudent-assignments" title="Assignments" defaultOpen>
         {assignments.length === 0 ? <p className="muted" style={{ margin: 0 }}>No assignments yet.</p> : (
-          <div className="table-wrap"><table className="table">
-            <thead><tr><th>Assignment</th><th>Due</th><th>Status</th><th>Score</th></tr></thead>
-            <tbody>{assignments.map((a) => {
+          <PagedTable head={<thead><tr><th>Assignment</th><th>Due</th><th>Status</th><th>Score</th></tr></thead>} rows={assignments.map((a) => {
               const l = submissionLabel(a.sub, a.dueAt, now);
               return (
                 <tr key={a.id}>
@@ -184,15 +180,13 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
                   <td className="small">{a.sub?.grade != null && a.maxPoints ? `${a.sub.grade}/${a.maxPoints}` : "–"}</td>
                 </tr>
               );
-            })}</tbody>
-          </table></div>
+            })} />
         )}
-      </section>
+      </FoldCard>
 
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>Job interviews</h2>
+      <FoldCard id="pstudent-job-interviews" title="Job interviews" defaultOpen>
         <InterviewLog rows={jobs} canEdit={me.role !== "teacher"} canConfirm={me.role !== "teacher"} fixedStudent={id} />
-      </section>
+      </FoldCard>
     </>
   );
 }

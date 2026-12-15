@@ -1,3 +1,4 @@
+import { FoldCard } from "../../../fold-card";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -118,8 +119,7 @@ export default async function AttendancePage({ params, searchParams }: PageProps
       {header}
       {tabs("register")}
 
-      <section className="card stack">
-        <h2>Register for {formatDate(date)}</h2>
+      <FoldCard id="att-register-for" title={<>Register for {formatDate(date)}</>} defaultOpen>
         <form className="small" style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
           <label>Class date <input type="date" name="date" defaultValue={date} max={today} /></label>
           <button className="btn secondary" type="submit">Open</button>
@@ -146,17 +146,16 @@ export default async function AttendancePage({ params, searchParams }: PageProps
         <Register key={`${date}${fromMeet ? "-meet" : ""}`} batchId={batch.id} date={date} topic={thisDay?.topic ?? ""} online={thisDay?.online ?? Boolean(fromMeet)}
           readOnly={!editable} readOnlyNote={viewer ? undefined : "Read-only: this class was more than 7 days ago."}
           students={students.map((s) => ({ id: s.studentId, name: s.name }))} initial={initial} />
-      </section>
+      </FoldCard>
 
-      <section className="card stack">
-        <h2>Below {threshold}% ({low.length})</h2>
+      <FoldCard id="att-below" title={<>Below {threshold}% ({low.length})</>} defaultOpen>
         {low.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nobody is below {threshold}%.</p> : (
           <p style={{ margin: 0 }} className="small">
             {low.map((s) => `${s.name} (${stats.get(s.studentId)?.percent}%)`).join(" · ")}
           </p>
         )}
         <p className="small muted" style={{ margin: 0 }}>Students below the line get a reminder once a week, and you get an alert.</p>
-      </section>
+      </FoldCard>
 
       <section className="card stack">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>

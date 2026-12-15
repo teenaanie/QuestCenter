@@ -1,3 +1,4 @@
+import { PagedTable } from "../../../paged";
 import { FoldCard } from "../../../fold-card";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -179,11 +180,7 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
               <p className="small muted" style={{ margin: 0 }}>
                 The class&apos;s teachers and co-teachers in Google Classroom, read at each sync. Ops, founders and partner admins can add the ones who teach this batch: someone new joins QuestConnect as a teacher of this batch&apos;s partner and signs in with the same email.
               </p>
-              <div className="table-wrap">
-                <table className="table">
-                  <thead><tr><th>Name in Classroom</th><th>Email</th><th>In QuestConnect</th><th><span className="sr-only">Action</span></th></tr></thead>
-                  <tbody>
-                    {teachers.map((t) => (
+              <PagedTable head={<thead><tr><th>Name in Classroom</th><th>Email</th><th>In QuestConnect</th><th><span className="sr-only">Action</span></th></tr></thead>} rows={teachers.map((t) => (
                       <tr key={t.email}>
                         <td>{t.name ?? "–"}</td>
                         <td className="small">{t.email}</td>
@@ -195,10 +192,7 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
                           )}
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    ))} />
             </FoldCard>
           )}
 

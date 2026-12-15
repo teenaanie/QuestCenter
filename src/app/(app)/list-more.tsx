@@ -5,8 +5,8 @@ import { PAGE } from "@/lib/list-params";
  * Under a long list: "Showing 26–50" with Previous and Next. Page 1 has no
  * Previous; the last page has no Next. Or the empty state for a search.
  */
-export function ListFoot({ page, shown, hasNext, prevHref, nextHref, searching, clearHref }: {
-  page: number; shown: number; hasNext: boolean; prevHref: string; nextHref: string; searching: boolean; clearHref: string;
+export function ListFoot({ page, size = PAGE, shown, hasNext, prevHref, nextHref, searching, clearHref }: {
+  page: number; size?: number; shown: number; hasNext: boolean; prevHref: string; nextHref: string; searching: boolean; clearHref: string;
 }) {
   if (shown === 0) {
     return (
@@ -16,7 +16,7 @@ export function ListFoot({ page, shown, hasNext, prevHref, nextHref, searching, 
       </p>
     );
   }
-  const first = (page - 1) * PAGE + 1;
+  const first = (page - 1) * size + 1;
   return (
     <nav className="pager" aria-label="Pages">
       <span className="small muted">Showing {first}–{first + shown - 1}{page > 1 || hasNext ? ` · page ${page}` : ""}</span>

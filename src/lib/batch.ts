@@ -15,7 +15,7 @@ import { reminderText, waLink } from "@/lib/whatsapp";
 
 export type ResourceKind = "classroom" | "drive" | "video" | "other";
 export type Resource = { id: string; kind: ResourceKind; title: string; url: string };
-export type Announcement = { id: string; title: string; body: string | null; createdAt: string; postedBy: string | null };
+export type Announcement = { id: string; title: string; body: string | null; createdAt: string; editedAt: string | null; postedBy: string | null };
 export type BatchTeacher = { id: string; name: string; isLead: boolean };
 
 export type BatchDetail = {
@@ -64,7 +64,7 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
     supabase.from("batch_teacher").select("is_lead, teacher:teacher_id(id, full_name)").eq("batch_id", b.id),
     supabase.from("batch_class_slot").select("weekday, start_time, end_time, online").eq("batch_id", b.id).order("weekday"),
     supabase.from("batch_resource").select("id, kind, title, url").eq("batch_id", b.id).eq("active", true).order("sort").limit(50),
-    supabase.from("announcement").select("id, title, body, created_at, poster:posted_by(full_name)").eq("batch_id", b.id)
+    supabase.from("announcement").select("id, title, body, created_at, edited_at, poster:posted_by(full_name)").eq("batch_id", b.id)
       .order("created_at", { ascending: false }).limit(10),
     programmesFor([b.id]),
   ]);
@@ -105,7 +105,7 @@ export async function batchDetail(batchId: string): Promise<BatchDetail | null> 
     onlineUrl: b.online_url ?? null,
     resources: all.filter((r) => r.kind !== "classroom"),
     announcements: (announcements.data ?? []).map((a) => ({
-      id: a.id, title: a.title, body: a.body, createdAt: a.created_at,
+      id: a.id, title: a.title, body: a.body, createdAt: a.created_at, editedAt: (a as { edited_at?: string | null }).edited_at ?? null,
       postedBy: one(a.poster as { full_name: string } | { full_name: string }[] | null)?.full_name ?? null,
     })),
     breaks,

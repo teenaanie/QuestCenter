@@ -1,3 +1,4 @@
+import { FoldCard } from "../fold-card";
 import { inr, inrPerUsd, monthlyBudgetUsd } from "@/lib/money";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -41,7 +42,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
         <p className="muted">{formatDate(from)} to {formatDate(to)}. Attendance is the last 4 weeks.</p>
       </div>
       {me.role !== "student" && (
-        <form className="card small" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
+        <form className="card small filter-row">
           {partners.length > 1 && (
             <label>Organisation <select name="partner" defaultValue={partnerFilter}>
               <option value="">All</option>
@@ -82,24 +83,22 @@ async function StudentReport({ me, report, batch, now }: { me: Me; report?: Batc
   const scored = assignments.filter((a) => a.sub?.grade != null).slice(-3).reverse();
   return (
     <>
-      <section className="card accent stack">
-        <h2>Your focus this week</h2>
+      <FoldCard id="report-your-focus-this-week" title="Your focus this week" defaultOpen>
         <p style={{ margin: 0 }}>{focusFor(line)}</p>
-      </section>
+      </FoldCard>
       <section className="grid cols-3">
         <Stat value={pct(line.attendance?.percent)} label="attendance" warn={line.attendance?.percent != null && line.attendance.percent < report.threshold} />
         <Stat value={plan ? plan.pace.label : "–"} label={plan ? `${plan.doneCount} of ${plan.units.length} plan units done` : "plan not ready yet"} warn={plan?.pace.atRisk} />
         <Stat value={line.bestEnglish != null ? `${line.bestEnglish}%` : "–"} label="best practice English interview" />
       </section>
-      <section className="card stack">
-        <h2>This {plan?.cadence === "monthly" ? "month" : "week"}</h2>
+      <FoldCard id="report-this" title={<>This {plan?.cadence === "monthly" ? "month" : "week"}</>} defaultOpen>
         <p style={{ margin: 0 }}>{thisUnit ? <><strong>{thisUnit.title}</strong> <span className="small muted">· {thisUnit.topics.join(", ")}</span></> : "Nothing scheduled right now."}</p>
         <h3 className="small" style={{ margin: 0 }}>Due soon</h3>
         {upcoming.length ? <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{upcoming.map((a) => <li key={a.id}>{a.title} · {new Date(a.dueAt!).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}</li>)}</ul> : <p className="small muted" style={{ margin: 0 }}>Nothing due.</p>}
         <h3 className="small" style={{ margin: 0 }}>Latest scores</h3>
         {scored.length ? <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{scored.map((a) => <li key={a.id}>{a.title}: {a.sub!.grade}/{a.maxPoints}</li>)}</ul> : <p className="small muted" style={{ margin: 0 }}>No scores yet.</p>}
         {line.missing > 0 && <p className="notice error small" style={{ margin: 0 }}>{line.missing} assignment{line.missing > 1 ? "s" : ""} missing.</p>}
-      </section>
+      </FoldCard>
     </>
   );
 }
@@ -145,8 +144,7 @@ async function OpsReport({ me, reports, from, to }: { me: Me; reports: BatchRepo
         <Stat value={String(atRisk)} label={`at risk (${behind} behind plan)`} warn={atRisk > 0} />
         <Stat value={inr(spent * rate)} label={`AI spend this month of ${inr(capUsd * rate)} budget`} warn={spent > capUsd * 0.8} />
       </section>
-      <section className="card stack">
-        <h2>Batches</h2>
+      <FoldCard id="report-batches" title="Batches" defaultOpen>
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Batch</th><th>Partner</th><th>Students</th><th>Attendance</th><th>Assignments handed in</th><th>At risk</th><th>Plan</th></tr></thead>
@@ -165,7 +163,7 @@ async function OpsReport({ me, reports, from, to }: { me: Me; reports: BatchRepo
             </tbody>
           </table>
         </div>
-      </section>
+      </FoldCard>
       <section className="grid cols-2">
         <div className="card stack">
           <h2>Talk to Us</h2>
@@ -219,8 +217,7 @@ async function PlacementReport({ reports, from, to }: { reports: BatchReport[]; 
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{bands.map((b) => <li key={b.label}>{b.label}: {b.n}</li>)}</ul>
         </div>
       </section>
-      <section className="card stack">
-        <h2>Ready pool</h2>
+      <FoldCard id="report-ready-pool" title="Ready pool" defaultOpen>
         {ready.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nobody is marked ready yet.</p> : (
           <div className="table-wrap">
             <table className="table">
@@ -236,7 +233,7 @@ async function PlacementReport({ reports, from, to }: { reports: BatchReport[]; 
             </table>
           </div>
         )}
-      </section>
+      </FoldCard>
     </>
   );
 }
@@ -267,8 +264,7 @@ async function PartnerReport({ reports }: { reports: BatchReport[] }) {
 function BatchSection({ r, detail }: { r: BatchReport; detail?: boolean }) {
   const atRisk = r.lines.filter((l) => l.risks.length);
   return (
-    <section className="card stack">
-      <h2>{r.batchName}</h2>
+    <FoldCard id={`report-batch-${r.batchId}`} title={r.batchName} defaultOpen>
       <p className="small" style={{ margin: 0 }}>
         Attendance {pct(r.avgAttendance)} · assignments handed in {pct(r.completionPct)} ·
         {" "}{r.planApproved ? `plan of ${r.unitsInPlan} units` : "plan not approved yet"}
@@ -286,7 +282,7 @@ function BatchSection({ r, detail }: { r: BatchReport; detail?: boolean }) {
       <p className="small" style={{ margin: 0 }}>
         <Link href={`/batch/${r.batchId}/attendance`}>Attendance</Link> · <Link href={`/batch/${r.batchId}/assignments`}>Assignments</Link> · <Link href={`/batch/${r.batchId}/plan`}>Plan</Link>
       </p>
-    </section>
+    </FoldCard>
   );
 }
 
