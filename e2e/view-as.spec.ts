@@ -37,7 +37,10 @@ test("founder views the app as a sample student, read-only, then stops", async (
 
 test("ops has no View as button", async ({ page }) => {
   await signIn(page, "ops");
-  await page.goto("/students");
+  await page.goto("/admin/batches");
+  await page.locator("main:visible").getByRole("link", { name: "Sample Data Analytics 2026-27", exact: true }).first().click();
+  await page.waitForURL(/\/batch\/[0-9a-f-]{36}$/);
+  await page.goto(`${page.url()}/people`);
   await page.locator("main:visible").locator('a[href*="/students/"][href$="/details"]').first().click();
   await page.waitForURL(/\/students\/[0-9a-f-]{36}\/details/);
   await expect(page.getByRole("button", { name: "View as this student" })).toHaveCount(0);
