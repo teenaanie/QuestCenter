@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { getSetting } from "@/lib/data";
 import { TOPIC, STATUS, when, type RequestRow } from "./shared";
-import { searchText, rowLimit, ilikeText, moreHref, clearHref, str } from "@/lib/list-params";
+import { pageRows, searchText, pageOf, ilikeText, pageHref, clearHref, str } from "@/lib/list-params";
 import { ListSearch } from "../list-search";
 import { ListFoot } from "../list-more";
 
@@ -28,11 +28,11 @@ export default async function Inbox({ searchParams }: PageProps<"/talk">) {
   const show = str(sp.show) || "open";
   const search = searchText(sp);
   const topic = str(sp.topic);
-  const limit = rowLimit(sp);
+  const pg = pageOf(sp);
   const supabase = await createClient();
   let q = supabase.from("support_request")
     .select("*, student:student_id(full_name), assignee:assigned_to(full_name)")
-    .order("flagged", { ascending: false }).order("updated_at", { ascending: false }).limit(limit + 1);
+    .order("flagged", { ascending: false }).order("updated_at", { ascending: false }).range(pg.from, pg.to);
   if (show === "open") q = q.neq("status", "closed");
   else if (["sent", "replied", "closed"].includes(show)) q = q.eq("status", show);
   if (topic && topic in TOPIC) q = q.eq("topic", topic);
@@ -44,8 +44,7 @@ export default async function Inbox({ searchParams }: PageProps<"/talk">) {
     q = q.or(ids.length ? `subject.ilike.%${safe}%,student_id.in.(${ids.join(",")})` : `subject.ilike.%${safe}%`);
   }
   const [{ data: found }, days] = await Promise.all([q, getSetting<number>("support.response_days", 2)]);
-  const hasMore = (found ?? []).length > limit;
-  const data = (found ?? []).slice(0, limit);
+  const { rows: data, hasNext: hasMore } = pageRows(found);
   const keep = (extra: Record<string, string>) => {
     const p = new URLSearchParams(Object.entries({ q: search, topic, ...extra }).filter(([, v]) => v));
     return `/talk${p.size ? `?${p}` : ""}`;
@@ -80,8 +79,8 @@ export default async function Inbox({ searchParams }: PageProps<"/talk">) {
         <button className="btn primary" type="submit">Apply filters</button>
       </form>
       {rows.length === 0 ? (
-        search || topic
-          ? <ListFoot shown={0} hasMore={false} moreHref="" searching clearHref={clearHref("/talk", sp)} />
+        search || topic || pg.page > 1
+          ? <ListFoot page={pg.page} shown={0} hasNext={false} prevHref={pageHref("/talk", { ...sp, show }, pg.page - 1)} nextHref="" searching={!!search} clearHref={clearHref("/talk", sp)} />
           : <p className="card">Nothing here.</p>
       ) : (
         <div className="card" style={{ padding: 0, overflowX: "auto" }}>
@@ -111,8 +110,8 @@ export default async function Inbox({ searchParams }: PageProps<"/talk">) {
           </table>
         </div>
       )}
-      {rows.length > 0 && hasMore && (
-        <ListFoot shown={rows.length} hasMore moreHref={moreHref("/talk", { ...sp, show }, limit)} searching={!!search} clearHref={clearHref("/talk", sp)} />
+      {rows.length > 0 && (hasMore || pg.page > 1) && (
+        <ListFoot page={pg.page} shown={rows.length} hasNext={hasMore} prevHref={pageHref("/talk", { ...sp, show }, pg.page - 1)} nextHref={pageHref("/talk", { ...sp, show }, pg.page + 1)} searching={!!search} clearHref={clearHref("/talk", sp)} />
       )}
     </>
   );

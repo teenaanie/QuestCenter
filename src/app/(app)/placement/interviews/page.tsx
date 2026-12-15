@@ -4,7 +4,7 @@ import { STAGES } from "@/lib/tracking";
 import { InterviewLog, AddJobInterview } from "../interview-log";
 import { awaitingConfirmation, loadPlacement } from "../data";
 import { PlacementFilters } from "../filters";
-import { searchText, rowLimit, matches, moreHref, clearHref } from "@/lib/list-params";
+import { PAGE, searchText, pageOf, matches, pageHref, clearHref } from "@/lib/list-params";
 import { ListSearch } from "../../list-search";
 import { ListFoot } from "../../list-more";
 
@@ -22,10 +22,11 @@ export default async function PlacementInterviews({ searchParams }: PageProps<"/
   const unconfirmed = sp.show === "unconfirmed";
   const d = await loadPlacement(sp);
   const search = searchText(sp);
-  const limit = rowLimit(sp);
+  const pg = pageOf(sp);
   const picked = (unconfirmed ? d.interviews.filter(awaitingConfirmation) : d.interviews)
     .filter((i) => matches(search, i.studentName, i.company, i.roleTitle));
-  const rows = picked.slice(0, limit);
+  const rows = picked.slice(pg.from, pg.from + PAGE);
+  const hasNext = picked.length > pg.from + PAGE;
   const byStage = Object.entries(STAGES).map(([k, v]) => ({ v, n: d.interviews.filter((i) => i.stage === k).length })).filter((s) => s.n);
   const awaiting = d.interviews.filter(awaitingConfirmation).length;
 
@@ -54,8 +55,8 @@ export default async function PlacementInterviews({ searchParams }: PageProps<"/
         {unconfirmed && rows.length === 0
           ? <p className="muted" style={{ margin: 0 }}>No offers waiting for confirmation.</p>
           : <InterviewLog rows={rows} showStudent canConfirm hideAdd students={students} />}
-        {(search || picked.length > limit) && (
-          <ListFoot shown={rows.length} hasMore={picked.length > limit} moreHref={moreHref("/placement/interviews", sp, limit)}
+        {(search || pg.page > 1 || hasNext) && (
+          <ListFoot page={pg.page} shown={rows.length} hasNext={hasNext} prevHref={pageHref("/placement/interviews", sp, pg.page - 1)} nextHref={pageHref("/placement/interviews", sp, pg.page + 1)}
             searching={!!search} clearHref={clearHref("/placement/interviews", sp)} />
         )}
       </section>

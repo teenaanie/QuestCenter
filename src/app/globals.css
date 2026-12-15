@@ -515,3 +515,12 @@ details.module > summary { cursor: pointer; }
 .fold-caret { width: 1em; color: var(--muted, #667); font-size: 0.9em; }
 .fold-count { color: var(--muted, #667); font-weight: 400; }
 .fold:not(.open) { padding-bottom: 12px; }
+
+/* Previous / Next under long lists */
+.pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pager-buttons { display: flex; gap: 8px; margin-left: auto; }
+
+/* A form's hidden fields come before its button and take no space, so the first
+   visible part gets no top gap. Without this, a form's button sat lower than a
+   link button beside it (e.g. Remind now next to WhatsApp message). */
+.stack > input[type="hidden"] + * { margin-top: 0; }

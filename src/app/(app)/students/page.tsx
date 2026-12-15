@@ -4,7 +4,7 @@ import Link from "next/link";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/data";
-import { searchText, rowLimit, ilikeText, moreHref, clearHref } from "@/lib/list-params";
+import { pageRows, searchText, pageOf, ilikeText, pageHref, clearHref } from "@/lib/list-params";
 import { ListSearch } from "../list-search";
 import { ListFoot } from "../list-more";
 import { SearchPicker } from "../search-picker";
@@ -22,7 +22,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
   await requireRole("ops", "super_admin");
   const sp = await searchParams;
   const q = searchText(sp);
-  const limit = rowLimit(sp);
+  const pg = pageOf(sp);
   const partner = String(sp.partner ?? "");
   const batch = String(sp.batch ?? "");
   const status = String(sp.status ?? "active");
@@ -30,7 +30,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
 
   let query = supabase.from("enrolment")
     .select("id, status, placement_ready, student:student_id!inner(id, full_name, email), batch:batch_id!inner(id, name, partner_id, partner:partner_id(name))")
-    .order("created_at", { ascending: false }).limit(limit + 1);
+    .order("created_at", { ascending: false }).range(pg.from, pg.to);
   if (status && status !== "all") query = query.eq("status", status);
   if (batch) query = query.eq("batch_id", batch);
   if (partner) query = query.eq("batch.partner_id", partner);
@@ -46,7 +46,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
   ]);
 
   const all = rows.data ?? [];
-  const shown = all.slice(0, limit);
+  const { rows: shown, hasNext } = pageRows(all);
   const batchOptions = (batches.data ?? []).map((b) => ({ id: b.id, label: b.name, detail: one(b.partner as unknown as { name: string } | null)?.name }));
 
   return (
@@ -132,7 +132,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
             </table>
           </div>
         ) : null}
-        <ListFoot shown={shown.length} hasMore={all.length > limit} moreHref={moreHref("/students", sp, limit)}
+        <ListFoot page={pg.page} shown={shown.length} hasNext={hasNext} prevHref={pageHref("/students", sp, pg.page - 1)} nextHref={pageHref("/students", sp, pg.page + 1)}
           searching={!!q || !!partner || !!batch} clearHref={clearHref("/students", sp)} />
       </section>
     </>

@@ -6,7 +6,7 @@ import { signIn } from "./helpers";
 test.describe("Search on lists (founder)", () => {
   test.beforeEach(async ({ page }) => signIn(page, "founder"));
 
-  test("students: search by part of a name, filter by partner, Show more", async ({ page }) => {
+  test("students: search by part of a name, filter by partner, Previous / Next pages", async ({ page }) => {
     await page.goto("/students");
     const main = page.locator("main:visible").first();
     await main.getByRole("searchbox", { name: /Name or email/ }).fill("aart");
@@ -22,11 +22,20 @@ test.describe("Search on lists (founder)", () => {
     await expect(partnerCells.first()).toHaveText("Sample NGO");
     expect(new Set(await partnerCells.allInnerTexts())).toEqual(new Set(["Sample NGO"]));
 
+    // Pages of 25: page 1 has Next but no Previous; page 2 shows 26–50 and has Previous.
     await page.goto("/students?status=all");
-    await expect(main.getByText(/^Showing 50\./)).toBeVisible();
-    await main.getByRole("link", { name: "Show more" }).click();
-    await expect(page).toHaveURL(/limit=100/);
-    await expect.poll(async () => main.locator("tbody tr").count()).toBeGreaterThan(50);
+    const pager = main.getByRole("navigation", { name: "Pages" });
+    await expect(pager.getByText(/^Showing 1–25/)).toBeVisible();
+    await expect(main.locator("tbody tr")).toHaveCount(25);
+    await expect(pager.getByRole("link", { name: /Previous/ })).toHaveCount(0);
+    const firstName = await main.locator("tbody tr").first().innerText();
+    await pager.getByRole("link", { name: /Next/ }).click();
+    await expect(page).toHaveURL(/page=2/);
+    await expect(pager.getByText(/^Showing 26–/)).toBeVisible();
+    await expect(main.locator("tbody tr").first()).not.toHaveText(firstName);
+    await pager.getByRole("link", { name: /Previous/ }).click();
+    await expect(page).not.toHaveURL(/page=/);
+    await expect(pager.getByText(/^Showing 1–25/)).toBeVisible();
   });
 
   test("a search with no matches says so and can be cleared", async ({ page }) => {

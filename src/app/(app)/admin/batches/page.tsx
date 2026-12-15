@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { nestedProgrammes } from "@/lib/batch-programmes";
 import { formatDate, todayIST } from "@/lib/data";
-import { searchText, rowLimit, ilikeText, moreHref, clearHref, str } from "@/lib/list-params";
+import { pageRows, searchText, pageOf, ilikeText, pageHref, clearHref, str } from "@/lib/list-params";
 import { ListSearch } from "../../list-search";
 import { ListFoot } from "../../list-more";
 import { ActionForm } from "../../action-form";
@@ -24,13 +24,13 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
   const sp = await searchParams;
   const showArchived = sp.archived === "1";
   const search = searchText(sp);
-  const limit = rowLimit(sp);
+  const pg = pageOf(sp);
   const partnerId = str(sp.partner), programmeId = str(sp.programme), when = str(sp.when);
   const supabase = await createClient();
   const today = await todayIST();
   let q = supabase.from("batch")
     .select("id, name, starts_on, ends_on, planned_ends_on, archived, is_sample, partner:partner_id(id, name), programme:programme_id(code), batch_programme(position, programme:programme_id(code)), enrolment(count)")
-    .eq("enrolment.status", "active").order("starts_on", { ascending: false }).limit(limit + 1);
+    .eq("enrolment.status", "active").order("starts_on", { ascending: false }).range(pg.from, pg.to);
   if (!showArchived) q = q.eq("archived", false);
   if (search) q = q.ilike("name", `%${ilikeText(search)}%`);
   if (partnerId) q = q.eq("partner_id", partnerId);
@@ -48,8 +48,8 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
     supabase.from("programme").select("id, code, title").order("code"),
     supabase.from("batch_teacher").select("batch_id, is_lead, teacher:teacher_id(full_name)"),
   ]);
-  const hasMore = (found.data ?? []).length > limit;
-  const batches = { data: (found.data ?? []).slice(0, limit) };
+  const { rows: batchRows, hasNext: hasMore } = pageRows(found.data);
+  const batches = { data: batchRows };
   const filtering = !!(search || partnerId || programmeId || when);
   const teachersOf = new Map<string, string[]>();
   for (const r of bt.data ?? []) {
@@ -113,7 +113,7 @@ export default async function BatchesPage({ searchParams }: PageProps<"/admin/ba
             </tbody>
           </table>
         </div>
-        <ListFoot shown={batches.data.length} hasMore={hasMore} moreHref={moreHref("/admin/batches", sp, limit)}
+        <ListFoot page={pg.page} shown={batches.data.length} hasNext={hasMore} prevHref={pageHref("/admin/batches", sp, pg.page - 1)} nextHref={pageHref("/admin/batches", sp, pg.page + 1)}
           searching={filtering} clearHref={clearHref("/admin/batches", sp)} />
       </section>
     </>

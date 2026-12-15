@@ -8,7 +8,7 @@ import { ActionForm } from "../../action-form";
 import { FormDialog } from "../../form-dialog";
 import { UploadDialog } from "../../upload-dialog";
 import { savePartner } from "./actions";
-import { searchText, rowLimit, ilikeText, moreHref, clearHref, str } from "@/lib/list-params";
+import { pageRows, searchText, pageOf, ilikeText, pageHref, clearHref, str } from "@/lib/list-params";
 import { ListSearch } from "../../list-search";
 import { ListFoot } from "../../list-more";
 
@@ -22,18 +22,17 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
   const sp = await searchParams;
   const showArchived = sp.archived === "1";
   const search = searchText(sp);
-  const limit = rowLimit(sp);
+  const pg = pageOf(sp);
   const kind = str(sp.kind);
   const supabase = await createClient();
   let q = supabase.from("partner_org")
     .select("id, name, kind, city, active, is_sample, batch(count), partner_contact(name, phone, email, is_primary, active)")
-    .eq("batch.archived", false).order("kind").order("name").limit(limit + 1);
+    .eq("batch.archived", false).order("kind").order("name").range(pg.from, pg.to);
   if (!showArchived) q = q.eq("active", true);
   if (search) { const safe = ilikeText(search); q = q.or(`name.ilike.%${safe}%,city.ilike.%${safe}%`); }
   if (kind === "nonprofit" || kind === "college" || kind === "tqc") q = q.eq("kind", kind);
   const { data: found } = await q;
-  const hasMore = (found ?? []).length > limit;
-  const partners = (found ?? []).slice(0, limit);
+  const { rows: partners, hasNext: hasMore } = pageRows(found);
 
   return (
     <>
@@ -110,8 +109,8 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
             </table>
           </div>
         ) : !search && !kind ? <p className="notice info" style={{ margin: 0 }}>No partners yet. Use Add partner to add the first one.</p> : null}
-        {(partners.length > 0 || search || kind) && (
-          <ListFoot shown={partners.length} hasMore={hasMore} moreHref={moreHref("/admin/partners", sp, limit)}
+        {(partners.length > 0 || search || kind || pg.page > 1) && (
+          <ListFoot page={pg.page} shown={partners.length} hasNext={hasMore} prevHref={pageHref("/admin/partners", sp, pg.page - 1)} nextHref={pageHref("/admin/partners", sp, pg.page + 1)}
             searching={!!search || !!kind} clearHref={clearHref("/admin/partners", sp)} />
         )}
       </section>

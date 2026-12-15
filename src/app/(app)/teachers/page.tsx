@@ -8,7 +8,7 @@ import { showPhone } from "@/lib/phone";
 import { isStaff, myPartnerLevel } from "@/lib/access";
 import { ActionForm } from "../action-form";
 import { saveStaff } from "../admin/partners/actions";
-import { searchText, rowLimit, ilikeText, moreHref, clearHref, str } from "@/lib/list-params";
+import { pageRows, searchText, pageOf, ilikeText, pageHref, clearHref, str } from "@/lib/list-params";
 import { ListSearch } from "../list-search";
 import { ListFoot } from "../list-more";
 
@@ -22,7 +22,7 @@ export default async function TeachersPage({ searchParams }: PageProps<"/teacher
   const me = await requireRole("ops", "super_admin", "partner");
   const sp = await searchParams;
   const q = searchText(sp);
-  const limit = rowLimit(sp);
+  const pg = pageOf(sp);
   const kind = str(sp.kind);
   const home = str(sp.home);
   const staff = isStaff(me);
@@ -30,7 +30,7 @@ export default async function TeachersPage({ searchParams }: PageProps<"/teacher
   const supabase = await createClient();
   const tqc = await supabase.from("partner_org").select("id").eq("kind", "tqc").maybeSingle();
   let tq = supabase.from("profile").select("id, full_name, email, active, partner_id, updated_at, home:partner_id(name, kind)")
-    .eq("role", "teacher").order("full_name").limit(limit + 1);
+    .eq("role", "teacher").order("full_name").range(pg.from, pg.to);
   if (q) { const safe = ilikeText(q); tq = tq.or(`full_name.ilike.%${safe}%,email.ilike.%${safe}%`); }
   if (kind === "tqc" && tqc.data) tq = tq.eq("partner_id", tqc.data.id);
   if (kind === "partner" && tqc.data) tq = tq.neq("partner_id", tqc.data.id);
@@ -40,8 +40,8 @@ export default async function TeachersPage({ searchParams }: PageProps<"/teacher
     supabase.from("batch_teacher").select("teacher_id, is_lead, batch:batch_id(id, name, archived)"),
     staff ? supabase.from("partner_org").select("id, name").eq("active", true).neq("kind", "tqc").order("name") : Promise.resolve({ data: [] as { id: string; name: string }[] }),
   ]);
-  const hasMore = (found.data ?? []).length > limit;
-  const teachers = { data: (found.data ?? []).slice(0, limit) };
+  const { rows: teacherRows, hasNext: hasMore } = pageRows(found.data);
+  const teachers = { data: teacherRows };
   const ids = teachers.data.map((t) => t.id);
   const { data: det } = ids.length ? await supabase.rpc("staff_details", { p_ids: ids }) : { data: [] };
   type Detail = { profile_id: string; phone: string | null; qualification: string | null; notes: string | null;
@@ -151,7 +151,7 @@ export default async function TeachersPage({ searchParams }: PageProps<"/teacher
             </table>
           </div>
         ) : null}
-        <ListFoot shown={teachers.data.length} hasMore={hasMore} moreHref={moreHref("/teachers", sp, limit)}
+        <ListFoot page={pg.page} shown={teachers.data.length} hasNext={hasMore} prevHref={pageHref("/teachers", sp, pg.page - 1)} nextHref={pageHref("/teachers", sp, pg.page + 1)}
           searching={!!q || !!kind || !!home} clearHref={clearHref("/teachers", sp)} />
       </section>
     </>
