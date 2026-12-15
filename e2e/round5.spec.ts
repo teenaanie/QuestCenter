@@ -123,6 +123,9 @@ test("weekly report: filters on one row, batch links at the top of each batch", 
     const [org, to] = [await filters.getByLabel("Organisation").boundingBox(), await filters.getByLabel("To", { exact: true }).boundingBox()];
     expect(Math.abs(org!.y - to!.y)).toBeLessThan(30);
   }
+  // The per-batch section shows when the report is filtered to one batch.
+  const href = await main.locator("table").first().locator("tbody tr td:first-child a").first().getAttribute("href");
+  await page.goto(`/report?batch=${href!.split("/").pop()}`);
   const head = main.locator("section.fold .list-head").filter({ has: page.getByRole("link", { name: "Attendance", exact: true }) }).first();
   for (const l of ["Attendance", "Assignments", "Plan"]) await expect(head.getByRole("link", { name: l, exact: true })).toBeVisible();
 });
@@ -183,9 +186,9 @@ test("attendance Analytics: a month-by-month chart and table, default last 12 mo
   await expect(main.getByRole("heading", { name: "Attendance by month" })).toBeVisible();
   await expect(main.locator("table tbody tr")).toHaveCount(12);
   // Pick a 3-month range.
-  const to = await main.getByLabel("To").inputValue();
-  const opts = await main.getByLabel("From").locator("option").evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
-  await main.getByLabel("From").selectOption(opts[opts.indexOf(to) + 2]);
+  const to = await main.locator('select[name="to"]').inputValue();
+  const opts = await main.locator('select[name="from"] option').evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
+  await main.locator('select[name="from"]').selectOption(opts[opts.indexOf(to) + 2]);
   await main.getByRole("button", { name: "Show" }).click();
   await expect(main.locator("table tbody tr")).toHaveCount(3);
 });
