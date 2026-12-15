@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { requireRole } from "@/lib/session";
+import { requireStudentView, studentBatches } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
-import { visibleBatches, formatDate, todayIST } from "@/lib/data";
+import { formatDate, todayIST } from "@/lib/data";
 import { attendanceThreshold } from "@/lib/tracking";
 import { addDays } from "@/lib/schedule";
 import { NoBatch } from "../no-batch";
@@ -28,9 +28,9 @@ function percent(rows: { status: Status | null }[]) {
 }
 
 export default async function MyAttendance({ searchParams }: PageProps<"/student/attendance">) {
-  const me = await requireRole("student");
+  const me = await requireStudentView();
   const sp = await searchParams;
-  const [batches, today, threshold] = await Promise.all([visibleBatches(), todayIST(), attendanceThreshold()]);
+  const [batches, today, threshold] = await Promise.all([studentBatches(me), todayIST(), attendanceThreshold()]);
   const batch = batches[0];
   if (!batch) return <NoBatch firstName={me.name.split(" ")[0]} />;
 

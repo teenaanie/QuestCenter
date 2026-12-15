@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireRole } from "@/lib/session";
+import { requireStudentView } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
 import { TOPIC, STATUS, Thread, type RequestRow } from "../../../talk/shared";
 import { ClearDraft } from "../clear-draft";
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Talk to Us" };
 export const instant = false;
 
 export default async function StudentRequest({ params, searchParams }: PageProps<"/student/talk/[id]">) {
-  const me = await requireRole("student");
+  const me = await requireStudentView();
   const { id } = await params;
   const { sent } = await searchParams;
   const supabase = await createClient();

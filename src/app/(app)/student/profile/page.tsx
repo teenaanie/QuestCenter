@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireRole } from "@/lib/session";
+import { requireStudentView } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, todayIST } from "@/lib/data";
 import { batchDetail } from "@/lib/batch";
@@ -11,7 +11,7 @@ export const instant = false;
 
 /** The student's own details (PRD FR-PROF-1): studies, goals, device, contact. */
 export default async function MyDetailsPage() {
-  const me = await requireRole("student");
+  const me = await requireStudentView();
   const supabase = await createClient();
   const [{ data }, today, { data: place }] = await Promise.all([
     supabase.from("student_detail").select(DETAIL_COLUMNS).eq("profile_id", me.profileId).maybeSingle(),

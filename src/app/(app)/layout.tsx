@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { requireRole, type Role } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { AlertBell, ProfileMenu, SideNav, type NavGroup } from "./nav-links";
+import { getStudentView } from "@/lib/view-as";
+import { stopViewAs } from "./view-as-actions";
 
 type Groups = NavGroup[];
 
@@ -118,7 +120,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </header>
       <div className="app-body">
         {/* loading.tsx shows while each page's data streams in. */}
-        <main className="shell stack">{children}</main>
+        <main className="shell stack">
+          <Suspense fallback={null}><ViewAsBanner /></Suspense>
+          {children}
+        </main>
       </div>
     </div>
   );
@@ -137,6 +142,11 @@ async function RoleNav() {
   const role = me.role === "partner" ? `Partner ${level === "viewer" ? "viewer" : "admin"}` : ROLE_LABEL[me.role];
   let organisation = org.data?.name ?? (me.role === "student" ? null : "The Quest Center");
   let groups = NAV[me.role];
+  const view = me.role === "super_admin" ? await getStudentView() : null;
+  if (view?.readOnly) {
+    // A founder viewing as a student gets the student's menu (no reports: those are the founder's own).
+    groups = NAV.student.map((g) => ({ ...g, items: g.items.filter((i) => i.href !== "/report") }));
+  }
   if (me.role === "student") {
     const { data: places } = await supabase.from("enrolment").select("status, batch:batch_id(partner:partner_id(name))")
       .eq("student_id", me.profileId).order("created_at", { ascending: false }).limit(20);
@@ -151,5 +161,18 @@ async function RoleNav() {
       <ProfileMenu name={me.name} email={me.email} role={role} organisation={organisation} />
       <SideNav groups={groups} />
     </>
+  );
+}
+
+/** Shown on every page while a founder is viewing as a student. Forms are switched off too. */
+async function ViewAsBanner() {
+  const view = await getStudentView();
+  if (!view?.readOnly) return null;
+  return (
+    <div className="notice warn view-as-banner" role="status" style={{ margin: 0, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
+      <span><strong>Viewing as {view.name}</strong> (student) · read-only. Nothing can be changed or sent, and this visit is recorded.</span>
+      <form action={stopViewAs}><button type="submit" className="btn secondary view-as-stop">Stop viewing as {view.name.split(" ")[0]}</button></form>
+      <style>{`main.shell form:not(:has(.view-as-stop)) :is(button, input, select, textarea) { pointer-events: none; opacity: .55; }`}</style>
+    </div>
   );
 }

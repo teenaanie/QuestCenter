@@ -1,9 +1,9 @@
 import { FormDialog, ListHead } from "../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireRole } from "@/lib/session";
+import { requireStudentView, studentBatches } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
-import { visibleBatches, getSetting } from "@/lib/data";
+import { getSetting } from "@/lib/data";
 import { ActionForm } from "../../action-form";
 import { answerFeedback } from "../../talk/actions";
 import { TOPIC, STATUS, when, type RequestRow } from "../../talk/shared";
@@ -16,10 +16,10 @@ export const instant = false;
 type FormRow = { id: string; title: string; closes_on: string | null; questions: Question[] };
 
 export default async function TalkPage() {
-  const me = await requireRole("student");
+  const me = await requireStudentView();
   const supabase = await createClient();
   const [[batch], requests, days] = await Promise.all([
-    visibleBatches(),
+    studentBatches(me),
     supabase.from("support_request").select("*").eq("student_id", me.profileId).order("updated_at", { ascending: false }).limit(30),
     getSetting<number>("support.response_days", 2),
   ]);

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireRole } from "@/lib/session";
+import { requireStudentView, studentBatches } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
-import { visibleBatches, getSetting } from "@/lib/data";
+import { getSetting } from "@/lib/data";
 import type { Citation } from "@/lib/tutor";
 import { TranslatedAnswer } from "../../translate-answer";
 import { AskForm } from "./ask-form";
@@ -18,10 +18,10 @@ type Row = {
 };
 
 export default async function TutorPage() {
-  const me = await requireRole("student");
+  const me = await requireStudentView();
   const supabase = await createClient();
   const [[batch], cap, used, history] = await Promise.all([
-    visibleBatches(),
+    studentBatches(me),
     getSetting<number>("tutor.daily_question_cap", 30),
     supabase.rpc("my_ai_calls_today", { p_job: "tutor" }),
     supabase.from("tutor_message").select("id, question, answer, general, created_at, citations, translations")

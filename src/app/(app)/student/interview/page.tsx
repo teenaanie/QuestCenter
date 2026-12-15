@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireRole } from "@/lib/session";
+import { requireStudentView } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, getSetting } from "@/lib/data";
 import { TOPICS } from "@/lib/interview/content";
@@ -24,7 +24,7 @@ const STATE: Record<string, string> = {
 };
 
 export default async function StudentInterviewPage() {
-  const me = await requireRole("student");
+  const me = await requireStudentView();
   const supabase = await createClient();
   const [{ data: sessions }, { data: english }, { data: technical }, technicalUrl] = await Promise.all([
     supabase.from("interview_session").select("id, kind, topic_title, attempt_no, state, started_at, ended_at, percent, band")

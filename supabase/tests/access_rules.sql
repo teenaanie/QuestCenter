@@ -1367,3 +1367,14 @@ select pg_temp.expect('real-only impact numbers leave them out',
          = (select count(distinct e.student_id) from public.enrolment e join public.batch b on b.id = e.batch_id
              where e.status <> 'pending' and not b.is_sample))::int), 1);
 reset role;
+
+-- ---- 0039 View as student (founders only, logged)
+reset role;
+select pg_temp.login('ops.demo@example.org');
+select pg_temp.expect_refused('ops cannot view the app as a student',
+  $q$select public.log_view_as((select id from public.profile where email = 'student01@example.org'), true)$q$);
+reset role;
+select pg_temp.login('student01@example.org');
+select pg_temp.expect_refused('a student cannot view as another student',
+  $q$select public.log_view_as((select id from public.profile where email = 'student01@example.org'), true)$q$);
+reset role;

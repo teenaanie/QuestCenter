@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireRole } from "@/lib/session";
+import { startViewAs } from "../../../view-as-actions";
 import { ResumeCard } from "../../../resume";
 import { InterviewAttempts } from "../../../interview-attempts";
 import { myPartnerLevel } from "@/lib/access";
@@ -48,6 +49,13 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
           {batch ? <a href={`/batch/${batch.id}/people`}>← {batch.name}: students</a> : <a href="/students">← Students</a>}
         </p>
         <h1>{profile.full_name}</h1>
+        {me.role === "super_admin" && (
+          <form action={startViewAs} style={{ margin: "4px 0 0" }}>
+            <input type="hidden" name="student" value={profile.id} />
+            <button type="submit" className="btn secondary">View as this student</button>
+            <span className="small muted" style={{ marginLeft: 8 }}>See their pages exactly as they do, read-only. Founders only; each visit is recorded.</span>
+          </form>
+        )}
         <p className="muted" style={{ marginTop: 0 }}><a href={`mailto:${profile.email}`}>{profile.email}</a></p>
       </div>
       <ResumeCard studentId={profile.id} />

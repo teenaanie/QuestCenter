@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireRole } from "@/lib/session";
+import { requireStudentView } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/data";
 
@@ -11,7 +11,7 @@ const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? nul
 
 /** Every course the student has completed, each with its printable certificate. */
 export default async function MyCertificates() {
-  const me = await requireRole("student");
+  const me = await requireStudentView();
   const supabase = await createClient();
   const { data } = await supabase.from("enrolment")
     .select("id, ended_on, batch:batch_id(name, starts_on, programme:programme_id(title, hours))")

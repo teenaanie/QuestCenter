@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireRole } from "@/lib/session";
-import { visibleBatches } from "@/lib/data";
+import { requireStudentView, studentBatches } from "@/lib/view-as";
 import { getBatch, planForStudent } from "@/lib/plans";
 import { materialsByModule } from "@/lib/materials";
 import { StatTiles } from "../../stat-tiles";
@@ -12,8 +11,8 @@ export const metadata: Metadata = { title: "My plan" };
 export const instant = false;
 
 export default async function MyPlan() {
-  const me = await requireRole("student");
-  const [b] = await visibleBatches();
+  const me = await requireStudentView();
+  const [b] = await studentBatches(me);
   const batch = b ? await getBatch(b.id) : null;
   const [plan, materials] = batch
     ? await Promise.all([planForStudent(batch, me.profileId), materialsByModule(batch.programmeId, batch.modules.map((m) => m.title))])

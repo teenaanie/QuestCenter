@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireRole } from "@/lib/session";
+import { requireStudentView } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/data";
 import { PrintButton } from "../print-button";
@@ -16,7 +16,7 @@ const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? nul
  * The check code links to a public page that confirms it is genuine.
  */
 export default async function Certificate({ params }: { params: Promise<{ enrolment: string }> }) {
-  const me = await requireRole("student");
+  const me = await requireStudentView();
   const { enrolment } = await params;
   if (!/^[0-9a-f-]{36}$/.test(enrolment)) notFound();
   const supabase = await createClient();
@@ -24,6 +24,10 @@ export default async function Certificate({ params }: { params: Promise<{ enrolm
     .select("id, ended_on, batch:batch_id(name, starts_on, programme:programme_id(title, hours))")
     .eq("id", enrolment).eq("student_id", me.profileId).eq("status", "completed").maybeSingle();
   if (!place) notFound();
+  // Viewing as a student must not issue a certificate on their behalf.
+  if (me.readOnly) {
+    return <p className="notice info">The certificate opens for the student themself. Viewing as them, you can see that it&apos;s ready on My certificates.</p>;
+  }
   const { data: code, error } = await supabase.rpc("issue_certificate", { p_enrolment: place.id });
   if (error || typeof code !== "string") throw new Error(`Couldn't prepare the certificate (${error?.code})`);
   const batch = one(place.batch) as { name: string; starts_on: string; programme: { title: string; hours: number | null } | { title: string; hours: number | null }[] | null } | null;

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { requireRole } from "@/lib/session";
+import { requireStudentView, studentBatches } from "@/lib/view-as";
 import { createClient } from "@/lib/supabase/server";
-import { visibleBatches, getSetting, formatDate, nowMs } from "@/lib/data";
+import { getSetting, formatDate, nowMs } from "@/lib/data";
 import { attendanceByStudent, attendanceThreshold, myAssignments, submissionLabel, placementInterviews, STAGES, type Stage } from "@/lib/tracking";
 import { getBatch, planForStudent } from "@/lib/plans";
 import { batchDetail } from "@/lib/batch";
@@ -20,11 +20,11 @@ export const metadata: Metadata = { title: "My journey" };
 export const instant = false;
 
 export default async function StudentHome() {
-  const me = await requireRole("student");
+  const me = await requireStudentView();
   const supabase = await createClient();
 
   const [batches, technicalUrl, allowance, latestEnglish, jobs, enrolment] = await Promise.all([
-    visibleBatches(),
+    studentBatches(me),
     getSetting<string>("interview.technical_url", ""),
     supabase.rpc("interview_allowance", { p_student: me.profileId, p_kind: "english" }),
     supabase.from("interview_session").select("id, percent, band, ended_at").eq("student_id", me.profileId)

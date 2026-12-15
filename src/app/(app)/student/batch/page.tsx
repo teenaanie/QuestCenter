@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { requireRole } from "@/lib/session";
-import { visibleBatches, todayIST } from "@/lib/data";
+import { requireStudentView, studentBatches } from "@/lib/view-as";
+import { todayIST } from "@/lib/data";
 import { batchDetail } from "@/lib/batch";
 import { nextClassDates } from "@/lib/schedule";
 import { Announcements, ClassroomButton, ContentList, OnlineClassButton, ProgrammeAbout, ScheduleFacts } from "../../batch/[id]/batch-parts";
@@ -11,8 +11,8 @@ export const metadata: Metadata = { title: "My batch" };
 export const instant = false;
 
 export default async function MyBatch() {
-  const me = await requireRole("student");
-  const [batches, today] = await Promise.all([visibleBatches(), todayIST()]);
+  const me = await requireStudentView();
+  const [batches, today] = await Promise.all([studentBatches(me), todayIST()]);
   const b = batches[0] ? await batchDetail(batches[0].id) : null;
   if (!b) return <NoBatch firstName={me.name.split(" ")[0]} />;
   const nextDates = nextClassDates(b.slots, b.breaks, today > b.startsOn ? today : b.startsOn, 3, b.endsOn);

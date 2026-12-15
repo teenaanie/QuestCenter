@@ -72,6 +72,20 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
         </p>
       </div>
 
+      <details className="card" open={!sp.connected}>
+        <summary><strong>How to sync, in 5 steps</strong></summary>
+        <ol className="small" style={{ margin: "8px 0 0", paddingLeft: 20, display: "grid", gap: 4 }}>
+          <li><strong>Who can do it:</strong> the batch&apos;s teacher, a partner admin, ops or a founder, using a Google account that is a <strong>teacher or co-teacher</strong> of the class in Google Classroom. A student&apos;s account won&apos;t work.</li>
+          <li>Click <strong>Connect Google Classroom</strong>, sign in with that account and tick <strong>every</strong> permission Google shows (all are read-only).</li>
+          <li>Back here, choose the class that belongs to this batch and click <strong>Link class and sync</strong>.</li>
+          <li>If students are listed under <strong>Needs linking</strong>, tick <strong>Select all</strong> (or the right ones) and click <strong>Add ticked students to this batch</strong>. It adds them and syncs again, so their hand-ins and marks come through.</li>
+          <li>After that it syncs <strong>by itself every day</strong>. Use Sync now whenever you want fresh marks sooner.</li>
+        </ol>
+        <p className="small muted" style={{ margin: "8px 0 0" }}>
+          Problems? &quot;Access blocked&quot; from Google means the account must be added as a test user in Google Cloud: ask a founder. Missing students usually use a different email in Classroom: add that email to the student, or link them from Needs linking.
+        </p>
+      </details>
+
       {error && <p className="notice error" role="alert">{error}{missing.length > 0 && <> Missing: {missing.join("; ")}.</>}{error && sp.error === "scopes" && <> Google gave: {granted.length ? granted.join(", ") : "no Classroom permissions"}.</>}</p>}
       {sp.connected === "1" && !error && <p className="notice success" role="status">Google account connected.</p>}
 
@@ -85,11 +99,7 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
       ) : !l ? (
         <section className="card stack">
           <h2 style={{ margin: 0 }}>Connect</h2>
-          <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
-            <li>Sign in with the Google account that teaches the class (a co-teacher account is fine).</li>
-            <li>Allow the read-only Classroom permissions Google lists.</li>
-            <li>Choose which class belongs to this batch. The first sync runs straight away, then every day.</li>
-          </ol>
+          <p className="small" style={{ margin: 0 }}>Follow the steps above. Use the Google account that teaches the class.</p>
           <form action="/api/classroom/start" method="post">
             <input type="hidden" name="batch" value={id} />
             <button className="btn primary" type="submit">Connect Google Classroom</button>
