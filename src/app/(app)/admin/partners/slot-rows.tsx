@@ -34,19 +34,19 @@ export function SlotRows({ initial }: { initial?: Slot[] }) {
       {rows.map((r, i) => (
         <div key={r.key} style={{ display: "grid", gridTemplateColumns: "minmax(110px,1.3fr) 1fr 1fr auto", gap: 8, alignItems: "end", marginTop: i ? 10 : 0 }}>
           <label className="small">Day
-            <select name={`slot_day_${i}`} value={r.day} onChange={(e) => set(r.key, { day: e.target.value })}>
+            <select name={`slot_day_${i}`} aria-label={`Class ${i + 1} day`} value={r.day} onChange={(e) => set(r.key, { day: e.target.value })}>
               <option value="">Choose…</option>
               {DAYS.map((d, k) => <option key={d} value={k + 1}>{d}</option>)}
             </select>
           </label>
-          <label className="small">Starts <input type="time" name={`slot_start_${i}`} value={r.start} onChange={(e) => set(r.key, { start: e.target.value })} /></label>
-          <label className="small">Ends <input type="time" name={`slot_end_${i}`} value={r.end} onChange={(e) => set(r.key, { end: e.target.value })} /></label>
+          <label className="small">Starts <input type="time" name={`slot_start_${i}`} aria-label={`Class ${i + 1} start`} value={r.start} onChange={(e) => set(r.key, { start: e.target.value })} /></label>
+          <label className="small">Ends <input type="time" name={`slot_end_${i}`} aria-label={`Class ${i + 1} end`} value={r.end} onChange={(e) => set(r.key, { end: e.target.value })} /></label>
           <button type="button" className="chip-btn" aria-label={`Remove class time ${i + 1}`}
             onClick={() => setRows((rs) => (rs.length > 1 ? rs.filter((x) => x.key !== r.key) : [{ key: r.key, day: "", start: "", end: "", online: false }]))}>
             Remove
           </button>
           <label className="small" style={{ display: "flex", gap: 6, alignItems: "center", gridColumn: "1 / -1" }}>
-            <input type="checkbox" name={`slot_online_${i}`} checked={r.online} onChange={(e) => set(r.key, { online: e.target.checked })} /> This class is online
+            <input type="checkbox" name={`slot_online_${i}`} checked={r.online} onChange={(e) => set(r.key, { online: e.target.checked })} aria-label={`Class ${i + 1} is online`} /> This class is online
           </label>
           {dupes.has(r.key) && <p className="small" role="alert" style={{ gridColumn: "1 / -1", margin: 0, color: "var(--red-700)" }}>This is the same as another row; it will be saved once.</p>}
         </div>

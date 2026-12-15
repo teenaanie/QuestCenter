@@ -176,3 +176,24 @@ test.describe("Founder", () => {
     await dlg.getByRole("button", { name: "Close" }).click();
   });
 });
+
+test("founder edits a batch from its own page; class times add and remove; programme link", async ({ page }) => {
+  await signIn(page, "founder");
+  await page.goto("/admin/batches");
+  await page.locator("main:visible").getByRole("link", { name: "TQC Python Cohort 1", exact: true }).first().click();
+  await page.waitForURL(/\/batch\/[0-9a-f-]{36}$/);
+  const main = page.locator("main:visible").first();
+  // Next classes never fall before the batch starts (29 Dec 2026): today is earlier.
+  const next = main.getByText(/^Next classes/).first();
+  if (await next.count()) await expect(next).not.toContainText(/\b(1[5-9]|2[0-8]) Dec 2026/);
+  await expect(main.getByRole("link", { name: /Edit programme and modules/ })).toHaveAttribute("href", /\/programmes#programme-/);
+  await main.getByRole("button", { name: "Edit batch details" }).click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg.getByText("Weekly class times")).toBeVisible();
+  const days = dlg.getByLabel(/^Class \d+ day$/);
+  const before = await days.count();
+  await dlg.getByRole("button", { name: "+ Add another class time" }).click();
+  await expect(days).toHaveCount(before + 1);
+  await dlg.getByRole("button", { name: `Remove class time ${before + 1}` }).click();
+  await expect(days).toHaveCount(before);
+});
