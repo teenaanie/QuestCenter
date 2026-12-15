@@ -103,7 +103,12 @@ export function Register({ batchId, date, topic: initialTopic, online: initialOn
         <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} disabled={readOnly} style={{ width: "auto" }} />
         Online class (Google Meet). Importing Meet attendance automatically comes in the pilot.
       </label>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <div className="register-bar">
+        {!readOnly && (
+          <button type="button" className="btn primary" onClick={save} disabled={pending || students.length === 0} aria-busy={pending}>
+            {pending ? "Saving…" : "Save register"}
+          </button>
+        )}
         <button type="button" className="btn secondary" onClick={() => setMarks(Object.fromEntries(students.map((s) => [s.id, "present"])))}>
           Everyone present
         </button>
@@ -126,11 +131,7 @@ export function Register({ batchId, date, topic: initialTopic, online: initialOn
           </li>
         ))}
       </ul>
-      {readOnly ? <p className="small muted" style={{ margin: 0 }}>{readOnlyNote ?? "You can view this register. Only teachers, partner admins and TQC\u2019s team can save it."}</p> : <div>
-        <button type="button" className="btn primary" onClick={save} disabled={pending || students.length === 0} aria-busy={pending}>
-          {pending ? "Saving…" : "Save register"}
-        </button>
-      </div>}
+      {readOnly && <p className="small muted" style={{ margin: 0 }}>{readOnlyNote ?? "You can view this register. Only teachers, partner admins and TQC\u2019s team can save it."}</p>}
       {message && <p className={`notice ${message.tone}`} role={message.tone === "error" ? "alert" : "status"} style={{ margin: 0 }}>{message.text}</p>}
     </div>
   );

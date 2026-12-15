@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { Children, startTransition, useActionState, useEffect, useRef } from "react";
 
 type Result = { ok: boolean; message?: string };
 
@@ -34,6 +34,9 @@ export function ActionForm<R extends Result>({
   const danger = /^(remove|archive|unlink|delete|switch off|end |drop|cancel)/i.test(label);
   const [state, run, pending] = useActionState<R | null, FormData>(action, null);
   const formRef = useRef<HTMLFormElement>(null);
+  // A long form (four or more fields) shows its button at the top, so people
+  // don't have to scroll to the end to find it. In pop-ups it moves to the title bar.
+  const long = Children.toArray(children).length >= 4;
   // Keep what was typed when something goes wrong; clear the form only after a
   // success, so a mistake never costs the person their typing.
   useEffect(() => {
@@ -44,7 +47,7 @@ export function ActionForm<R extends Result>({
   return (
     <form
       ref={formRef}
-      className={`stack action-form${danger ? " danger-action" : ""}${children ? " has-fields" : ""}`}
+      className={`stack action-form${danger ? " danger-action" : ""}${children ? " has-fields" : ""}${long ? " actions-top" : ""}`}
       style={{ gap: 8 }}
       onSubmit={(e) => {
         e.preventDefault();

@@ -146,3 +146,29 @@ test("partner admin: + Add student sits inside each batch card with the batch fi
   await expect(dlg).toBeVisible();
   await expectSaveBesideClose(dlg, /^Add student/);
 });
+
+test("register: Save register sits at the top, above the class list", async ({ page }) => {
+  await signIn(page, "teacher.panaah");
+  await page.getByRole("link", { name: "Open batch" }).first().click();
+  await page.waitForURL(/\/batch\/[0-9a-f-]{36}$/);
+  await page.goto(`${page.url()}/attendance`);
+  const main = page.locator("main:visible").first();
+  const save = main.getByRole("button", { name: "Save register" });
+  const list = main.getByRole("list", { name: "Students" });
+  await expect(save).toBeVisible();
+  const [s, l] = [await save.boundingBox(), await list.boundingBox()];
+  expect(s!.y).toBeLessThan(l!.y);
+  await expect(main.locator(".register-bar").getByRole("button", { name: "Everyone present" })).toBeVisible();
+});
+
+test("long forms on a page have their Save button at the top", async ({ page }) => {
+  await signIn(page, "student");
+  await page.goto("/profile");
+  const main = page.locator("main:visible").first();
+  const form = main.locator("form.action-form.actions-top").first();
+  await expect(form).toBeVisible();
+  const btn = form.locator(":scope > .form-actions button");
+  const firstField = form.locator("label").first();
+  const [b, f] = [await btn.boundingBox(), await firstField.boundingBox()];
+  expect(b!.y).toBeLessThan(f!.y);
+});

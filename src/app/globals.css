@@ -561,3 +561,16 @@ dialog.head-save .sheet-body form.action-form.has-fields > .form-actions { displ
 .row-actions { display: flex; gap: 6px; align-items: flex-start; flex-wrap: wrap; }
 .row-actions > form.action-form { margin: 0; }
 .row-actions .btn { padding: 4px 12px; font-size: 0.85rem; min-height: 32px; }
+
+/* Register: Save, Everyone present and the counts sit in one bar at the top,
+   pinned under the top bar while the teacher scrolls the class list. */
+.register-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; position: sticky; top: var(--topbar-h, 56px); z-index: 5; background: var(--surface); padding: 8px 0; border-bottom: 1px solid var(--line); }
+
+/* Long forms on a page: the Save button sits at the top, pinned under the top bar. */
+form.action-form.actions-top { display: flex; flex-direction: column; gap: 12px !important; }
+form.action-form.actions-top > * { margin-top: 0; }
+form.action-form.actions-top > .form-actions {
+  order: -2; position: sticky; top: var(--topbar-h, 56px); z-index: 4;
+  background: var(--surface); padding: 8px 0; border-bottom: 1px solid var(--line);
+}
+form.action-form.actions-top > .notice { order: -1; }
