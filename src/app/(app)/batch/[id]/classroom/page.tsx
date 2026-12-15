@@ -141,6 +141,26 @@ export default async function ClassroomPage({ params, searchParams }: PageProps<
               confirm="Stop syncing this batch from Classroom? Assignments and marks already copied stay." />
           </section>
 
+          <section className="card stack" aria-labelledby="meet-h">
+            <h2 id="meet-h" style={{ margin: 0 }}>Online attendance from Google Meet</h2>
+            <p className="small" style={{ margin: 0 }}>
+              After an online class, QuestConnect can read who joined the batch&apos;s Meet call and for how long, and fill in the register for the teacher to check and save.
+            </p>
+            <ol className="small" style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 4 }}>
+              <li>Put the class&apos;s Meet link in the batch (batch page → <strong>Edit batch details</strong> → Online class link).</li>
+              <li>Click <strong>Allow Meet attendance</strong> below and sign in with the account that <strong>runs or joins the Meet call</strong> (Google only shares calls that account was in). Tick every box Google shows.</li>
+              <li>After each online class: batch → <strong>Attendance</strong> → <strong>Google Meet attendance</strong>, pick the date, check the suggestions and save.</li>
+            </ol>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <form action="/api/classroom/start" method="post">
+                <input type="hidden" name="batch" value={id} />
+                <button className="btn secondary" type="submit">Allow Meet attendance</button>
+              </form>
+              <Link className="btn secondary" href={`/batch/${id}/attendance/meet`}>Google Meet attendance</Link>
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>Signing in again keeps this batch&apos;s class and everything already synced.</p>
+          </section>
+
           {(unmatched ?? []).length > 0 && (
             <section className="card stack">
               <h2 style={{ margin: 0 }}>Needs linking ({unmatched!.length})</h2>
