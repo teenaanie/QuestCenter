@@ -226,3 +226,12 @@ test("founder edits a batch from its own page; class times add and remove; progr
   await expect(main.getByRole("heading", { name: /^Programmes \(2\)/ })).toHaveCount(0);
   await expect(main.getByRole("heading", { name: "Programme", exact: true })).toBeVisible();
 });
+
+test("founder sees the Claude credit fields and status in Settings", async ({ page }) => {
+  await signIn(page, "founder");
+  await page.goto("/admin/settings");
+  await expect(page.getByText("Claude account credit")).toBeVisible();
+  await expect(page.getByText("Warn me when about this much is left")).toBeVisible();
+  // Nothing is saved here: the real balance is the founder's to enter.
+  await expect(page.getByText(/Credit isn.t tracked yet|Claude credit left: about/)).toBeVisible();
+});

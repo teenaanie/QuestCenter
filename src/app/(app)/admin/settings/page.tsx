@@ -37,6 +37,8 @@ const GROUPS: { title: string; fields: Field[] }[] = [
     { key: "tutor.daily_question_cap", label: "Questions per student per day", help: "Keeps AI cost under control. 0 turns the tutor off.", kind: "number" },
   ]},
   { title: "AI models and budget (super admin)", fields: [
+    { key: "ai.credit_balance_inr", label: "Claude account credit", help: "Claude doesn't let this app read its balance. Each time you add credit or check it, enter the balance from console.anthropic.com under Plans & Billing in rupees (the console shows dollars; multiply by the rate below). The app then subtracts the Claude use it logs, so the figure above is an estimate. Voice costs billed by Sarvam are not included.", kind: "number", unit: "₹", superOnly: true },
+    { key: "ai.credit_warn_inr", label: "Warn me when about this much is left", help: "Founders and ops get a bell alert, at most once every 12 hours. 0 turns the warning off.", kind: "number", unit: "₹", superOnly: true },
     { key: "ai.monthly_cap_inr", label: "Monthly AI budget", help: "AI features pause for the rest of the month once this is spent.", kind: "number", unit: "₹", superOnly: true },
     { key: "ai.inr_per_usd", label: "Rupees per US dollar", help: "AI providers bill in dollars; spend is shown in rupees at this rate.", kind: "number", unit: "₹", superOnly: true },
     { key: "ai.model.tutor", label: "Tutor model", help: "Answers students' questions. Cheapest model that answers well.", kind: "model", superOnly: true },
@@ -53,6 +55,9 @@ export default async function SettingsPage() {
   const supabase = await createClient();
   const { data } = await supabase.from("app_setting").select("key, value, updated_at, updater:updated_by(full_name)");
   const byKey = new Map((data ?? []).map((r) => [r.key, r]));
+  const status = isSuper
+    ? ((await supabase.rpc("ai_credit_status")).data as { left: number; recorded: number; since: string; warn: number } | null)
+    : null;
   const { data: audit } = await supabase.from("audit_event").select("at, entity_id, before, after, actor:actor_id(full_name)")
     .eq("action", "update_setting").order("at", { ascending: false }).limit(10);
 
@@ -66,6 +71,15 @@ export default async function SettingsPage() {
       {GROUPS.map((g) => (
         <section key={g.title} className="card stack">
           <h2>{g.title}</h2>
+          {isSuper && g.title.startsWith("AI models and budget") && (status ? (
+            <p className={`notice ${status.left < status.warn ? "error" : "info"}`} role={status.left < status.warn ? "alert" : "status"} style={{ margin: 0 }}>
+              <strong>Claude credit left: about ₹{status.left.toLocaleString("en-IN")}.</strong>{" "}
+              {status.left < status.warn ? "That is below your warning line. Add credit at console.anthropic.com, then enter the new balance below. " : ""}
+              Worked out from ₹{status.recorded.toLocaleString("en-IN")} recorded on {new Date(status.since).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}, minus the Claude use logged since.
+            </p>
+          ) : (
+            <p className="notice info" style={{ margin: 0 }}>Credit isn&apos;t tracked yet. Enter the Claude account balance below to turn on the low-credit warning.</p>
+          ))}
           {g.fields.map((f) => {
             const row = byKey.get(f.key);
             const value = row ? (typeof row.value === "string" ? row.value : JSON.stringify(row.value)) : "";

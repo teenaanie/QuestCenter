@@ -1466,3 +1466,28 @@ select pg_temp.expect('nobody else is alerted',
 select pg_temp.login('teacher.one@example.org');
 select pg_temp.expect('a second failure within 12 hours does not alert again', (select public.report_ai_problem('ai_credit')), 0);
 reset role;
+
+-- ---- 0044 AI credit estimate and low-credit alert
+reset role;
+delete from public.notification where kind = 'ai_credit_low';
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('no balance recorded: a student cannot raise a low-credit alert', (select public.report_ai_problem('ai_credit_low')), 0);
+select pg_temp.expect('a student cannot read the credit status', (select public.ai_credit_status() is null)::int, 1);
+reset role;
+insert into public.app_setting(key, value, updated_at) values ('ai.credit_balance_inr', '100'::jsonb, now())
+  on conflict (key) do update set value = excluded.value, updated_at = excluded.updated_at;
+select pg_temp.login('student01@example.org');
+select public.report_ai_problem('ai_credit_low');
+reset role;
+select pg_temp.expect('a balance below the warning line alerts founders and ops',
+  (select count(*) from public.notification n join public.profile p on p.id = n.profile_id
+    where n.kind = 'ai_credit_low' and p.role in ('super_admin', 'ops')), (select count(*) from public.profile where role in ('super_admin', 'ops') and active));
+delete from public.notification where kind = 'ai_credit_low';
+update public.app_setting set value = '100000'::jsonb, updated_at = now() where key = 'ai.credit_balance_inr';
+select pg_temp.login('student01@example.org');
+select pg_temp.expect('a healthy balance raises no alert', (select public.report_ai_problem('ai_credit_low')), 0);
+reset role;
+select pg_temp.login('founder@example.org');
+select pg_temp.expect('a super admin reads the estimate', (select (public.ai_credit_status() ->> 'left')::numeric > 90000)::int, 1);
+reset role;
+delete from public.app_setting where key = 'ai.credit_balance_inr';

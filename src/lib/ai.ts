@@ -44,7 +44,7 @@ export async function modelFor(job: AiJob) {
 }
 
 /** Tells the founders and ops (once per 12 hours) that the AI is paused, and why. Never breaks the call it is reporting. */
-async function reportAiProblem(kind: "ai_credit" | "ai_cap") {
+async function reportAiProblem(kind: "ai_credit" | "ai_cap" | "ai_credit_low") {
   try {
     await (await createClient()).rpc("report_ai_problem", { p_kind: kind });
   } catch {
@@ -152,5 +152,7 @@ export async function structured<S extends z.ZodType>(args: StructuredArgs<S>): 
       profileId: args.profileId, job: args.job, model: servedBy, promptVersion: args.promptVersion,
       sessionRef: args.sessionRef, ...usage, latencyMs: Date.now() - started, status,
     });
+    // After a good call, let the database check whether the estimated Claude credit is now low (it decides, and alerts once).
+    if (status === "ok") await reportAiProblem("ai_credit_low");
   }
 }
