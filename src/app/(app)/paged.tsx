@@ -46,16 +46,16 @@ export function PagedBlocks({ items, size = 10 }: { items: React.ReactNode[]; si
 }
 
 /** A table shown 10 rows at a time. */
-export function PagedTable({ head, rows, size = 10, className = "table" }: {
-  head: React.ReactNode; rows: React.ReactNode[]; size?: number; className?: string;
+export function PagedTable({ head, rows, size = 10, className = "table", wrapClassName = "table-wrap", foot }: {
+  head: React.ReactNode; rows: React.ReactNode[]; size?: number; className?: string; wrapClassName?: string; foot?: React.ReactNode;
 }) {
   const [page, setPage] = useState(1);
   const pages = Math.max(1, Math.ceil(rows.length / size));
   const p = Math.min(page, pages);
   return (
     <>
-      <div className="table-wrap">
-        <table className={className}>{head}<tbody>{rows.slice((p - 1) * size, p * size)}</tbody></table>
+      <div className={wrapClassName}>
+        <table className={className}>{head}<tbody>{rows.slice((p - 1) * size, p * size)}</tbody>{foot}</table>
       </div>
       <Pager page={p} size={size} total={rows.length} onPage={setPage} />
     </>

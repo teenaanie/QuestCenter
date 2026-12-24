@@ -37,13 +37,15 @@ test.describe("Placement team", () => {
     await main.getByRole("link", { name: /^Not yet ready/ }).click();
     await expect(page).toHaveURL(/view=not-ready/);
     await expect(main.getByRole("heading", { name: "Students not yet marked ready" })).toBeVisible();
+    // The list is paged (20 at a time), so look the student up with the search box.
+    await page.goto("/placement?view=not-ready&q=Demo%20Student");
     await expect(main.getByRole("link", { name: "Demo Student" })).toBeVisible();
     await expect(main.getByRole("button", { name: /^Mark ready/ })).toHaveCount(0);
   });
 
   test("student page shows English practice and mock interviews", async ({ page }) => {
     await page.goto("/placement");
-    await page.goto("/placement?view=not-ready");
+    await page.goto("/placement?view=not-ready&q=Demo%20Student");
     await page.locator("main:visible").first().getByRole("link", { name: "Demo Student" }).first().click();
     const main = page.locator("main:visible").first();
     await expect(main.getByRole("heading", { name: "Demo Student" })).toBeVisible();
@@ -85,7 +87,7 @@ test.describe("Placement team", () => {
 
   test("students who finished the course stay visible", async ({ page }) => {
     await page.goto("/placement");
-    await page.goto("/placement?view=not-ready");
+    await page.goto("/placement?view=not-ready&q=Demo%20Alumni");
     const main = page.locator("main:visible").first();
     const row = main.getByRole("row", { name: /Demo Alumni/ }).first();
     await expect(row).toBeVisible();

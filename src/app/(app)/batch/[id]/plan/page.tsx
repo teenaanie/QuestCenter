@@ -1,5 +1,7 @@
 import { Tabs, type TabItem } from "../../../tabs";
 import { ListSearch } from "../../../list-search";
+import { ListFoot } from "../../../list-more";
+import { pageOf, pageHref, clearHref, STUDENT_PAGE } from "@/lib/list-params";
 import { FormDialog } from "../../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -46,7 +48,11 @@ export default async function BatchPlanPage({ params, searchParams }: PageProps<
 
   const unit = batch.cadence === "weekly" ? "week" : "month";
   const studentRows = students.map((s) => ({ id: s.studentId, name: s.name }));
-  const shown = students.filter((s) => !q || s.name.toLowerCase().includes(q));
+  const found = students.filter((s) => !q || s.name.toLowerCase().includes(q));
+  const { page, from } = pageOf(sp, STUDENT_PAGE);
+  const shown = found.slice(from, from + STUDENT_PAGE);
+  const planPath = `/batch/${batch.id}/plan`;
+  const adjustSp = { ...sp, tab: "adjust" };
 
   const tabs: TabItem[] = [
     {
@@ -114,7 +120,7 @@ export default async function BatchPlanPage({ params, searchParams }: PageProps<
       content: (
         <section className="card stack">
           <ListSearch value={q} label="Find a student" placeholder="Type part of a name" />
-          {shown.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No student matches that search.</p> : (
+          {found.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No student matches that search.</p> : (
             <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 4 }}>
               {shown.map((s) => (
                 <li key={s.studentId}>
@@ -127,6 +133,8 @@ export default async function BatchPlanPage({ params, searchParams }: PageProps<
               ))}
             </ul>
           )}
+          {found.length > 0 && <ListFoot page={page} size={STUDENT_PAGE} shown={shown.length} hasNext={found.length > from + STUDENT_PAGE}
+            prevHref={pageHref(planPath, adjustSp, page - 1)} nextHref={pageHref(planPath, adjustSp, page + 1)} searching={!!q} clearHref={clearHref(planPath, adjustSp)} />}
         </section>
       ),
     }] : []),

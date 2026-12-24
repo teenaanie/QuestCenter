@@ -6,6 +6,7 @@ import { visibleStudents, nowMs } from "@/lib/data";
 import { getBatch } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 import { courseworkForBatch, submissionLabel } from "@/lib/tracking";
+import { PagedList, PagedTable } from "../../../paged";
 import { ActionForm } from "../../../action-form";
 import { remindNow } from "./actions";
 import { assignmentWhatsApp } from "@/lib/notify/text";
@@ -109,16 +110,12 @@ export default async function AssignmentsPage({ params }: PageProps<"/batch/[id]
             <span className="small muted">Automatic reminders also go out before each due date</span>
           </div>
           {remindable.length > 0 && (
-            <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }}>
-              {remindable.map(remindRow)}
-            </ul>
+            <PagedList items={remindable.map(remindRow)} className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }} />
           )}
           {earlier.length > 0 && (
             <details className="remind-older" open={remindable.length === 0}>
               <summary>Earlier assignments with students still to hand in ({earlier.length})</summary>
-              <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }}>
-                {earlier.map(remindRow)}
-              </ul>
+              <PagedList items={earlier.map(remindRow)} className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }} />
             </details>
           )}
         </section>
@@ -136,8 +133,8 @@ export default async function AssignmentsPage({ params }: PageProps<"/batch/[id]
             <span><span className="chip risk">Missing</span></span>
             <span><span className="chip">To do</span> not due yet</span>
           </p>
-          <div className="table-wrap month-wrap">
-            <table className="table month-grid term-grid">
+          <PagedTable size={20} className="table month-grid term-grid" wrapClassName="table-wrap month-wrap"
+            head={(
               <thead>
                 <tr>
                   <th scope="col" className="sticky-col">Student</th>
@@ -150,31 +147,30 @@ export default async function AssignmentsPage({ params }: PageProps<"/batch/[id]
                   {items.map((c) => <th key={c.id} scope="col" title={c.title} className="term-col">{c.title.split(":")[0]}<div className="small muted">due {due(c.dueAt)}</div></th>)}
                 </tr>
               </thead>
-              <tbody>
-                {grid.map((r) => (
-                  <tr key={r.id}>
-                    <th scope="row" className="sticky-col">{r.name}</th>
-                    {r.cells.map((cell, i) => (
-                      <td key={items[i].id} className="term-col small">
-                        {cell.score != null
-                          ? <span className={`chip ${cell.late ? "warn" : "ok"}`} title={cell.late ? "Marked, handed in late" : "Marked"}>{cell.score}/{items[i].maxPoints}</span>
-                          : <span className={`chip ${cell.tone}`}>{cell.text === "Handed in late" ? "Late" : cell.text}</span>}
-                      </td>
-                    ))}
-                    <td className="small">{r.handed}/{r.due}{r.missing > 0 && <> · <span className="chip risk">{r.missing} missing</span></>}</td>
-                    <td className="small">{r.avg == null ? <span className="muted">–</span> : `${r.avg}%`}</td>
-                  </tr>
+            )}
+            rows={grid.map((r) => (
+              <tr key={r.id}>
+                <th scope="row" className="sticky-col">{r.name}</th>
+                {r.cells.map((cell, i) => (
+                  <td key={items[i].id} className="term-col small">
+                    {cell.score != null
+                      ? <span className={`chip ${cell.late ? "warn" : "ok"}`} title={cell.late ? "Marked, handed in late" : "Marked"}>{cell.score}/{items[i].maxPoints}</span>
+                      : <span className={`chip ${cell.tone}`}>{cell.text === "Handed in late" ? "Late" : cell.text}</span>}
+                  </td>
                 ))}
-              </tbody>
+                <td className="small">{r.handed}/{r.due}{r.missing > 0 && <> · <span className="chip risk">{r.missing} missing</span></>}</td>
+                <td className="small">{r.avg == null ? <span className="muted">–</span> : `${r.avg}%`}</td>
+              </tr>
+            ))}
+            foot={(
               <tfoot>
                 <tr>
-                  <th scope="row" className="sticky-col small">Handed in</th>
+                  <th scope="row" className="sticky-col small">Handed in (all students)</th>
                   {items.map((c, i) => <td key={c.id} className="term-col small">{grid.filter((r) => r.cells[i].handed).length}/{grid.length}</td>)}
                   <td /><td />
                 </tr>
               </tfoot>
-            </table>
-          </div>
+            )} />
         </section>
       )}
     </>

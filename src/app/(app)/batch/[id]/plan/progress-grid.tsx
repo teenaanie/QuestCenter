@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/schedule";
 import type { PlanView } from "@/lib/plans";
 import { fmt } from "./fmt";
+import { PagedTable } from "../../../paged";
 
 type Cell = "done" | "in_progress" | "behind" | "current" | "upcoming";
 const CELL: Record<Cell, { mark: string; text: string }> = {
@@ -53,8 +54,8 @@ export async function ProgressGrid({ plan, batchId, students, ownPlans }: {
           <span key={c}><span className={`mark plan-${c}`}>{CELL[c].mark || "·"}</span> {CELL[c].text}</span>
         ))}
       </p>
-      <div className="table-wrap month-wrap">
-        <table className="table month-grid">
+      <PagedTable size={20} className="table month-grid" wrapClassName="table-wrap month-wrap"
+        head={(
           <thead>
             <tr>
               <th scope="col" className="sticky-col">Student</th>
@@ -66,29 +67,26 @@ export async function ProgressGrid({ plan, batchId, students, ownPlans }: {
               <th scope="col">Done</th>
             </tr>
           </thead>
-          <tbody>
-            {students.map((s) => {
-              const cells = plan.units.map((u) => cell(s.id, u));
-              const done = cells.filter((c) => c === "done").length;
-              const behind = cells.filter((c) => c === "behind").length;
-              return (
-                <tr key={s.id}>
-                  <th scope="row" className="sticky-col">
-                    {s.name}
-                    {ownPlans.has(s.id) && <> <Link className="small" href={`/batch/${batchId}/plan/student/${s.id}`}>own plan</Link></>}
-                  </th>
-                  {cells.map((c, i) => (
-                    <td key={plan.units[i].id} className="day-col">
-                      <span className={`mark plan-${c}`} title={`${unitWord} ${plan.units[i].seq}: ${CELL[c].text}`}>{CELL[c].mark || "·"}</span>
-                    </td>
-                  ))}
-                  <td className="small">{done}/{plan.units.length}{behind > 0 && <> · <span className="chip risk">{behind} behind</span></>}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+        )}
+        rows={students.map((s) => {
+          const cells = plan.units.map((u) => cell(s.id, u));
+          const done = cells.filter((c) => c === "done").length;
+          const behind = cells.filter((c) => c === "behind").length;
+          return (
+            <tr key={s.id}>
+              <th scope="row" className="sticky-col">
+                {s.name}
+                {ownPlans.has(s.id) && <> <Link className="small" href={`/batch/${batchId}/plan/student/${s.id}`}>own plan</Link></>}
+              </th>
+              {cells.map((c, i) => (
+                <td key={plan.units[i].id} className="day-col">
+                  <span className={`mark plan-${c}`} title={`${unitWord} ${plan.units[i].seq}: ${CELL[c].text}`}>{CELL[c].mark || "·"}</span>
+                </td>
+              ))}
+              <td className="small">{done}/{plan.units.length}{behind > 0 && <> · <span className="chip risk">{behind} behind</span></>}</td>
+            </tr>
+          );
+        })} />
       <p className="small muted" style={{ margin: 0 }}>Students mark units done on their own plan page. Students with their own adjusted plan are shown against the batch plan here.</p>
     </section>
   );

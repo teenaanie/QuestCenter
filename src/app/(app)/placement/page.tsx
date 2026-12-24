@@ -6,6 +6,7 @@ import { furthestStage } from "@/lib/stages";
 import { ReadyToggle } from "./ready-toggle";
 import { loadPlacement } from "./data";
 import { ListSearch } from "../list-search";
+import { PagedTable } from "../paged";
 import { matches, searchText } from "@/lib/list-params";
 import { PlacementFilters } from "./filters";
 
@@ -62,12 +63,9 @@ export default async function PlacementHome({ searchParams }: PageProps<"/placem
     );
   };
   const table = (lines: BatchReport["lines"], toggle: boolean) => (
-    <div className="table-wrap">
-      <table className="table">
-        <thead><tr><th>Student</th><th>Attendance</th><th>Assignments</th><th>Plan</th><th>English</th><th>Technical</th><th>Job interviews (furthest stage)</th>{toggle && <th></th>}</tr></thead>
-        <tbody>{lines.map((l) => lineRow(l, toggle))}</tbody>
-      </table>
-    </div>
+    <PagedTable size={20}
+      head={<thead><tr><th>Student</th><th>Attendance</th><th>Assignments</th><th>Plan</th><th>English</th><th>Technical</th><th>Job interviews (furthest stage)</th>{toggle && <th></th>}</tr></thead>}
+      rows={lines.map((l) => lineRow(l, toggle))} />
   );
 
   return (

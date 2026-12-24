@@ -76,3 +76,30 @@ test("interviews list is paged, 20 students at a time, and search still works", 
   await expect(page.getByRole("link", { name: "← Previous" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Next →" })).toHaveCount(0);
 });
+
+test("long student lists on the assignments and plan pages are paged, 20 at a time", async ({ page }) => {
+  await signIn(page, "teacher.panaah");
+  await page.getByRole("link", { name: "Open batch" }).first().click();
+  await page.waitForURL(/\/batch\/[0-9a-f-]{36}$/);
+  const base = page.url();
+  // Assignments term view: 24 students, 20 on the first page; the totals row still counts everyone.
+  await page.goto(`${base}/assignments`);
+  const term = page.locator("table.term-grid");
+  await expect(term.locator("tbody tr")).toHaveCount(20);
+  await expect(page.getByRole("navigation", { name: "Pages" }).first()).toContainText("Showing 1–20 of 24");
+  await expect(term.locator("tfoot")).toContainText("/24");
+  await page.getByRole("button", { name: "Next →" }).first().click();
+  await expect(term.locator("tbody tr")).toHaveCount(4);
+  // Plan progress grid.
+  await page.goto(`${base}/plan?tab=progress`);
+  const grid = page.locator("table.month-grid");
+  await expect(grid.locator("tbody tr")).toHaveCount(20);
+  // Adjust-a-student list keeps its tab and pages through the address.
+  await page.goto(`${base}/plan?tab=adjust`);
+  await expect(page.locator('a[href*="/plan/student/"]')).toHaveCount(20);
+  await page.getByRole("link", { name: "Next →" }).click();
+  await expect(page).toHaveURL(/tab=adjust/);
+  await expect(page).toHaveURL(/page=2/);
+  await expect(page.locator('a[href*="/plan/student/"]')).toHaveCount(4);
+  await expect(page.getByRole("tab", { name: "Adjust for a student" })).toHaveAttribute("aria-selected", "true");
+});

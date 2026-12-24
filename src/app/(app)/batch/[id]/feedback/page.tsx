@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { getBatch } from "@/lib/plans";
 import { ActionForm } from "../../../action-form";
+import { PagedBlocks } from "../../../paged";
 import { createFeedbackForm } from "../../../talk/actions";
 import { fmt } from "../plan/fmt";
 import { FormEditor } from "./form-editor";
@@ -80,7 +81,7 @@ export default async function FeedbackPage({ params }: PageProps<"/batch/[id]/fe
         </p>
       </div>
 
-      {summaries.map(({ form, summary }) => (
+      <PagedBlocks size={5} items={summaries.map(({ form, summary }) => (
         <section key={form.id} className="card stack">
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
             <h2>{form.title}</h2>
@@ -137,7 +138,7 @@ export default async function FeedbackPage({ params }: PageProps<"/batch/[id]/fe
             </details>
           )}
         </section>
-      ))}
+      ))} />
 
     </>
   );
