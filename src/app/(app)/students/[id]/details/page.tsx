@@ -9,7 +9,10 @@ import { InterviewAttempts } from "../../../interview-attempts";
 import { FoldCard } from "../../../fold-card";
 import { myPartnerLevel } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, todayIST } from "@/lib/data";
+import { formatDate, todayIST, nowMs } from "@/lib/data";
+import { myAssignments } from "@/lib/tracking";
+import { StudentAssignmentsCard } from "../../../student-details/assignments-card";
+import { StudentWhatsAppCard } from "../../../student-details/whatsapp-card";
 import { ActionForm } from "../../../action-form";
 import { recordParentConsent, updateStudentIdentity } from "../../../student-details/actions";
 import { ageOn, DETAIL_COLUMNS, DetailsForm, type StudentDetail } from "../../../student-details/details-form";
@@ -41,6 +44,7 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
   ]);
   const d = data as StudentDetail | null;
   const batch = one(enrolment?.batch ?? null) as { id: string; name: string } | null;
+  const [assignments, now] = await Promise.all([batch ? myAssignments(batch.id, id) : Promise.resolve([]), nowMs()]);
   const age = ageOn(d?.date_of_birth ?? null, today);
 
   return (
@@ -59,6 +63,8 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
         )}
         <p className="muted" style={{ marginTop: 0 }}><a href={`mailto:${profile.email}`}>{profile.email}</a></p>
       </div>
+      {!readOnly && <StudentWhatsAppCard studentId={profile.id} studentName={profile.full_name} batch={batch} sender={me.name} today={today} />}
+      {batch && <StudentAssignmentsCard rows={assignments} now={now} batchName={batch.name} />}
       <ResumeCard studentId={profile.id} />
       {me.role !== "partner" && <InterviewAttempts studentId={profile.id} name={profile.full_name} canGrant />}
 

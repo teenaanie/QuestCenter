@@ -103,3 +103,37 @@ test("long student lists on the assignments and plan pages are paged, 20 at a ti
   await expect(page.locator('a[href*="/plan/student/"]')).toHaveCount(4);
   await expect(page.getByRole("tab", { name: "Adjust for a student" })).toHaveAttribute("aria-selected", "true");
 });
+
+test("a student's details page lists their assignments and offers WhatsApp messages to the teacher", async ({ page }) => {
+  await signIn(page, "teacher.panaah");
+  await page.getByRole("link", { name: "Open batch" }).first().click();
+  await page.waitForURL(/\/batch\/[0-9a-f-]{36}$/);
+  await page.goto(`${page.url()}/people?q=Demo%20Student`);
+  await page.getByRole("link", { name: "Demo Student", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Demo Student", level: 1 })).toBeVisible();
+  const assignments = page.locator("section", { has: page.getByRole("heading", { name: /^Assignments · / }) });
+  await expect(assignments.getByText(/\d+ of \d+ handed in/)).toBeVisible();
+  await expect(assignments.getByRole("columnheader", { name: "Score" })).toBeVisible();
+  const wa = page.getByRole("link", { name: /About their assignments/ });
+  await expect(wa).toHaveAttribute("href", /^https:\/\/wa\.me\/\d*\?text=/);
+  await expect(page.getByRole("link", { name: /Class reminder/ })).toHaveAttribute("href", /^https:\/\/wa\.me\//);
+  // The message names the student and is written to be checked before sending (nothing is sent by the app).
+  expect(decodeURIComponent((await wa.getAttribute("href"))!)).toContain("Hi Demo,");
+});
+
+test("WhatsApp messages on a student's page: partner admin and founder get them, partner viewer only reads", async ({ page }) => {
+  const open = async (who: Parameters<typeof signIn>[1], listUrl: string) => {
+    await page.context().clearCookies();
+    await signIn(page, who);
+    await page.goto(listUrl);
+    await page.getByRole("link", { name: "Demo Student", exact: true }).first().click();
+    await expect(page.getByRole("heading", { name: "Demo Student", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Assignments/ }).first()).toBeVisible();
+  };
+  await open("partner.panaah", "/partner/students?q=Demo%20Student");
+  await expect(page.getByRole("link", { name: /About their assignments/ })).toBeVisible();
+  await open("founder", "/students?q=Demo%20Student");
+  await expect(page.getByRole("link", { name: /About their assignments/ })).toBeVisible();
+  await open("partner.viewer", "/partner/students?q=Demo%20Student");
+  await expect(page.getByRole("link", { name: /About their assignments/ })).toHaveCount(0);
+});

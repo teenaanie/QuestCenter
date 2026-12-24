@@ -15,6 +15,7 @@ import { FormDialog } from "../../../form-dialog";
 import { grantAttempt } from "../../../interview/actions";
 import { AddTechnicalResult } from "../../../technical-result";
 import { ResumeCard } from "../../../resume";
+import { StudentWhatsAppCard } from "../../../student-details/whatsapp-card";
 
 export const metadata: Metadata = { title: "Student · Placement" };
 export const instant = false;
@@ -83,6 +84,7 @@ export default async function PlacementStudent({ params }: PageProps<"/placement
         {me.role !== "placement" && <> · <a href={`/students/${id}/details`}>Details</a></>}
       </p>
 
+      {me.role !== "placement" && <StudentWhatsAppCard studentId={id} studentName={profile.full_name} batch={batch ? { id: batch.id, name: batch.name } : null} sender={me.name} today={new Date(now).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })} />}
       <ResumeCard studentId={id} />
 
       <FoldCard id="pstudent-placement-readiness" title="Placement readiness" defaultOpen>

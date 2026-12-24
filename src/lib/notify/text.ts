@@ -47,3 +47,19 @@ export function assignmentWhatsApp(a: { title: string; dueAt: string | null; bat
     `– ${a.sender}, ${a.batchName}, The Quest Center`,
   ].join("\n");
 }
+
+/** WhatsApp message a teacher, partner or founder can send to one student about their assignments. */
+export function studentAssignmentsWhatsApp(a: { firstName: string; batchName: string; sender: string; pending: { title: string; dueAt: string | null }[] }) {
+  const day = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  const lines = [`Hi ${a.firstName.trim() || "there"},`];
+  if (a.pending.length === 0) {
+    lines.push(`You're all caught up on your ${a.batchName} assignments. Well done, keep it going!`);
+  } else {
+    lines.push(`A friendly check-in from ${a.batchName}. These assignments still need to be handed in on Google Classroom:`);
+    for (const p of a.pending.slice(0, 8)) lines.push(`• ${p.title}${p.dueAt ? ` (due ${day(p.dueAt)})` : ""}`);
+    if (a.pending.length > 8) lines.push(`…and ${a.pending.length - 8} more.`);
+    lines.push("If you're stuck, tell me and we'll sort it out together.");
+  }
+  lines.push(`– ${a.sender}, The Quest Center`);
+  return lines.join("\n");
+}
