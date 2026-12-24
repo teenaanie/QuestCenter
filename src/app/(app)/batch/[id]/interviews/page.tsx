@@ -1,7 +1,8 @@
 import { FormDialog, ListHead } from "../../../form-dialog";
 import { ListSearch } from "../../../list-search";
 import { Tabs } from "../../../tabs";
-import { matches, searchText } from "@/lib/list-params";
+import { matches, searchText, pageOf, pageHref, clearHref, STUDENT_PAGE } from "@/lib/list-params";
+import { ListFoot } from "../../../list-more";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -21,11 +22,18 @@ type Session = { id: string; student_id: string; kind: string; state: string; pe
 export default async function BatchInterviewsPage({ params, searchParams }: PageProps<"/batch/[id]/interviews">) {
   const me = await requireRole("teacher", "ops", "super_admin", "placement");
   const { id } = await params;
-  const q = searchText(await searchParams);
+  const sp = await searchParams;
+  const q = searchText(sp);
+  const { page, from } = pageOf(sp, STUDENT_PAGE);
   const batch = await getBatch(id);
   if (!batch) notFound();
   const students = await visibleStudents({ batchId: batch.id });
-  const ids = students.map((s) => s.studentId);
+  // Search, then show one page at a time; only that page's students are looked up.
+  const found = students.filter((s) => matches(q, s.name, s.email));
+  const shown = found.slice(from, from + STUDENT_PAGE);
+  const hasNext = found.length > from + STUDENT_PAGE;
+  const path = `/batch/${batch.id}/interviews`;
+  const ids = shown.map((s) => s.studentId);
   const supabase = await createClient();
   const [{ data: sessions }, allowances] = await Promise.all([
     ids.length
@@ -61,7 +69,7 @@ export default async function BatchInterviewsPage({ params, searchParams }: Page
           <table className="table">
             <thead><tr><th>Student</th><th>English attempts</th><th>Best English</th><th>Latest technical</th><th></th></tr></thead>
             <tbody>
-              {students.filter((s) => matches(q, s.name, s.email)).map((s) => {
+              {shown.map((s) => {
                 const list = bySt.get(s.studentId) ?? [];
                 const english = list.filter((x) => x.kind === "english");
                 const best = english.filter((x) => x.percent !== null).sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0))[0];
@@ -104,7 +112,10 @@ export default async function BatchInterviewsPage({ params, searchParams }: Page
             </tbody>
           </table>
         </div>
-        {students.length === 0 && <p className="muted">No students in this batch yet.</p>}
+        {students.length === 0
+          ? <p className="muted">No students in this batch yet.</p>
+          : <ListFoot page={page} size={STUDENT_PAGE} shown={shown.length} hasNext={hasNext}
+              prevHref={pageHref(path, sp, page - 1)} nextHref={pageHref(path, sp, page + 1)} searching={!!q} clearHref={clearHref(path, sp)} />}
       </section>
     </>
   );

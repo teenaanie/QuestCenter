@@ -44,6 +44,7 @@ test.describe("Teacher (Panaah) wider views", () => {
     await expect(page.getByRole("heading", { name: "Term view" })).toBeVisible();
     await expect(page.locator("table.term-grid tbody tr").first()).toBeVisible();
     await page.goto(`/batch/${id}/plan`);
+    await page.getByRole("tab", { name: "Progress" }).click();
     await expect(page.getByRole("heading", { name: "Progress" })).toBeVisible();
     await expect(page.locator("#progress-h ~ div table.month-grid tbody tr, section:has(#progress-h) table tbody tr").first()).toBeVisible();
   });

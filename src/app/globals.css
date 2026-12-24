@@ -490,9 +490,13 @@ table.cal td.cal-upcoming { border-style: dashed; background: transparent; }
 .card > .stat-tiles, .card > h2 + .stat-tiles { margin-top: 12px; }
 .stack > * + .stat-tiles { margin-top: var(--space); }
 /* Tabs (dialogs and cards) */
-.tab-list { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.tab-list { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
+.tab-list::-webkit-scrollbar { display: none; }
 .tab { background: none; border: none; border-bottom: 3px solid transparent; padding: 8px 12px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; margin-bottom: -1px; }
 .tab[aria-selected="true"] { color: var(--teal-700); border-bottom-color: var(--teal-700); }
+.tab { white-space: nowrap; }
+.tab-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--teal-100, #d9ecea); color: var(--teal-700); font-size: .75rem; font-weight: 700; vertical-align: 1px; }
+.tab-intro { margin: 0 0 14px; color: var(--muted); max-width: 70ch; }
 .tab:focus-visible { outline: 3px solid var(--orange-500); outline-offset: 2px; }
 /* Classroom modules */
 details.module { border-top: 1px solid var(--line); padding-top: 10px; }

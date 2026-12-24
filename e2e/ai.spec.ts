@@ -85,8 +85,8 @@ test("teacher asks AI to adjust one student's plan, then discards it", async ({ 
   await signIn(page, "teacher.panaah");
   await page.getByRole("link", { name: /Sample Data Analytics/ }).first().click();
   await page.getByRole("link", { name: /Learning plan/ }).first().click();
-  const adjust = page.locator("section").filter({ has: page.getByRole("heading", { name: "Adjust for one student" }) });
-  await adjust.getByRole("link").first().click();
+  await page.getByRole("tab", { name: "Adjust for a student" }).click();
+  await page.locator('a[href*="/plan/student/"]').first().click();
   await expect(page).toHaveURL(/\/plan\/student\//);
   const discard = page.getByRole("button", { name: "Discard" });
   if (await discard.count()) await discard.first().click();

@@ -1,4 +1,5 @@
-import { FoldCard } from "../../../fold-card";
+import { Tabs, type TabItem } from "../../../tabs";
+import { ListSearch } from "../../../list-search";
 import { FormDialog } from "../../../form-dialog";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -20,9 +21,12 @@ export const instant = false;
 // Drafting a plan with Claude can take up to about a minute.
 export const maxDuration = 60;
 
-export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/plan">) {
+export default async function BatchPlanPage({ params, searchParams }: PageProps<"/batch/[id]/plan">) {
   const me = await requireRole("teacher", "ops", "super_admin");
   const { id } = await params;
+  const sp = await searchParams;
+  const tab = typeof sp.tab === "string" ? sp.tab : undefined;
+  const q = (typeof sp.q === "string" ? sp.q : "").trim().toLowerCase();
   const batch = await getBatch(id);
   if (!batch) notFound();
 
@@ -40,6 +44,94 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
     : { data: [] };
   const ownPlans = new Set((own ?? []).map((r) => r.student_id as string));
 
+  const unit = batch.cadence === "weekly" ? "week" : "month";
+  const studentRows = students.map((s) => ({ id: s.studentId, name: s.name }));
+  const shown = students.filter((s) => !q || s.name.toLowerCase().includes(q));
+
+  const tabs: TabItem[] = [
+    {
+      id: "plan", label: "Plan", badge: draft ? "Draft" : undefined,
+      intro: `The ${unit}-by-${unit} plan for the whole batch. A new plan starts as a draft you can edit; students see it only after you approve it.`,
+      content: (
+        <div className="stack">
+          {!approved && !draft && (
+            <section className="card stack">
+              <div className="list-head">
+                <h2 style={{ margin: 0 }}>No plan yet</h2>
+                <AddPlan batchId={batch.id} cadence={batch.cadence} code={batch.programmeCode} label="+ Add plan" />
+              </div>
+              <p style={{ margin: 0 }}>
+                Add a {batch.cadence} plan for this batch: let AI draft it, or start from the {batch.programmeCode} modules and fill in the
+                details yourself.
+              </p>
+            </section>
+          )}
+          {draft && <PlanSection plan={draft} title="Draft for review" batchId={batch.id} />}
+          {approved && <PlanSection plan={approved} title="Approved plan (what students see)" batchId={batch.id} hasDraft={!!draft} materials={materials} />}
+        </div>
+      ),
+    },
+    ...(approved ? [{
+      id: "progress", label: "Progress",
+      intro: `Every student against every ${unit} of the approved plan: done, working on it, behind or coming up. Use it to see who needs help.`,
+      content: <ProgressGrid plan={approved} batchId={batch.id} students={studentRows} ownPlans={ownPlans} />,
+    }] : []),
+    {
+      id: "breaks", label: "Holidays and breaks", badge: breaks.length || undefined,
+      intro: "A holiday, exam period or time away pauses the plan: every later unit moves back and the end date is recalculated. A break can cover this batch, a whole organisation or one student (for example sick leave).",
+      content: (
+        <section className="card stack">
+          <div className="list-head">
+            <h2 style={{ margin: 0 }}>Breaks</h2>
+            <FormDialog label="+ Add break" title="Add a holiday or exam break">
+              <BreakForm batchId={batch.id} allowOrg={isOps} students={studentRows} />
+            </FormDialog>
+          </div>
+          {breaks.length === 0 ? (
+            <p className="small">No breaks yet.</p>
+          ) : (
+            <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 6 }}>
+              {breaks.map((b) => (
+                <li key={b.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <span>
+                    <strong>{b.label}</strong> <span className="small muted">({b.kind}, {b.scope}{b.student_id ? `: ${students.find((s) => s.studentId === b.student_id)?.name ?? "a student"}` : ""})</span>
+                    <br />
+                    <span className="small">{fmt(b.starts_on)} to {fmt(b.ends_on)}</span>
+                  </span>
+                  {(b.scope !== "organisation" || isOps) && (
+                    <ActionForm action={deleteBreak} hidden={{ breakId: b.id }} label="Remove" pendingLabel="Removing…" confirm={`Remove ${b.label}? Later units will move back.`} />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ),
+    },
+    ...(approved ? [{
+      id: "adjust", label: "Adjust for a student",
+      intro: "For a student who needs a different pace, such as extra practice, a faster track or time away. Pick a student; Claude suggests changes from their level and any days away, and you review and approve them.",
+      content: (
+        <section className="card stack">
+          <ListSearch value={q} label="Find a student" placeholder="Type part of a name" />
+          {shown.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No student matches that search.</p> : (
+            <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 4 }}>
+              {shown.map((s) => (
+                <li key={s.studentId}>
+                  <Link href={`/batch/${batch.id}/plan/student/${s.studentId}`}>{s.name}</Link>{" "}
+                  <span className="small muted">
+                    {[s.background.english_level && `English ${s.background.english_level}`, s.background.assessment_score !== undefined && `score ${s.background.assessment_score}`].filter(Boolean).join(", ")}
+                  </span>
+                  {ownPlans.has(s.studentId) && <span className="chip ok" style={{ marginLeft: 6 }}>Adjusted plan</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ),
+    }] : []),
+  ];
+
   return (
     <>
       <div>
@@ -50,68 +142,7 @@ export default async function BatchPlanPage({ params }: PageProps<"/batch/[id]/p
         </p>
       </div>
 
-      {!approved && !draft && (
-        <FoldCard id="plan-no-plan-yet" title="No plan yet" defaultOpen actions={<>
-            <AddPlan batchId={batch.id} cadence={batch.cadence} code={batch.programmeCode} label="+ Add plan" />
-          </>}>
-          <p style={{ margin: 0 }}>
-            Add a {batch.cadence} plan for this batch: let AI draft it, or start from the {batch.programmeCode} modules and fill in the
-            details yourself. Either way it starts as a draft you can edit; students see it only after you approve it.
-          </p>
-        </FoldCard>
-      )}
-
-      {draft && <PlanSection plan={draft} title="Draft for review" batchId={batch.id} />}
-      {approved && <ProgressGrid plan={approved} batchId={batch.id} students={students.map((s) => ({ id: s.studentId, name: s.name }))} ownPlans={ownPlans} />}
-      {approved && <PlanSection plan={approved} title="Approved plan (what students see)" batchId={batch.id} hasDraft={!!draft} materials={materials} />}
-
-      <FoldCard id="plan-holidays-and-exam-breaks" title="Holidays and exam breaks" defaultOpen actions={<>
-          <FormDialog label="+ Add break" title="Add a holiday or exam break">
-            <BreakForm
-              batchId={batch.id}
-              allowOrg={isOps}
-              students={students.map((s) => ({ id: s.studentId, name: s.name }))}
-            />
-          </FormDialog>
-        </>}>
-        <p className="small muted">The plan pauses during a break, so every later unit moves back and the end date is recalculated.</p>
-        {breaks.length === 0 ? (
-          <p className="small">No breaks yet.</p>
-        ) : (
-          <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 6 }}>
-            {breaks.map((b) => (
-              <li key={b.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                <span>
-                  <strong>{b.label}</strong> <span className="small muted">({b.kind}, {b.scope}{b.student_id ? `: ${students.find((s) => s.studentId === b.student_id)?.name ?? "a student"}` : ""})</span>
-                  <br />
-                  <span className="small">{fmt(b.starts_on)} to {fmt(b.ends_on)}</span>
-                </span>
-                {(b.scope !== "organisation" || isOps) && (
-                  <ActionForm action={deleteBreak} hidden={{ breakId: b.id }} label="Remove" pendingLabel="Removing…" confirm={`Remove ${b.label}? Later units will move back.`} />
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </FoldCard>
-
-      {approved && (
-        <FoldCard id="plan-adjust-for-one-student" title="Adjust for one student">
-          <p className="small muted">
-            Claude suggests changes for one student, such as extra practice or a faster track, from their level. You approve them.
-          </p>
-          <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 4 }}>
-            {students.map((s) => (
-              <li key={s.studentId}>
-                <Link href={`/batch/${batch.id}/plan/student/${s.studentId}`}>{s.name}</Link>{" "}
-                <span className="small muted">
-                  {[s.background.english_level && `English ${s.background.english_level}`, s.background.assessment_score !== undefined && `score ${s.background.assessment_score}`].filter(Boolean).join(", ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </FoldCard>
-      )}
+      <Tabs urlKey="tab" initial={tab} tabs={tabs} />
     </>
   );
 }
