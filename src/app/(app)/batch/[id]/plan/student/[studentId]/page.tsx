@@ -58,7 +58,7 @@ export default async function StudentPlanPage({ params }: PageProps<"/batch/[id]
         <FoldCard id="splan-status" title={<>{approved ? "This student has an adjusted plan" : "Following the batch plan"}</>} defaultOpen>
           <p className="small">
             Claude can suggest changes for {student.name.split(" ")[0]} from their level, keeping the same number of units so they finish with the batch.
-            Only their level is sent, not their name.
+            Only their level and any days away are sent, not their name or the reason.
           </p>
           <ActionForm action={generateStudentPlan} hidden={{ batchId: batch.id, studentId }} label="Suggest an adjustment with AI" pendingLabel="Thinking…" variant="primary" note="Up to a minute." />
         </FoldCard>

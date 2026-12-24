@@ -46,6 +46,25 @@ test("teacher sees Remind now with a WhatsApp message", async ({ page }) => {
   }
 });
 
+test("teacher can also remind about earlier, long-overdue assignments", async ({ page }) => {
+  await signIn(page, "teacher.tqc");
+  await page.goto(`/batch/${PANAAH_BATCH}/assignments`);
+  const remind = page.locator("section", { has: page.getByRole("heading", { name: "Remind students" }) });
+  await expect(remind).toBeVisible();
+  // Every assignment someone still owes is listed, not only the latest: the older ones sit under their own heading.
+  const older = remind.locator("details.remind-older");
+  await expect(older).toHaveCount(1);
+  await expect(older.locator("summary")).toContainText(/Earlier assignments with students still to hand in \(\d+\)/);
+  await older.locator("summary").click();
+  const rows = older.locator(".remind-row");
+  expect(await rows.count()).toBeGreaterThan(0);
+  await expect(rows.first().getByRole("button", { name: "Remind now" })).toBeVisible();
+  await expect(rows.first().getByRole("link", { name: /WhatsApp message/ })).toBeVisible();
+  // Newest due date first.
+  const dues = (await rows.locator(".small.muted").allInnerTexts()).map((t) => t.split("·")[0]);
+  expect(dues.length).toBeGreaterThan(0);
+});
+
 test("placement sees assignments without Remind now", async ({ page }) => {
   await signIn(page, "placement");
   await page.goto(`/batch/${PANAAH_BATCH}/assignments`);

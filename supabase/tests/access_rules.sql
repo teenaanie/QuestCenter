@@ -1449,3 +1449,20 @@ select pg_temp.expect('a removed announcement is no longer shown',
 reset role;
 select pg_temp.expect('the removal is kept in the audit trail',
   (select count(*) from public.audit_event where action = 'remove_announcement'), 1);
+
+-- ---- 0043 AI problem alerts
+reset role;
+select pg_temp.expect('no AI alert exists yet', (select count(*) from public.notification where kind = 'ai_credit'), 0);
+select pg_temp.login('student01@example.org');
+select pg_temp.expect_refused('only the two known AI problems can be reported', $q$select public.report_ai_problem('anything else')$q$);
+select public.report_ai_problem('ai_credit');
+reset role;
+select pg_temp.expect('a failed AI call alerts founders and ops',
+  (select count(*) from public.notification n join public.profile p on p.id = n.profile_id
+    where n.kind = 'ai_credit' and p.role in ('super_admin', 'ops')), (select count(*) from public.profile where role in ('super_admin', 'ops') and active));
+select pg_temp.expect('nobody else is alerted',
+  (select count(*) from public.notification n join public.profile p on p.id = n.profile_id
+    where n.kind = 'ai_credit' and p.role not in ('super_admin', 'ops')), 0);
+select pg_temp.login('teacher.one@example.org');
+select pg_temp.expect('a second failure within 12 hours does not alert again', (select public.report_ai_problem('ai_credit')), 0);
+reset role;

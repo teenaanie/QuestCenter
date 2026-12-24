@@ -18,7 +18,7 @@ import { getSetting } from "@/lib/data";
 export type AiJob = "plan" | "plan_adjust" | "tutor" | "translate" | "interview_partner" | "interview_evaluate" | "report";
 
 export class AiUnavailable extends Error {
-  constructor(public reason: "cap" | "daily_cap" | "refused" | "failed" | "not_configured", message: string) {
+  constructor(public reason: "cap" | "daily_cap" | "refused" | "failed" | "not_configured" | "credit", message: string) {
     super(message);
   }
 }
@@ -43,6 +43,15 @@ export async function modelFor(job: AiJob) {
   return getSetting<string>(`ai.model.${job}`, DEFAULT_MODEL[job]);
 }
 
+/** Tells the founders and ops (once per 12 hours) that the AI is paused, and why. Never breaks the call it is reporting. */
+async function reportAiProblem(kind: "ai_credit" | "ai_cap") {
+  try {
+    await (await createClient()).rpc("report_ai_problem", { p_kind: kind });
+  } catch {
+    console.error("Couldn't report an AI problem", { kind });
+  }
+}
+
 /** Throws AiUnavailable if this call would break the monthly or daily cap. */
 export async function checkCaps(job: AiJob, dailyCap?: number) {
   const supabase = await createClient();
@@ -51,6 +60,7 @@ export async function checkCaps(job: AiJob, dailyCap?: number) {
     supabase.rpc("ai_month_spend_usd"),
   ]);
   if (Number(spend.data ?? 0) >= cap) {
+    await reportAiProblem("ai_cap");
     throw new AiUnavailable("cap", "The AI features have reached this month's budget. TQC has been told; please try again later.");
   }
   if (dailyCap !== undefined) {
@@ -127,6 +137,13 @@ export async function structured<S extends z.ZodType>(args: StructuredArgs<S>): 
     return res.parsed_output as z.infer<S>;
   } catch (e) {
     if (e instanceof AiUnavailable) throw e;
+    // The Claude account itself is out of credit (a 400 from the API): say so, and tell TQC once.
+    if (e instanceof Anthropic.APIError && e.status === 400 && /credit balance/i.test(e.message)) {
+      status = "error:credit";
+      console.error("Claude call failed: the account is out of credit", { job: args.job });
+      await reportAiProblem("ai_credit");
+      throw new AiUnavailable("credit", "The AI is paused for now. TQC has been told and will switch it back on. Please try again later.");
+    }
     status = e instanceof Anthropic.APIError ? `error:${e.status ?? "api"}` : "error:unknown";
     console.error("Claude call failed", { job: args.job, status });
     throw new AiUnavailable("failed", "The AI couldn't be reached just now. Please try again in a minute.");

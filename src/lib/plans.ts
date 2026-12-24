@@ -5,11 +5,11 @@ import { programmesFor, combine } from "@/lib/batch-programmes";
 import { structured } from "@/lib/ai";
 import { spreadModules } from "@/lib/plan-spread";
 import { getSetting, type Module, type Background } from "@/lib/data";
-import { schedule, unitsThatFit, pace, unitState, todayIST, type Break, type Cadence, type Slot, type UnitState, type Pace } from "@/lib/schedule";
+import { schedule, unitsThatFit, pace, unitState, todayIST, daysBetween, type Break, type Cadence, type Slot, type UnitState, type Pace } from "@/lib/schedule";
 
 /** Prompt versions are logged with every call, so quality changes can be traced (checklist A5). */
 export const PLAN_PROMPT = "plan_v1";
-export const ADJUST_PROMPT = "plan_adjust_v1";
+export const ADJUST_PROMPT = "plan_adjust_v2";
 
 const Unit = z.object({
   title: z.string().describe("Short name for this week or month, e.g. 'Mean, median and mode'"),
@@ -46,6 +46,7 @@ const ADJUST_SYSTEM = `You adjust a batch's approved learning plan for one stude
 You get the batch plan and the student's level (degree, year, assessment score out of 100, English level). Rules:
 - Keep exactly the same number of units, so the student still finishes with the batch.
 - Change only what helps this student: for a low score or low English, turn a later revision unit into extra practice on the hardest early topics, and add simpler tips; for a high score, add stretch goals in tips and move faster through basics.
+- The student may be away for some days (you get the dates and the number of days). Their units then run later than the batch's, so lighten the units around and after the leave: keep the essential topics, move stretch or repeat material out, and add a short catch-up tip. Never mention why they are away.
 - Keep module order. Do not invent subjects outside the plan.
 - For each unit you change, say what changed in change_note in a few words. Leave change_note empty for units you keep.
 - Simple, clear English.`;
@@ -230,9 +231,15 @@ export async function draftStudentPlan(batch: BatchInfo, studentId: string, prof
     .from("enrolment").select("background").eq("batch_id", batch.id).eq("student_id", studentId).eq("status", "active").maybeSingle();
   if (!enr) throw new Error("That student isn't in this batch.");
   const b = (enr.background ?? {}) as Background;
+  // Only the dates go to the AI, not the reason or the name (a sick-leave label can be private).
+  const away = (await breaksFor(batch, studentId)).filter((x) => x.scope === "student");
+  const awayDays = away.reduce((n, x) => n + daysBetween(x.starts_on, x.ends_on) + 1, 0);
 
   const user = [
     `Student level: degree ${b.degree ?? "unknown"}, ${b.year ?? "year unknown"}, assessment ${b.assessment_score ?? "unknown"}/100, English ${b.english_level ?? "unknown"}.`,
+    away.length
+      ? `Away: ${away.map((x) => `${x.starts_on} to ${x.ends_on}`).join("; ")} (${awayDays} days in all). The plan's dates shift later by this much for this student.`
+      : `Away: not away.`,
     `Batch plan (${base.units.length} ${base.cadence} units):`,
     ...base.units.map((u) => `${u.seq}. [${u.moduleTitle}] ${u.title}: ${u.topics.join("; ")}`),
   ].join("\n");
