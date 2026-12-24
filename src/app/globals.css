@@ -237,7 +237,11 @@ dialog.sheet::backdrop { background: rgba(10, 20, 40, .45); }
 }
 
 /* Grouped side menu and alerts bell */
-.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+/* On a narrow phone the name gives way, so the bar never pushes the page sideways. */
+.topbar .brand { min-width: 0; flex: 0 1 auto; }
+.topbar .brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .brand img { flex-shrink: 0; }
 .nav-group { display: flex; flex-direction: column; gap: 2px; }
 .nav-group + .nav-group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .nav-group-title {
