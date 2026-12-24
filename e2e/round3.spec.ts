@@ -96,11 +96,11 @@ test("long student lists on the assignments and plan pages are paged, 20 at a ti
   await expect(grid.locator("tbody tr")).toHaveCount(20);
   // Adjust-a-student list keeps its tab and pages through the address.
   await page.goto(`${base}/plan?tab=adjust`);
-  await expect(page.locator('a[href*="/plan/student/"]')).toHaveCount(20);
+  await expect(page.locator('.tab-panel:visible a[href*="/plan/student/"]')).toHaveCount(20);
   await page.getByRole("link", { name: "Next →" }).click();
   await expect(page).toHaveURL(/tab=adjust/);
   await expect(page).toHaveURL(/page=2/);
-  await expect(page.locator('a[href*="/plan/student/"]')).toHaveCount(4);
+  await expect(page.locator('.tab-panel:visible a[href*="/plan/student/"]')).toHaveCount(4);
   await expect(page.getByRole("tab", { name: "Adjust for a student" })).toHaveAttribute("aria-selected", "true");
 });
 
@@ -121,7 +121,7 @@ test("a student's details page lists their assignments and offers WhatsApp messa
   expect(decodeURIComponent((await wa.getAttribute("href"))!)).toContain("Hi Demo,");
 });
 
-test("WhatsApp messages on a student's page: partner admin and founder get them, partner viewer only reads", async ({ page }) => {
+test("WhatsApp messages on a student's page: partner admin, partner viewer and founder all get them", async ({ page }) => {
   const open = async (who: Parameters<typeof signIn>[1], listUrl: string) => {
     await page.context().clearCookies();
     await signIn(page, who);
@@ -135,5 +135,7 @@ test("WhatsApp messages on a student's page: partner admin and founder get them,
   await open("founder", "/students?q=Demo%20Student");
   await expect(page.getByRole("link", { name: /About their assignments/ })).toBeVisible();
   await open("partner.viewer", "/partner/students?q=Demo%20Student");
-  await expect(page.getByRole("link", { name: /About their assignments/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /About their assignments/ })).toBeVisible();
+  // A viewer still can't change the student's details.
+  await expect(page.getByRole("button", { name: "Save details" })).toHaveCount(0);
 });

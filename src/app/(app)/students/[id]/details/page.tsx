@@ -63,7 +63,7 @@ export default async function StudentDetailsPage({ params }: PageProps<"/student
         )}
         <p className="muted" style={{ marginTop: 0 }}><a href={`mailto:${profile.email}`}>{profile.email}</a></p>
       </div>
-      {!readOnly && <StudentWhatsAppCard studentId={profile.id} studentName={profile.full_name} batch={batch} sender={me.name} today={today} />}
+      <StudentWhatsAppCard studentId={profile.id} studentName={profile.full_name} batch={batch} sender={me.name} today={today} />
       {batch && <StudentAssignmentsCard rows={assignments} now={now} batchName={batch.name} />}
       <ResumeCard studentId={profile.id} />
       {me.role !== "partner" && <InterviewAttempts studentId={profile.id} name={profile.full_name} canGrant />}
